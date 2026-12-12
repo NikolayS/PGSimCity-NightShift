@@ -312,7 +312,7 @@
       @media(max-height:440px) {#opening {--rail:50px} #opening button {height:40px}}
       #arrival:has(#opening[open]) .rain {display:none}
     </style>
-    <script type="module" crossorigin src="./assets/index-DF9_V-Ie.js"></script>
+    <script type="module" crossorigin src="./assets/index-CztPqKDq.js"></script>
   </head>
   <body data-mode="loading">
     <section id="arrival" aria-label="PGSimCity Night Shift">
@@ -364,7 +364,7 @@
             <span>Loading city · Engine</span>
           </div>
           <button id="filmPick" aria-haspopup="dialog">Choose mission</button>
-          <button id="filmSkip" aria-keyshortcuts="Escape" autofocus>Skip intro <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l10 7-10 7zM16 5h3v14h-3z"/></svg></button>
+          <button id="filmSkip" aria-keyshortcuts="Escape" autofocus>Skip to game <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l10 7-10 7zM16 5h3v14h-3z"/></svg></button>
         </div>
       </dialog>
       <dialog id="preboard" aria-label="Choose mission"><div>Opening dispatch…</div></dialog>
@@ -391,9 +391,9 @@
       </div>
     </header>
     <main id="menu">
-      <div class="eyebrow"><i></i> PG19 STUDY &nbsp; / &nbsp; FIRST-PERSON QUEST</div>
+      <div class="eyebrow"><i></i> PG19 STUDY &nbsp; / &nbsp; FIRST-PERSON DBA GAME</div>
       <h1><span>NIGHT</span><span>SHIFT</span></h1>
-      <p>50 TiB · PG18 → 19 with pg_createsubscriber</p>
+      <p>Upgrade 50 TiB from PG18 to PG19 live.</p>
       <div class="levelPicker" id="titleLevel"></div>
       <div class="actions">
         <button id="start" class="primary" disabled><span>Loading city</span> <b>❯❯</b></button>
@@ -402,6 +402,7 @@
       <div class="routes">
         <button id="help">How to play</button>
         <button id="watch">▶ Trailer</button>
+        <button id="lab" aria-haspopup="dialog">PostgreSQL lab</button>
         <button id="fresh" hidden>Start over</button>
       </div>
     </main>
@@ -428,10 +429,11 @@
       <section id="storageScan" hidden><strong></strong><span></span></section>
       <div id="legend" hidden><b>SQL</b> &nbsp; <b>Result</b> &nbsp; <b>Lock wait</b></div>
       <div id="reticle"></div>
-      <div id="beacon">
-        <div id="meters"></div>
+      <button id="beacon" aria-label="Follow the gold route" title="Follow the gold route">
+        <span id="meters"></span>
         <i></i>
-      </div>
+      </button>
+      <i id="walkPoint" hidden></i>
       <div id="relay" hidden></div>
       <div id="boost" hidden></div>
       <section id="poolScan" hidden><strong></strong><span></span>
@@ -445,14 +447,20 @@
       </div>
       <button id="yardNav" aria-keyshortcuts="H">H · Patch Graveyard</button>
       <div id="keys">
-        <kbd>R</kbd> Follow &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>E</kbd> Use
-        &nbsp; <kbd>C</kbd> Climb &nbsp; <kbd>P</kbd> Pause
+        <span><kbd>R</kbd> Follow</span> <span><kbd>WASD</kbd> Move</span> <span><kbd>Shift</kbd> Run</span>
+        <span><kbd>E</kbd> Use</span> <span><kbd>C</kbd> Climb</span> <span><kbd>P</kbd> Pause</span>
       </div>
       <div id="touch">
         <div id="pad"><i></i></div>
-        <button id="guide">Hold to follow</button><button id="jump" aria-label="Jump or rise">↑</button><button id="dive" hidden>↓ Dive</button>
+        <button id="jump" aria-label="Jump or rise">↑</button><button id="dive" hidden>↓ Dive</button>
       </div>
       <div id="interact"><button id="transfer" hidden></button><button id="talk" hidden></button><button id="climb" hidden></button></div>
+      <button id="guide" class="primary" hidden>Walk to Backend Row</button>
+      <div id="streetHelp">
+        <span>Click to walk · Drag to look · <b>WASD</b> move</span>
+        <span>Use the stick to move · Swipe to look</span>
+        <span>Click the screen or press <b>E</b></span>
+      </div>
       <button id="use" class="primary" hidden>Open terminal <kbd>E</kbd></button>
     </section>
     <div id="overlay" hidden>
