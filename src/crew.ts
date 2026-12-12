@@ -133,7 +133,7 @@ export function crew(
 ) {
   const g = parts(),
     sun = new T.MeshBasicMaterial({ vertexColors: true })
-  const coats = [0xffa235, 0x46dcde, 0xff6151, 0xb0c5dc, 0xae96fa, 0xb4d768, 0x6cbbea, 0xecad60]
+  const coats = [0xffa235, 0x46dcde, 0xff6151, 0xb0c5dc, 0xae96fa, 0xb4d768, 0x6cbbea, 0x368cff]
   const fabric = coats.map(
     (color) => new T.MeshStandardMaterial({ vertexColors: true, color, metalness: 0.15, roughness: 0.57 }),
   )

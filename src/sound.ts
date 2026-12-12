@@ -1,3 +1,4 @@
+import { script } from './dialogue'
 import { audioDevice, audible, toggleMaster } from './audioDevice'
 import { locationAudio, preloadDistricts } from './locations'
 import type { Activity, Ear, Ride, Fleet } from './acoustics'
@@ -142,7 +143,8 @@ function mix() {
 function readClip(key: string) {
   const cached = decoded.get(key)
   if (cached) return cached
-  const req = fetch('./voices/' + key + '.mp3?v=dispatch3')
+  const version = script[key]?.actor === 7 ? 'teo4' : 'dispatch3'
+  const req = fetch('./voices/' + key + '.mp3?v=' + version)
     .then((response) => {
       if (!response.ok) throw Error('Voice unavailable')
       return response.arrayBuffer()

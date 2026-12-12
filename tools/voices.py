@@ -31,7 +31,7 @@ roles = [
     ('hf_alpha', 'hf_alpha', 0, 1.03),     # Uma · Indian English
     ('am_onyx', 'am_michael', .23, .98),    # Len
     ('ff_siwis', 'ff_siwis', 0, 1.01),      # Sola · French-accented English
-    ('am_puck', 'am_echo', .18, 1.045),     # Teo
+    ('im_nicola', 'am_puck', .42, 1.025),   # Teo · Italian English
     ('jf_tebukuro', 'af_kore', .27, .995),  # Yui · Japanese English
     ('pm_alex', 'am_fenrir', .21, 1.02),    # Rafa · Brazilian English
 ]
@@ -56,12 +56,13 @@ def render(key):
     text=pronounce(line['text'])
     # Keep the script intact. Give Ivo a light tapped r, clearer unstressed
     # syllables and shorter, steadier vowels in his English performance.
-    custom=line['actor'] in (3, 8, 9)
+    custom=line['actor'] in (3, 7, 8, 9)
     if custom:
         text=engine.tokenizer.phonemize(text, lang='en-us')
-        # Radio guests use light vowel and rhythm changes, keeping the
+        # Teo and the radio guests use light vowel and rhythm changes, keeping the
         # same intelligible English script in the captions.
         changes = {
+          7: [('ɹ','r'),('ɚ','er'),('ɜː','ɛr'),('oʊ','oː'),('eɪ','eː'),('æ','a'),('ɑː','aː')],
           8: [('oʊ','oː'),('ɚ','əɹ'),('eɪ','eː'),('ɐ','a')],
           9: [('ɹ','ɾ'),('ɚ','eɾ'),('oʊ','oː'),('æ','ɛ'),('ɪ','i'),('ʌ','ɐ')],
           3: [('ɹ','r'),('ɚ','er'),('ɜː','ɛr'),('oʊ','oː'),('eɪ','eː'),

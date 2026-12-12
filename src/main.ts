@@ -1083,7 +1083,7 @@ el('watch').onclick = () => {
     'Official trailer',
     'Night Shift',
     `<div class="screening">
-      <video controls playsinline poster="./night-express.webp" preload="metadata" aria-label="Night Shift trailer"></video>
+      <video controls playsinline poster="./trailer.jpg?v=signals" preload="metadata" aria-label="Night Shift trailer"></video>
       <div role="status" class="screeningStatus">Loading trailer</div>
     </div>`,
     [['Back', leaveTrailer]],
@@ -1107,8 +1107,8 @@ el('watch').onclick = () => {
     status.textContent = 'Trailer unavailable · Reopen to retry'
   }
   clip.src = import.meta.env.DEV
-    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4'
-    : './night-shift.mp4?v=pg19'
+    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=signals'
+    : './night-shift.mp4?v=signals'
   clip.muted = !audible
   clip.volume = 1
   trailerAudio(true)
@@ -1728,7 +1728,18 @@ export async function init(loader: Loader) {
         climb,
         lift,
         talk,
-        study: (index: number, seed = 42) => (shift = new Recovery(index, seed, false, true)),
+        study: (index: number, seed = 42, level: Difficulty = 'medium') => {
+          difficulty = level
+          const run = new Recovery(index, seed, false, true)
+          shift = run
+          attempt = new Attempt(campaign, run, level)
+          return run
+        },
+        tickClock: (seconds: number) => {
+          attempt.tick(seconds)
+          const timer = panel.querySelector('#deadline b')
+          if (timer) timer.textContent = countdown(attempt.remaining)
+        },
         lab: (index: number, seed = 42) => (shift = new Recovery(index, seed)),
         lens: () => createLens(city.gfx, city.collision),
         player,

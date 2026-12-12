@@ -1,7 +1,9 @@
 // A deterministic 24 fps sequence for the local development build, using the PGSimCity capture driver.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-function setup(c) {
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+function setup(c, voices) {
   const { cameraPose, player, shift, city, setMode, play, at, terminal } = window.studio
   // Sampling at 24 fps is a creative choice. Keep adaptive resolution out of offline capture.
   city.gfx.setQuality('ultra')
@@ -49,19 +51,75 @@ function setup(c) {
     #copy.end{bottom:25vh}
     #copy.end div{font-size:209px;line-height:.81;margin-left:15px}
     #copy.end small{margin-bottom:35px;color:white;font-size:32px}
+    #copy small{color:#77ebff}
+    #copy p{font-size:30px}
+    #copy.end{bottom:22vh!important}
+    #copy.end p em{font-size:25px;letter-spacing:1px}
+    #copy.side{left:57vw;bottom:29vh;text-shadow:0 2px 20px #000}
+    #copy.side div{font-size:5.8vw}
+    #copy.side small{font-size:22px;letter-spacing:3px}
+    #copy.side p{font:600 36px/1.2 Barlow;letter-spacing:0}
+    #air{position:fixed;z-index:14;left:50%;bottom:7.8vh;transform:translateX(-50%);padding:11px 26px 12px 18px;border-left:4px solid #6ff2ff;background:linear-gradient(90deg,#010813f2,#031622df);white-space:nowrap;font:600 36px/1.15 Barlow;display:flex;align-items:center;gap:20px;box-shadow:0 5px 25px #00101a75}
+    #air[hidden]{display:none}
+    #air b{color:#7cecff;font:500 24px var(--mono);letter-spacing:2px}
+    #air i{display:inline-block;vertical-align:middle;background:#7cecff;width:4px;margin:0 1.5px}
+    #panel{position:fixed;top:46%;left:6%;transform:translateY(-50%);zoom:1.29;min-width:0;width:735px;max-height:none;overflow:visible;padding:22px 26px}
+    #panel .fieldNotes,#panel .decisionKey,#panel .crewNote,#panel .handoff,#panel .explainer,#panel .meta,#panel .labResult,#panel .steps{display:none}
+    #panel h2{font-size:38px;margin:8px 0}
+    #panel .actions{display:none}
+    #recovery{margin-top:6px}
+    #panel #recovery button{min-height:32px}
+    #panel :is(p,pre){margin:8px 0}
+    #panel .command{font-size:16px}
+    #overlay{z-index:5;background:linear-gradient(90deg,#0208129e,#03101bbb)}
+    #copy.side~#fade{z-index:15}
+    #meter{bottom:17vh;width:29vw;right:13.5vw;z-index:10}
+    #copy.side p{max-width:36vw}
+    #copy.right{bottom:35vh}
+    #copy:not(.side):not(.end):not(.right){bottom:20vh}
+    #copy.side small{white-space:nowrap}
+    #copy.side div{font-size:5.5vw}
+    #copy.side p{font-size:38px}
+    #air{bottom:7.4vh}
+    #task{top:10vh}
+    #talk,#transfer,#climb,#relay,#use,#fieldRun{display:none!important}
   `
   document.head.append(style)
   document.body.insertAdjacentHTML(
     'beforeend',
-    '<div class="stripe" style="top:0"></div><div class="stripe" style="bottom:0"></div><div id="flare"></div><div id="meter" hidden></div><section id="scrim"></section><section id="copy"></section><div id="fade"></div>',
+    '<div class="stripe" style="top:0"></div><div class="stripe" style="bottom:0"></div><div id="flare"></div><div id="meter" hidden></div><section id="scrim"></section><section id="copy"></section><div id="fade"></div><section id="air" hidden></section>',
   )
   const copy = document.getElementById('copy'),
     shade = document.getElementById('scrim'),
     veil = document.getElementById('fade')
   const clamp = (x) => Math.min(1, Math.max(x, 0))
   let last = -1
+  const air = document.getElementById('air')
+  const teo = city.staff.actors.findIndex((a) => a.id === 7 && !a.dx && !a.dz)
+  if (teo < 0) throw Error('No signal runner')
+  console.log('Teo', city.staff.actors[teo].body.position.toArray().join(','))
+  let crossing, late, cutover
+  function performanceAt(frame) {
+    const clip = voices.find((v) => frame >= v.at && frame < v.end)
+    air.hidden = !clip
+    city.staff.talk(-1)
+    if (!clip) return
+    const offset = frame - clip.at
+    const power = clip.levels[offset] ?? 0
+    if (clip.name === 'TEO' && frame < c.alarm) city.staff.talk(teo)
+    if (clip.name === 'MARA' && frame < c.convert) city.staff.talk(0)
+    city.staff.speaking(power)
+    const caption = clip.lines.filter(([at]) => frame >= at).at(-1)[1]
+    const wave = Array.from(
+      { length: 13 },
+      (_, i) => '<i style="height:' + Math.round(4 + 27 * (clip.levels[offset + i - 6] ?? 0)) + 'px"></i>',
+    ).join('')
+    air.innerHTML = '<b>' + clip.name + '</b><span>' + wave + '</span>' + caption
+    air.style.opacity = clamp(Math.min(frame - clip.at + 1, clip.end - frame) / 3)
+  }
   window.shot = (frame) => {
     const t = frame / 24
+    performanceAt(frame)
     let caption = '',
       opacity = 0,
       fade = 0
@@ -73,7 +131,8 @@ function setup(c) {
     const view = (x, y, z, yaw, pitch, fov, roll = 0, time = t) => {
       if (document.body.dataset.mode !== 'film') setMode('film')
       cameraPose(x, y, z, yaw, pitch, fov, roll)
-      city.render(time, shift.count)
+      const target = frame >= c.storage && frame < c.title ? 7 : frame >= c.teo && frame < c.alarm ? 4 : 0
+      city.render(time, shift.count, target)
     }
     const look = (x, y, z, a, b, c, fov = 60, bank = 0) =>
       view(x, y, z, Math.atan2(x - a, z - c), Math.atan2(b - y, Math.hypot(x - a, z - c)), fov, bank)
@@ -99,9 +158,10 @@ function setup(c) {
         'relay',
         'convert',
         'subscriber',
-        'surgery',
-        'freeze',
-        'archive',
+        'teo',
+        'storage',
+        'hard',
+        'long',
         'fence',
         'sync',
         'switch',
@@ -111,54 +171,51 @@ function setup(c) {
     )
     const emergency = frame >= c.alarm && frame < c.run
     const style = document.getElementById('flare').style
-    style.opacity = 0.65 * blast + (emergency ? 0.23 + 0.17 * Math.cos(((frame - c.alarm) * Math.PI) / 6) : 0)
+    style.opacity =
+      0.65 * blast + (emergency ? 0.23 + 0.17 * Math.cos(((frame - c.alarm) * Math.PI) / 6) : 0)
     style.background = emergency
       ? 'radial-gradient(ellipse at center,transparent 20%,#ff2306 98%)'
       : 'linear-gradient(' + (106 + blast * 7) + 'deg,transparent,#9cebff75,#fff,#ffd68c3a,transparent)'
     const progress = document.getElementById('meter')
-    progress.hidden = frame < c.fence || frame >= c.sky
+    progress.hidden = frame < c.hold || frame >= c.sky
     if (!progress.hidden) {
-      const n = Math.min(8775, Math.floor(8775 * span('hold', 'switch')))
+      const n = Math.min(cutover.queued, Math.floor(cutover.queued * span('hold', 'switch')))
       progress.innerHTML =
         (frame >= c.switch ? 'GREEN ONLINE' : n.toLocaleString('en-US') + ' QUEUED') +
         '<div style="width:' +
-        (100 * n) / 8775 +
+        (100 * n) / cutover.queued +
         '%"></div>'
     }
-    copy.className = frame >= c.title ? 'end' : frame >= c.radio && frame < c.alarm ? 'right' : ''
-    if (frame < c.radio) {
-      const u = span('street', 'radio')
+    const side = (frame >= c.convert && frame < c.sky) || (frame >= c.hard && frame < c.title)
+    copy.className =
+      frame >= c.title ? 'end' : side ? 'side' : frame >= c.radio && frame < c.convert ? 'right' : ''
+    if (frame < c.teo) {
+      const u = span('street', 'teo')
       look(
-        1.2 - u * 2.8,
-        0.46 + 0.52 * u,
+        1.35 - u * 2.7,
+        0.52 + u * 0.68,
         -175 + u * 5,
         -10 + u * 3,
-        4.9,
+        5.1,
         -145,
-        56 - 6 * u,
+        57 - 6 * u,
         -0.022 + 0.02 * u,
       )
       lens('street', t, 17 + u * 5, 0.003, true)
-      title(0.22, 3, 'PGSIMCITY   /   00:00', '<em>50 TiB.</em><br>ONE NIGHT.')
-      fade = clamp(1 - t * 2.9)
+      title(0.12, 2.5, 'PGSIMCITY   /   00:00', '<em>BACKEND</em> ROW.')
+      fade = clamp(1 - t * 3.6)
     } else if (frame < c.alarm) {
-      const u = span('radio', 'alarm')
-      city.staff.talk(0)
-      look(
-        -0.98 - u * 0.58,
-        1.45 + 0.16 * u,
-        -169.66 + 0.89 * u,
-        -2.74 + u * 0.18,
-        1.59,
-        -167.35,
-        34 - 2 * u,
-        0.023 * (1 - u),
-      )
-      lens('mara', t, Math.hypot(2.31 - 0.89 * u, 1.08 - 0.58 * u), 0.013, true)
-      title(3, 6, 'MARA   /   DISPATCH', 'KEEP THE<br><em>TRAINS MOVING.</em>')
+      const u = span('teo', 'alarm')
+      const a = city.staff.actors[teo]
+      const x = a.x - 0.12 - 0.61 * u,
+        z = a.z - 2.58 + 0.58 * u
+      look(x, 1.4 + 0.2 * u, z, a.x - 0.58, 1.48, a.z, 36 - 4 * u, 0.018 - 0.03 * u)
+      lens('teo', t, Math.hypot(x - a.x, z - a.z), 0.01, true)
+      copy.className = 'right'
+      title(2.54, 5.99, 'TEO   /   SIGNAL RUNNER', '<em>CREW</em><br>RADIO.')
     } else if (frame < c.run) {
       const u = span('alarm', 'run')
-      if (last < 6) {
+      if (go('alarm')) {
         city.staff.talk(-1)
         for (let i = 0; i < 130; i++) {
           city.sim.update(1 / 15)
@@ -174,7 +231,7 @@ function setup(c) {
         y = 4.2 + 0.76 * u
       look(x, y, z, -21.39 - 0.45 * u, 4.58, -138.88, 38, -0.06 + 0.09 * u)
       lens('wait', t, Math.hypot(x - pod.pos.x, z - pod.pos.z), 0.01, true)
-      title(6, 8.49, 'BACKEND ROW   /   LOCK WAIT', '<em>45,000</em><br>ORDERS / SEC.')
+      title(6, 8.5, 'PID 21561   /   BACKEND ROW', '<em>LOCK</em> WAIT.')
     } else if (frame < c.ladder) {
       if (last < 8.5) {
         window.studio.study(0)
@@ -186,7 +243,7 @@ function setup(c) {
       player.pitch = 0.13 - 0.185 * span('run', 'ladder')
       at(t)
       lens('sprint', t, Math.max(3, Math.abs(player.z + 149)), 0.004, true)
-    } else if (frame < c.convert) {
+    } else if (frame < c.radio) {
       if (last < 10.5) {
         fire('KeyW', 'keyup')
         fire('ShiftLeft', 'keyup')
@@ -206,76 +263,125 @@ function setup(c) {
       player.pitch = 0.79 - 0.96 * turn
       at(t)
       lens('climb', t, 0.92 + turn * 6, 0.0035, true)
-    } else if (frame < c.yard) {
-      if (last < 15) {
+    } else if (frame < c.convert) {
+      const u = span('radio', 'convert')
+      if (go('radio')) {
         fire('KeyW', 'keyup')
         window.studio.climb.reset()
+      }
+      look(
+        -0.98 - u * 0.58,
+        1.45 + 0.16 * u,
+        -169.66 + 0.89 * u,
+        -2.74 + u * 0.18,
+        1.59,
+        -167.35,
+        34 - 2 * u,
+        0.023 * (1 - u),
+      )
+      lens('mara', t, Math.hypot(2.31 - 0.89 * u, 1.08 - 0.58 * u), 0.013, true)
+      title(15, 18.5, 'MARA   /   DISPATCH', '<em>50 TiB.</em><br>ONE NIGHT.')
+    } else if (frame < c.fence) {
+      if (go('convert')) {
         screen(0.14, 1.45, -152.22, [0, 1.56, -149], 1)
+        crossing = window.studio.study(0)
         terminal()
       }
       if (go('choose')) hit('select', 0)
       if (go('freezeDDL')) hit('toggle', 0)
+      if (go('preflight')) hit('preflight')
       if (go('subscriber')) hit('convert', 18)
-    } else if (frame < c.surgery) {
-      const u = span('yard', 'surgery')
-      look(-170.6 - u * 2, 1.95 + u * 0.46, -8.2 - u * 1.1, -174.95, 2.07, -5, 34, -0.03 * u)
-      lens('yard', t, Math.hypot(5.4 - u * 2, 3.2 + u * 1.1), 0.009, true)
-      title(17.5, 19, 'MAINTENANCE   /   02:14', '<em>DATA</em> CORRUPTION.')
-    } else if (frame < c.archive) {
-      if (last < 19) {
-        window.studio.lab(2)
-        terminal()
-      }
-      if (go('inspect')) hit('slot', 3)
-      if (go('freeze')) hit('freeze')
-    } else if (frame < c.fence) {
-      const u = span('archive', 'fence')
-      look(205 + u * 2, 1.32 + u * 0.7, -37.5 - u, 211, 2.3, -33, 39, 0.04 - 0.05 * u)
-      lens('archive', t, Math.hypot(5 - 2 * u, 4.5 + u), 0.006, true)
-      title(21.5, 23, 'BLUE   /   POSTGRESQL 18', '<em>ONE</em> SWITCH.')
+      if (go('binaries')) hit('toggle', 1)
+      if (go('origin')) hit('toggle', 2)
+      title(
+        18.5,
+        23,
+        'PG19 STUDY   /   THE CROSSING',
+        'POSTGRES<br><em>18 → 19</em>',
+        frame < c.subscriber ? 'Convert the spare on 18.' : 'Upgrade the subscriber.',
+      )
     } else if (frame < c.sky) {
-      if (last < 23) {
-        const r = window.studio.study(0)
-        for (const [op, n] of [
-          ['select', 0],
-          ['toggle', 0],
-          ['convert', 18],
-          ['toggle', 1],
-          ['toggle', 2],
-          ['upgrade'],
-          ['rate', 360],
-          ['apply'],
-          ['queue', 15000],
-        ])
-          if (!r.act(op, n)) throw Error('Failed drill ' + op)
+      if (go('fence')) {
+        for (const [op, n] of [['upgrade'], ['rate', 360], ['apply'], ['queue', 15000]]) {
+          if (!crossing.act(op, n)) throw Error('Failed ' + op)
+        }
+        cutover = { fence: crossing.study.fence, queued: crossing.study.queued }
+        if (!Number.isFinite(cutover.queued) || cutover.queued <= 0) throw Error('Invalid queue')
         terminal()
       }
       if (go('hold')) hit('fence')
       if (go('sync')) hit('sync')
       if (go('switch')) hit('route')
-    } else if (frame < c.title) {
-      const u = span('sky', 'title')
-      look(181 - u * 31, 143 - u * 14, 217 - u * 13, 2, 8, -26, 50 + 4 * u, 0.066 - 0.09 * u)
+      title(
+        23,
+        27,
+        'CUTOVER   /   ' + cutover.fence + ' ms WRITE PAUSE',
+        '<em>45,000</em><br>ORDERS / SEC.',
+        frame < c.sync
+          ? 'Hold incoming orders.'
+          : frame < c.switch
+            ? 'Synchronize the sequence.'
+            : 'Route sales to Green.',
+      )
+    } else if (frame < c.storage) {
+      const u = span('sky', 'storage')
+      look(181 - u * 38, 143 - u * 17, 217 - u * 19, 2, 8, -26, 50 + 3 * u, 0.066 - 0.096 * u)
       lens('island', t, 285, 0.0007, true)
-      title(27, 29, 'GREEN   /   POSTGRESQL 19', '<em>0</em> DROPPED.')
-      fade = clamp((t - 28.77) * 4.3)
+      title(27, 30.5, 'GREEN   /   POSTGRESQL 19', '<em>0</em> ORDERS LOST.')
+      fade = clamp((t - 30.16) * 3)
+    } else if (frame < c.hard) {
+      const u = span('storage', 'hard')
+      if (go('storage')) late = window.studio.study(4, 42, 'hard')
+      const x = 27.7 + u * 1.55,
+        z = -44.8 + u * 2.2
+      look(x, -50.68 + 0.55 * u, z, 31.3, -49.92, -38, 47 - 4 * u, -0.025 + 0.045 * u)
+      lens('storage', t, Math.hypot(30 - x, -38 - z), 0.007, true)
+      title(30.5, 34, 'DATA DIRECTORY   /   −52 m', '<em>THE LAST</em> SWAP.')
+      fade = clamp(1 - (t - 30.5) * 5)
+    } else if (frame < c.title) {
+      if (go('hard')) {
+        for (const [op, n] of [['select', 2], ['toggle', 0], ['toggle', 1], ['build']])
+          if (!late.act(op, n)) throw Error('Failed storage ' + op)
+        terminal()
+      }
+      if (go('short') || go('long'))
+        [...document.querySelectorAll('[data-preview]')]
+          .find((b) => b.textContent.includes(frame >= c.long ? '= 90 s' : '= 200 ms'))
+          .click()
+      window.studio.tickClock(Math.max(0, t - Math.max(last, 34)))
+      title(
+        34,
+        37.5,
+        'HARD   /   REPACK (CONCURRENTLY)',
+        '<em>60 SECONDS.</em><br>ONE READER.',
+        frame < c.long ? 'Abort the rewrite?' : 'Or stall every sale?',
+      )
+      fade = clamp((t - 37.12) * 2.8)
     } else {
       const u = span('title', 'out')
       look(1.2 + u * 1.1, 1.22, -176 + u * 3, -12, 6.8, -145, 57)
       lens('end', t, 21, 0.002, true)
       title(
-        29,
-        33.5,
+        37.5,
+        42.5,
         'PGSimCity',
         'NIGHT<br><em>SHIFT</em>',
-        'Learn PostgreSQL 19 on call.<br><br>nikolays.github.io/PGSimCity-NightShift/',
+        '4 missions  /  16 incidents  /  3 difficulties<br><br><em>nikolays.github.io/PGSimCity-NightShift/</em>',
       )
-      fade = Math.max(clamp(1 - (t - 29) * 4), clamp((t - 32.44) / 0.55))
+      fade = Math.max(clamp(1 - (t - 37.5) * 4), clamp((t - 41.35) / 0.62))
+    }
+    if (side) {
+      const panel = document.getElementById('panel')
+      panel.style.zoom = '1.2'
+      const scale = Math.min(1.2, (frame < c.sky ? 730 : 842) / panel.offsetHeight)
+      panel.style.zoom = String(scale)
+      panel.scrollTop = 0
+      panel.style.top = frame < c.sky ? '46%' : '50%'
     }
     if (copy.innerHTML !== caption) copy.innerHTML = caption
 
     copy.style.opacity = opacity
-    shade.style.opacity = opacity * (t >= 29 ? 1 : 0.82)
+    shade.style.opacity = side ? 0 : opacity * (t >= 37.5 ? 1 : 0.76)
     veil.style.opacity = fade
     last = t
   }
@@ -287,7 +393,8 @@ export async function runSequence({ send, output, logs }) {
       throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text)
     return result.result.value
   }
-  for (let i = 0; i < 60 && !(await ev('!!window.studio')); i++) await new Promise((r) => setTimeout(r, 250))
+  for (let i = 0; i < 60 && !(await ev('!!window.studio')); i++)
+    await new Promise((r) => setTimeout(r, 250))
   if (output.includes('feature/')) {
     await send('Emulation.setDeviceMetricsOverride', {
       width: 1920,
@@ -298,16 +405,91 @@ export async function runSequence({ send, output, logs }) {
     await ev('studio.city.gfx.resize()')
   }
   const cues = JSON.parse(readFileSync(new URL('./cues.json', import.meta.url), 'utf8'))
-  await ev('(' + setup.toString() + ')(' + JSON.stringify(cues) + ')')
+  const voices = [
+    [
+      'TEO',
+      'crew-7-0',
+      cues.teo,
+      197,
+      [
+        [60, 'Blue lights carry questions.'],
+        [104, 'Green lights bring the answers back.'],
+        [144, 'Red means I’m working late.'],
+      ],
+    ],
+    [
+      'MARA',
+      'pg19-0-dispatch',
+      cues.radio,
+      548,
+      [
+        [360, 'Fifty tebibytes.'],
+        [395, 'No time for another copy.'],
+        [438, 'Use pg_createsubscriber on the spare.'],
+        [505, 'Keep Blue taking orders.'],
+      ],
+    ],
+    [
+      'UMA',
+      'case-pg19-0-solved',
+      cues.uma,
+      724,
+      [
+        [649, 'Green took the first sale.'],
+        [690, 'The number checks out.'],
+      ],
+    ],
+    [
+      'TEO',
+      'report-pg19-9-7',
+      cues.warning,
+      814,
+      [
+        [735, 'Watch the swap.'],
+        [760, 'That’s where the long report catches up with us.'],
+      ],
+    ],
+  ].map(([name, key, at, end, lines]) => {
+    const data = execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-i',
+      fileURLToPath(new URL('../public/voices/' + key + '.mp3', import.meta.url)),
+      '-ar',
+      '24000',
+      '-f',
+      's16le',
+      'pipe:1',
+    ])
+    const levels = []
+    for (let i = 0; i < data.length; i += 2000) {
+      let power = 0
+      for (let j = i; j < Math.min(data.length, i + 2000); j += 2)
+        power += (data.readInt16LE(j) / 32768) ** 2
+      levels.push(Math.min(1, Math.sqrt(power / 1000) * 5.6))
+    }
+    return { name, at, end, lines, levels }
+  })
+  await ev('(' + setup.toString() + ')(' + JSON.stringify(cues) + ',' + JSON.stringify(voices) + ')')
   const check = output.includes('proof')
   const frames = check
     ? [
-        24, 71, 77, 138, 144, 184, 205, 226, 251, 252, 280, 297, 312, 330, 348, 359, 363, 389, 412, 438, 477,
-        498, 531, 556, 588, 608, 642, 668, 702, 738,
+        28, 59, 61, 82, 112, 141, 144, 162, 200, 210, 235, 251, 252, 289, 312, 334, 348, 359, 363, 400, 439,
+        445, 459, 465, 480, 503, 512, 544, 553, 576, 602, 640, 678, 705, 739, 763, 793, 815, 818, 845, 880,
+        937, 984,
       ]
-    : Array.from({ length: 792 }, (_, i) => i)
+    : Array.from({ length: cues.out }, (_, i) => i)
   for (const i of frames) {
     await ev('window.shot(' + i + ')')
+    {
+      const problem = await ev(`(()=>{
+        const copy=document.getElementById('copy'), panel=document.getElementById('panel')
+        const b=panel.getBoundingClientRect()
+        if(/Infinity|NaN|undefined/.test(copy.innerText+document.getElementById('meter').innerText))return 'Invalid metric'
+        if(document.body.dataset.mode==='terminal'&&(b.top<62||b.bottom>1016||b.right>copy.getBoundingClientRect().left))return 'Panel outside margins '+JSON.stringify(b)
+      })()`)
+      if (problem) throw Error(problem + ' at ' + i)
+    }
     const pic = await send('Page.captureScreenshot', {
       format: 'jpeg',
       quality: 95,
@@ -317,7 +499,7 @@ export async function runSequence({ send, output, logs }) {
       dirname(output) + '/' + String(i).padStart(4, '0') + '.jpg',
       Buffer.from(pic.data, 'base64'),
     )
-    if (i % 96 === 0) console.log(i + '/792')
+    if (i % 96 === 0) console.log(i + '/' + cues.out)
   }
   if (logs.some((l) => l.startsWith('[EXCEPTION]') || l.startsWith('[error]'))) throw Error(logs.join('\n'))
 }

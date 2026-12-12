@@ -35,12 +35,13 @@ export async function runSequence({ send, logs, url }) {
     for (let j = 0; j < 160 && !(await ev('document.querySelector("video")?.currentTime>.1')); j++)
       await wait(250)
     const result = await ev(
-      "(()=>{const v=document.querySelector('video');return [v.muted,v.volume,v.paused,v.currentTime,v.videoWidth]})()",
+      "(()=>{const v=document.querySelector('video');return [v.muted,v.volume,v.paused,v.currentTime,v.videoWidth,v.duration]})()",
     )
     console.log('Trailer', result)
     assert.ok(await ev("panel.querySelector('.screeningStatus').hidden"))
     assert.deepEqual(result.slice(0, 3), [false, 1, false])
     assert.ok(result[3] > 0.1 && result[4] === 1920)
+    assert.ok(Math.abs(result[5] - 42) < 0.1, 'Expected the Signals trailer')
     await ev("panel.querySelector('button').click()")
   }
   await send('Page.reload')

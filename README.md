@@ -1,8 +1,8 @@
 # PGSimCity • Night Shift
 
-[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Listen to Night Express (MP3, 60 s)](https://nikolays.github.io/PGSimCity-NightShift/night-express.mp3) · [Watch the gameplay trailer (MP4, 33 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=pg19)
+[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Listen to Night Express (MP3, 60 s)](https://nikolays.github.io/PGSimCity-NightShift/night-express.mp3) · [Watch the gameplay trailer (MP4, 42 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=signals)
 
-[![Night Shift, a first-person PostgreSQL adventure](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=pg19)
+[![Night Shift, a first-person PostgreSQL adventure](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=signals)
 
 The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default mission takes you through five incidents and ten stops. Each mission and difficulty has its own checkpoint.
 
@@ -179,7 +179,7 @@ The [credits](public/NOTICE.txt) list the sources. To rebuild the MP3 files and 
 
 ### Crew voices
 
-The game fetches short MP3s as needed. There are 958 voiced lines, including 256 eyewitness accounts, 96 extra greetings, 96 console responses and 320 lines of crew radio. The speech model runs only during production. The dialogue, subtitles and radio assignments live in `src/dialogue.ts`, `src/threads.ts` and `src/radio/`. Rook and Uma have distinct Indian English voices. Ivo’s Eastern European accent is an approximation using phoneme adjustments over a blended synthetic voice. Sola speaks English with a French accent. The two guest roles use synthetic approximations of Japanese and Brazilian Portuguese accents in English. After editing a line, regenerate its clip with Python 3.12, FFmpeg, Node.js and the [Kokoro ONNX model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). From the project root, the following commands regenerate Mara’s first greeting.
+The game fetches short MP3s as needed. There are 958 voiced lines, including 256 eyewitness accounts, 96 extra greetings, 96 console responses and 320 lines of crew radio. The speech model runs only during production. The dialogue, subtitles and radio assignments live in `src/dialogue.ts`, `src/threads.ts` and `src/radio/`. Rook and Uma have distinct Indian English voices. Ivo’s Eastern European accent is an approximation using phoneme adjustments over a blended synthetic voice. Sola speaks English with a French accent. Teo, the signal runner in blue, speaks with an Italian accent. The two guest roles use synthetic approximations of Japanese and Brazilian Portuguese accents in English. After editing a line, regenerate its clip with Python 3.12, FFmpeg, Node.js and the [Kokoro ONNX model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). From the project root, the following commands regenerate Mara’s first greeting.
 
 ```sh
 lab=$(mktemp -d)
@@ -193,7 +193,7 @@ Omit the final clip name to render all lines. Run `npm test` to check coverage. 
 
 ### Trailer
 
-The trailer combines directed camera moves, in-game navigation and console choices. Continuous camera moves check for intersections with the city's solid geometry. A depth pass checks for objects close to the lens and controls the focus. The capture controls are available only in development. The edit and sound cues share `tools/cues.json`, indexed at 24 frames per second. The original score uses Python 3 with NumPy and SciPy. To render the trailer with FFmpeg, use a fresh frames directory.
+The 42-second trailer follows Teo’s radio call, the upgrade of the 50 TiB cluster and a Hard-mode REPACK decision. The voices of Teo, Mara and Uma come from the game. The trailer combines directed camera moves, in-game navigation and console choices. Continuous camera moves check for intersections with the city's solid geometry. A depth pass checks for objects close to the lens and controls the focus. The capture controls are available only in development. The edit and sound cues share `tools/cues.json`, indexed at 24 frames per second. The score uses Python 3 with NumPy and SciPy. FFmpeg decodes the voice lines, footsteps and district recordings. To render the trailer with FFmpeg, use a fresh frames directory.
 
 ```sh
 mkdir -p frames/feature
