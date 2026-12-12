@@ -45,16 +45,20 @@ export async function runSequence({ send, logs }) {
   await send('Page.reload')
   for (
     let i = 0;
-    i < 180 &&
-    !(await ev("window.taps && document.body.dataset.mode==='menu'&&!document.querySelector('#arrival')"));
+    i < 520 &&
+    !(await ev("window.taps && document.body?.dataset.mode==='menu'&&!document.querySelector('#arrival')"));
     i++
   )
     await wait(125)
+  assert.equal(await ev('document.body?.dataset.mode'), 'menu', 'City did not finish loading')
+  assert.equal(await ev("!!document.getElementById('arrival')"), false, 'Loading overlay still active')
   const { x, y } = await ev(
     '(()=>{const b=start.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2}})()',
   )
   for (const type of ['mousePressed', 'mouseReleased'])
     await send('Input.dispatchMouseEvent', { type, button: 'left', x, y, clickCount: 1 })
+  await wait(180)
+  assert.equal(await ev('document.body.dataset.mode'), 'play', 'Start click did not reach gameplay')
   const key = async (k, down = true) =>
     send('Input.dispatchKeyEvent', {
       type: down ? 'keyDown' : 'keyUp',
@@ -65,12 +69,15 @@ export async function runSequence({ send, logs }) {
     await key(k)
     await key(k, false)
   }
-  for (let i = 0; i < 80 && !(await ev('taps.length>1 && taps[0].context.currentTime>.35')); i++)
+  for (let i = 0; i < 220 && !(await ev('taps.length>1 && taps[0].context.currentTime>.35')); i++)
     await wait(100)
+  assert.ok(await ev('taps.length>1'), 'Opening radio clip did not start')
+  const distance = await ev('parseInt(meters.innerText)')
   const idle = await ev('measure(660)')
   await key('r')
   const running = await ev('measure(1350)')
   await key('r', false)
+  assert.ok((await ev('parseInt(meters.innerText)')) < distance, 'Runner did not move')
   await tap('v')
   await wait(300)
   const noVoice = await ev('measure(640)')
