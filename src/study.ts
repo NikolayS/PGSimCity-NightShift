@@ -10,7 +10,7 @@ export const chapters = [
     route: [0, 4],
     messages: [
       'The city runs on PostgreSQL 18. Use pg_createsubscriber on a matching physical standby before upgrading Green to 19. Blue keeps serving 45,000 orders/s.',
-      'Standby B is running 19. Catch up and rehearse the switch. Watch the last order number.',
+      'Green is running 19 at Standby B. Catch up and rehearse the switch. Check its next sequence value against the orders that arrived.',
     ],
   },
   {
@@ -101,7 +101,7 @@ export class Study {
   }
   get oldId() {
     // Fixture: one ascending bigint sequence, one call/order, CACHE 1, no gaps.
-    // The planned upgrade has already occupied 10 minutes on green.
+    // The simulated clone-mode upgrade occupied 10 minutes on Green.
     return this.copiedId + 45000 * (600 + (this.surge.state === 'won' ? 600 : this.seconds))
   }
   get matchedSpare() {
@@ -128,7 +128,7 @@ export class Study {
   get hot() {
     return (this.seed >> 3) % 3
   }
-  // Three measured fixture sets for different nights, not a WAL cost formula.
+  // Synthetic replay results for three workloads.
   get layouts() {
     const series = [
       [
@@ -266,6 +266,8 @@ export class Study {
       return ok()
     }
     if (op === 'toggle' && n >= 0 && n < [3, 0, 6, 0, 0, 3, 0, 0, 3, 2][at]) {
+      if (at === 0 && !this.step) this.dryRun = false
+      if (at === 5) this.choice = -1 // Require EXPLAIN after changing the test schema.
       this.flags ^= 1 << n
       return ok()
     }
@@ -299,7 +301,7 @@ export class Study {
             )
           if ((this.flags & 6) !== 6)
             return fail(
-              'Stage matching extension binaries. Check origins and their capacity on 19. pg_upgrade permits initialized or ready subscription tables. This drill requires all ready. Green is already stopped.',
+              'Stage matching extension binaries. Check replication origins and their capacity on 19. pg_upgrade accepts subscription tables in state i (initialize) or r (ready). This drill requires r for all tables. Green is already stopped.',
             )
           return cross()
         }
@@ -459,7 +461,7 @@ export class Study {
               'Choose the smallest change that permits the anti join. Statistics and an ordinary index cannot exclude future NULLs.',
             )
           return pass(
-            'Both keys are provably non-null. PostgreSQL 19 can turn eligible NOT IN predicates into anti joins. The exact plan remains cost-dependent. In production, quarantine bad inputs and plan for the strong lock on SET NOT NULL. A validated check can avoid a table scan.',
+            'Both keys are provably non-null. PostgreSQL 19 can turn this NOT IN into an anti join. The exact plan depends on costs. SET NOT NULL takes ACCESS EXCLUSIVE. An existing validated CHECK proving the column cannot be NULL can spare the scan.',
           )
         }
         break
@@ -489,7 +491,7 @@ export class Study {
         if (op === 'allocate' && this.choice >= 0 && this.probes & (1 << this.choice)) {
           if (this.workers > 2)
             return fail(
-              'Four would exceed the crew reservation. The server cap is an upper bound. Actual workers depend on availability and eligible indexes.',
+              'A cap of four breaks the city’s two-helper policy. This replay uses only two helpers even at that cap because the leader handles one of the three eligible indexes.',
             )
           if (this.duration > 90)
             return fail(
@@ -550,7 +552,7 @@ export class Study {
             )
           if (this.queueDelay > 250)
             return fail(
-              'Queued ACCESS EXCLUSIVE blocks later readers behind the dump. lock_timeout = 0 means unlimited waiting. A minute of traffic just piled up.',
+              'The queued ACCESS EXCLUSIVE request stalls later readers behind the dump. A zero lock_timeout disables the lock timer. The dump alone delayed the swap by a minute.',
             )
           if (!this.rate)
             return fail(

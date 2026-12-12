@@ -29,7 +29,9 @@ test('a late final reserve cannot inflate throughput at the write fence', () => 
     const start = run.onset + delay
     run.advance(start / run.speed)
     assert.ok(run.press())
+    assert.equal(run.left, Math.min(run.duration, run.interval - start))
     run.advance((run.interval - start) / run.speed)
+    assert.equal(run.left, 0)
   }
   assert.equal(run.peak, 9000)
   assert.equal(run.state, 'won')

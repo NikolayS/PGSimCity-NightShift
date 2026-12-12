@@ -67,22 +67,29 @@ export function restoreDrill(damaged: boolean, level: Level) {
     bytes: d.checksumBytesRead,
     wal: dr.restore.walBytesReplayed,
     lsn: dr.restore.targetRecordLsn,
+    target: d.targetTime,
     seconds: d.measuredRestoreToTargetSec,
   }
 }
 
 type Report = ReturnType<typeof restoreDrill>
 type Invoice = { id: number; cents: number }
-type Tuple = { id: number; damage: 'none' | 'visibility' | 'payload'; state: 'used' | 'frozen' | 'dead' }
+type Booking = { id: number; seat: string }
+type Tuple = Booking & { damage: 'none' | 'visibility' | 'payload'; state: 'used' | 'frozen' | 'dead' }
 export const tools = [
   { label: 'Original', version: 18, copy: false },
   { label: 'Clone A', version: 17, copy: true },
   { label: 'Clone B', version: 18, copy: true },
 ]
-const same = (row: Invoice, expected: Invoice) => row.id === expected.id && row.cents === expected.cents
-export const reconciled = (rows: Invoice[], book: Invoice[]) =>
-  rows.length === book.length &&
-  book.every((wanted) => rows.filter((row) => same(row, wanted)).length === 1)
+export function reconciled<T extends Invoice | Booking>(rows: T[], book: T[]) {
+  const value = (row: T) => ('cents' in row ? row.cents : row.seat)
+  const expected = new Map(book.map((row) => [row.id, value(row)]))
+  return (
+    expected.size === book.length &&
+    rows.length === book.length &&
+    rows.every((row) => expected.get(row.id) === value(row) && expected.delete(row.id))
+  )
+}
 
 export class Recovery {
   ops = new Operations()
@@ -104,7 +111,8 @@ export class Recovery {
   selected = -1
   readonly receipts: Invoice[]
   rows: Invoice[] = []
-  readonly bookingIds: number[]
+  readonly manifest: Booking[]
+  extracted: Booking[] = []
   readonly block: number
   page: Tuple[] = []
   spoiled = false
@@ -123,7 +131,10 @@ export class Recovery {
       id: 7100 + (seed % 90) + i,
       cents: 1500 + ((seed * 3 + 7 * i) % 31) * 125,
     }))
-    this.bookingIds = Array.from({ length: 6 }, (_, i) => 4200 + (seed % 112) + i)
+    this.manifest = Array.from({ length: 6 }, (_, i) => ({
+      id: 4200 + (seed % 112) + i,
+      seat: 11 + (seed % 20) + 'ABCDEF'[i],
+    }))
     this.block = 24 + (seed % 73)
     this.clonePage()
   }
@@ -176,14 +187,12 @@ export class Recovery {
       )
     )
   }
-  get live() {
-    return this.page.filter((t) => t.state !== 'dead').map((t) => t.id)
-  }
   private clonePage() {
     const frozen = (this.seed >> 1) % 6,
       dead = (frozen + 1 + ((this.seed >> 4) % 5)) % 6
-    this.page = this.bookingIds.map((id, i) => ({
-      id,
+    this.page = this.manifest.map((booking, i) => ({
+      ...booking,
+      seat: i === dead ? '' : booking.seat,
       damage: i === frozen ? 'visibility' : i === dead ? 'payload' : 'none',
       state: 'used',
     }))
@@ -257,8 +266,17 @@ export class Recovery {
         'Matching file checksums cannot establish that recovery can reach the requested time.',
       )
     if (action !== 'replay') return false
+    const expected = this.reports[this.chosen].verified!
     const check = restoreDrill(this.chosen === this.damaged, 'verified')
-    if (!check.pass || !check.bytes || check.object !== check.manifest || !check.lsn || !check.wal)
+    if (
+      !check.pass ||
+      !check.bytes ||
+      check.object !== expected.manifest ||
+      !check.lsn ||
+      !check.wal ||
+      check.lsn !== expected.lsn ||
+      check.target !== expected.target
+    )
       return this.fail('No verified replay to the target. Keep traffic fenced.')
     return this.pass(
       'Copy ' +
@@ -267,7 +285,7 @@ export class Recovery {
         check.seconds.toFixed(1) +
         ' model seconds. ' +
         (check.wal / 1048576).toFixed(1) +
-        ' MiB of WAL replayed. The manifest matched and row checks passed. The other copy stays quarantined.',
+        ' MiB of WAL replayed. The digest, cutoff record and row samples checked out. Keep the other copy quarantined and verify actual orders before reopening.',
     )
   }
   private wal(action: string, n: number) {
@@ -358,7 +376,10 @@ export class Recovery {
         this.selected = n
         return true
       }
-      if (action === 'extract' && this.ready) return this.cross()
+      if (action === 'extract' && this.ready) {
+        this.extracted = this.page.filter((t) => t.state !== 'dead').map(({ id, seat }) => ({ id, seat }))
+        return this.cross()
+      }
       const row = this.page[this.selected]
       if (!row || row.state !== 'used' || !['freeze', 'kill'].includes(action)) return false
       // Model the blind write first, then check its consequence. These operations
@@ -381,17 +402,15 @@ export class Recovery {
       return this.fail(
         'A fresh index cannot recover a discarded booking. Reconcile the extracted rows against the independent manifest.',
       )
-    if (action === 'booking' && this.bookingIds[n]) {
+    if (action === 'booking' && this.manifest[n]) {
       this.selected = n
       return true
     }
-    if (action !== 'validate' || !this.ready || !this.bookingIds[this.selected]) return false
-    const ids = [...this.live, this.bookingIds[this.selected]]
-    const unique = new Set(ids)
-    if (ids.length !== unique.size || !this.bookingIds.every((id) => unique.has(id)))
-      return this.fail('Duplicate booking. Check which ID is absent from the export.')
+    if (action !== 'validate' || !this.manifest[this.selected]) return false
+    if (!reconciled([...this.extracted, this.manifest[this.selected]], this.manifest))
+      return this.fail('The booking IDs must be unique and each seat must match the signed manifest.')
     return this.pass(
-      'Six unique bookings match the dispatch manifest in a fresh table with a rebuilt primary key. One tuple was salvaged by visibility, one replaced from the journal. The operated clone is never served.',
+      'Six unique booking IDs and seats match the signed manifest in a fresh table with a new primary key. Freezing exposed one booking. The signed manifest supplied the other, corroborated by the surviving ticket. Keep the operated clone offline.',
     )
   }
 }

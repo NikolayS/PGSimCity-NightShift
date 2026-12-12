@@ -69,7 +69,7 @@ export const feedback = [
     'One readable file can’t vouch for the whole box.',
     'Show me what comes back at the recovery target.',
     'Here’s a fresh copy of the same suspect backup.',
-    'The restored receipts match. I’m sealing the evidence.',
+    'Replay reached the target. Check the receipts before reopening.',
   ],
   [
     'Leave the original alone. What can we recover normally?',

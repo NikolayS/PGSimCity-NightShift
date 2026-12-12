@@ -22,7 +22,8 @@ const incident = (
 
 // Mirrors lock_exclusive in pg_repack at bdf2ce2. The request is released
 // between attempts. The modeled admission delay includes the final lock hold.
-// Approximation: no scheduler or retry overhead and only one trailing reader.
+// Model continuous arrivals to the same leaf and immediate queue drain on timeout.
+// Ignore scheduler and retry overhead. The 90 ms includes final catch-up and swap.
 export function swapTrace(readerMs: number, policy: 'short' | 'long' | 'retry') {
   if (!Number.isFinite(readerMs) || readerMs < 0 || readerMs > 60000)
     throw new RangeError('Reader outside the replay window')
@@ -44,9 +45,9 @@ const policies = ['short', 'long', 'retry'] as const
 const longReader = 60000
 const swap = incident(
   'The 60-second reader',
-  'sales_dec · 480 GiB with indexes · 20 min copy\n45,000 requests/s · peak stall budget 1.2 s\nACCESS SHARE at swap · up to 60 s remaining',
-  'Reports keep coming. Each native swap meets a 60 s reader. No cancellations. Preview both lock_timeout settings, then pick a strategy.',
-  'An exclusive request can stall later readers before it even gets the lock. Look for a tool that can retry just the lock.',
+  'sales_dec · 480 GiB with indexes · 20 min copy\n45,000/s on this leaf · max stall 1.2 s\nACCESS SHARE · 60 s left at swap',
+  'Every native REPACK (CONCURRENTLY) meets a reader at swap. No cancellations. All other locks are free. Preview both lock_timeout settings, then choose.',
+  'An ACCESS EXCLUSIVE request can stall later readers before it even gets the lock. Look for a tool that can retry just the lock.',
   'Skipped the single native swap attempt.',
   [
     'Native · lock_timeout = 200 ms',
@@ -54,16 +55,16 @@ const swap = incident(
   ],
   [
     'Native · lock_timeout = 90 s',
-    'The waiting exclusive request stalls later readers for a minute. The lock hold adds 90 ms here. At 45 orders/ms more than 2.7 million arrivals are delayed.',
+    'The ACCESS EXCLUSIVE request stalls later traffic for a minute. With 90 ms for final catch-up and swap, 2,704,050 arrivals wait in this model.',
   ],
   ['Switch to pg_repack · retry the swap lock'],
 )
 const extension = incident(
   'Keep every report alive',
   'PG19 · pg_repack available for this leaf\nNondeferrable PK · DDL frozen · triggers allowed\nExtra volume attached · 1.2 TiB free · log drains',
-  'The extension also needs exclusive locks at setup and swap. Setup is clear. Pick a retry policy for that same 60-second report.',
+  'Setup and swap require ACCESS EXCLUSIVE. Setup is clear. The report starts just before swap and holds ACCESS SHARE for 60 s. Pick a retry policy.',
   'The wait budget controls when the tool gives up or interferes with other sessions. It is separate from each short lock attempt.',
-  'pg_repack kept its copy across lock retries. The simulated swap fit the 1.2 s stall budget. Both exclusive lock windows still need monitoring.',
+  'pg_repack kept its copy across lock retries. The simulated swap fit the 1.2 s stall budget. Both ACCESS EXCLUSIVE lock windows still need monitoring.',
   [
     '--wait-timeout=5',
     'After the wait budget expires the default policy can cancel conflicting queries and eventually terminate sessions. The report must finish.',
@@ -79,7 +80,7 @@ const notNull = incident(
   'Production · blocked.id · 2.4 TiB · PG19\nNo validated proof · estimated scan 38 min\nNew writes contain IDs · 17 legacy NULLs',
   'A bad import just surfaced on the live table. Keep sales running. A brief DDL window is open. Which first transaction stops new violations without scanning the heap?',
   'PG18 added named NOT NULL constraints with deferred validation. An unvalidated constraint still checks new row versions.',
-  'Brief ACCESS EXCLUSIVE acquired and released at commit. New inserts and updates must now supply id.',
+  'Released ACCESS EXCLUSIVE at commit. New and updated rows must now have a non-null id.',
   [
     'ALTER COLUMN id SET NOT NULL',
     'With no proof the scan holds ACCESS EXCLUSIVE, blocking reads and writes until it fails on a NULL. A short lock_timeout only limits acquisition.',
@@ -92,7 +93,7 @@ const notNull = incident(
 )
 const validate = incident(
   'Finish the rollout',
-  'gate_nn · convalidated = false\n17 old violations · verified IDs available\nBrief exclusive window closed · sales resumed',
+  'gate_nn · convalidated = false\n17 old violations · verified IDs available\nBrief ACCESS EXCLUSIVE window closed · sales resumed',
   'The new guard is committed. Correct the historic records and prove every row satisfies the constraint.',
   'Validation can coexist with ordinary reads and writes. Do the repair first, then use a separate transaction.',
   'Repaired 17 rows. VALIDATE CONSTRAINT scanned under SHARE UPDATE EXCLUSIVE. PG18 and PG19 both support this two-phase DDL.',
@@ -111,15 +112,15 @@ const cases: Record<Campaign, Stage[][]> = {
     [
       incident(
         'The missing platform',
-        'Green · subscriber upgraded to 19\nBlue · publisher on 18 · 50 TiB\nTickets caught up · unlogged seat cache empty',
+        'Green · subscriber upgraded to 19\nBlue · publisher on 18 · 50 TiB\nOrders catching up · unlogged seat cache empty',
         'The seat cache is rebuildable. A release also wants to rename a published column on Blue. What must happen before handoff?',
         'Logical replication does not transfer unlogged tables or DDL.',
-        'Seat cache rebuilt from durable orders. Schema change held until both sides were ready.',
+        'Deferred the rename and scheduled a cache rebuild from verified orders after the final marker, before reopening.',
         [
           'Refresh the publication to copy the cache',
           'An unlogged table is outside the publication. Refreshing cannot make it durable or copy it.',
         ],
-        ['Hold the rename · rebuild the cache from orders'],
+        ['Hold the rename · rebuild from verified orders after the final marker'],
         [
           'Run the rename on Blue alone',
           'Logical replication does not send DDL. Different column names can break apply.',
@@ -129,8 +130,8 @@ const cases: Record<Campaign, Stage[][]> = {
     [
       incident(
         'The misleading total',
-        'Sample window · 100 ms per observation\nBufferExclusive 410 · BufferCleanup 980\nBufferMapping 94 · trace pins one page',
-        'Which follow-up investigates the largest wait without corrupting the new content-lock alert?',
+        'Backend sample counts · 100 ms interval\nBufferExclusive 410 · BufferCleanup 980\nBufferMapping 94 · trace pins one page',
+        'Which follow-up investigates the most frequent sample without mixing it into the content-lock alert?',
         'A cleanup lock needs the other pins to disappear.',
         'Kept cleanup separate and investigated long-held pins.',
         [
@@ -149,7 +150,7 @@ const cases: Record<Campaign, Stage[][]> = {
       incident(
         'No workers at the depot',
         'PG19 · autovacuum_max_parallel_workers = 2\nmax_parallel_workers = 8 · all 8 in use\nThree eligible indexes · no free parallel workers',
-        'Sales cannot lose cleanup time to an untested setting. What capacity can the next vacuum count on right now?',
+        'Sales cannot lose cleanup time to an untested setting. What capacity can the next autovacuum count on right now?',
         'A per-vacuum limit does not reserve any workers from the global pool.',
         'Reserved a new benchmark window after parallel capacity returned.',
         [
@@ -187,15 +188,15 @@ const cases: Record<Campaign, Stage[][]> = {
     [
       incident(
         'The growing trigger log',
-        'Log backlog 10 GiB · incoming 32 MiB/s\nReplay 28 MiB/s · no spare workers',
-        'A separate stress test shows the swap budget cannot absorb this tail. What can bring backlog to zero before cutover?',
+        'Log backlog 10 GiB · import adds 32 MiB/s\nReplay 28 MiB/s · no other changes',
+        'A separate stress test shows the swap budget cannot absorb this tail. Which change lets replay catch up before the final lock?',
         'The net drain rate is replay minus incoming writes.',
         'Throttled bulk imports to let apply overtake incoming changes.',
         ['Wait 40 minutes', 'The log grows by 4 MiB every second. Waiting makes the final lock worse.'],
         ['Throttle the import to 16 MiB/s'],
         [
-          'Take the exclusive lock now',
-          'Draining 10 GiB under an exclusive lock would stop traffic for minutes.',
+          'Take ACCESS EXCLUSIVE now',
+          'Draining 10 GiB under ACCESS EXCLUSIVE would stop traffic for minutes.',
         ],
       ),
     ],
@@ -224,7 +225,7 @@ const cases: Record<Campaign, Stage[][]> = {
         'A timeline fork changes which WAL belongs to the target branch.',
         'Verified timeline ancestry and replay to the requested point.',
         ['Recover through the nearest point on 7', 'That is the wrong branch after promotion.'],
-        ['Fetch history and required WAL for the target branch'],
+        ['Fetch history · verify ancestry and WAL through timeline 8 · test replay to target'],
         ['Accept a clean manifest', 'File checks do not prove the required recovery chain exists.'],
       ),
     ],
@@ -252,7 +253,7 @@ const cases: Record<Campaign, Stage[][]> = {
         'Evidence · ctid (4,7) before table rewrite\nLab copy · rewritten after the ticket was filed',
         'The old address now holds a different receipt. What must you do?',
         'A ctid is a physical address of one row version.',
-        'Located the correct version on a frozen copy before the surgery exercise.',
+        'Re-identified the row version on the exact isolated copy before surgery.',
         ['Reuse the original ctid', 'A rewrite can move tuples. You would change the wrong passenger.'],
         ['Rebuild the index to recover the payload', 'An index is not a backup of the missing payload.'],
         ['Re-identify the tuple on the exact isolated copy'],
@@ -275,16 +276,16 @@ const cases: Record<Campaign, Stage[][]> = {
     [
       incident(
         'The second horizon',
-        'Old report closed · cleanup still pinned\nInactive logical slot · xmin 840 · oldest live xid 940',
-        'A downstream consumer still needs the slot. What is the next investigation?',
-        'An inactive slot can retain an old xmin.',
-        'Checked consumer progress and retention before touching the slot.',
+        'Old report closed · cleanup still pinned\nInactive physical slot · xmin 840\nStandby feedback on · oldest local XID 940',
+        'A disconnected standby still needs this slot. What should you investigate?',
+        'A physical slot can retain the last hot_standby_feedback xmin across a disconnect.',
+        'Checked the standby connection, its old snapshots and the slot’s xmin after feedback resumed.',
         [
           'Restart vacuum repeatedly',
           'Vacuum cannot remove tuples still required by the protected horizon.',
         ],
         ['Drop the slot immediately', 'Dropping it can break the consumer and force resynchronization.'],
-        ['Identify the consumer and restore its progress'],
+        ['Identify the consumer · restore feedback and check its snapshots'],
       ),
     ],
     [
@@ -317,9 +318,9 @@ const cases: Record<Campaign, Stage[][]> = {
     [
       incident(
         'The lag illusion',
-        'Replay LSN equals primary flush LSN\nLast replayed transaction 40 min ago\nNo transactions since then',
-        'What does the age prove?',
-        'Transaction age keeps increasing while an idle primary produces no new commits.',
+        'Same timeline · replay LSN = primary flush LSN\nLast transaction replayed 40 min ago\nPrimary idle since then',
+        'What do these readings prove?',
+        'Time since the last replayed commit or abort keeps rising even if the primary is idle.',
         'Separated an idle primary from a real replay backlog.',
         ['Forty minutes of pending writes', 'There is no measured byte gap in this snapshot.'],
         ['No byte gap now · check again under writes'],
@@ -389,10 +390,10 @@ export class Pressure {
       trace = `<div class="swapTrace"><b>${t.attempts} lock request${t.attempts === 1 ? '' : 's'} · ${t.peak.toLocaleString('en-US')} ms peak</b>
         <div class="lockstrip" aria-hidden="true">${Array.from({ length: t.attempts }, (_, i) => '<i style="flex:' + Math.min(i + 1, 10) + '"></i>').join('')}</div>
         ${t.delayed.toLocaleString('en-US')} arrivals in the longest stall · ${t.swapped ? '90 ms final hold included' : 'copy lost after 20 min'}
-        <small>Simulated · one 60 s reader · queues drain between retries</small></div>`
+        <small>Model · 60 s reader · queues clear on timeout · 90 ms includes final replay</small></div>`
     }
     return `<div id="recovery" class="pressure">
-     <div class="instrument"><small>Hard / ${this.stage + 1} of ${this.steps.length} · ${s.title}</small><b>${s.trace}</b></div>
+     <div class="instrument"><small>Hard · ${this.steps.includes(swap) ? 'Swap strategy' : 'Separate drill'} / ${this.stage + 1} of ${this.steps.length} · ${s.title}</small><b>${s.trace}</b></div>
      <p>${s.prompt}</p>
      ${this.options.map(([name], i) => `<button data-preview="${i}" aria-pressed="${this.selected === i}">${replay ? '▷ ' : ''}${name}</button>`).join('')}
      ${trace}

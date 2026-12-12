@@ -28,7 +28,7 @@ export const cases = [
     area: 'Maintenance Yard',
     name: 'The old snapshot',
     scenario: 'vacuum-blockade',
-    dispatch: 'Dead rows are piling up in sessions. Find out what is holding back cleanup.',
+    dispatch: 'Dead versions are piling up in the sessions table. Find out what is holding back cleanup.',
   },
   {
     x: ANCHOR.planner[0] + 8,
@@ -247,7 +247,9 @@ export class Shift {
               '\n' +
               s.backends[edge.holder].sql +
               '\n' +
-              s.backends[edge.holder].state.replaceAll('_', ' '),
+              (s.backends[edge.holder].state === 'idle_in_xact'
+                ? 'idle in transaction'
+                : s.backends[edge.holder].state),
             options: [
               ['Cancel the waiting checkout', 'That leaves the conflicting lock in place.'],
               [
@@ -278,7 +280,10 @@ export class Shift {
                 'An outdated row count',
                 'The estimate affects scheduling and plans. It does not make a tuple visible.',
               ],
-              ['A cold buffer pool', 'Cache residency affects the cost of reading a page, not visibility.'],
+              [
+                'A cold buffer pool',
+                'Cache residency affects read cost. Snapshot rules determine visibility.',
+              ],
             ],
           },
           {
@@ -342,7 +347,7 @@ export class Shift {
         this.alarm = a.queueSegments + ' segments queued'
         this.steps = [
           {
-            prompt: 'Which statistics view reports archive successes and failures?',
+            prompt: 'Which view counts successful archives and reported failures?',
             evidence:
               'pg_wal   /   ' +
               mib(a.pgWalBytes) +
@@ -366,7 +371,7 @@ export class Shift {
               ['Request a checkpoint', 'A checkpoint cannot repair the failing archive command.'],
               [
                 'Raise max_wal_size',
-                'That changes checkpoint pressure, not whether the archive accepts a file.',
+                'That affects checkpoint pressure. The archive would still reject uploads.',
               ],
               ['Restore authorized archive access and verify retries'],
             ],
@@ -379,7 +384,7 @@ export class Shift {
         this.alarm = mib(b.flushedLsn - b.appliedLsn) + ' replay gap'
         this.steps = [
           {
-            prompt: 'Which stage is behind on standby B?',
+            prompt: 'Which stage is demonstrably behind on standby B?',
             evidence:
               'Standby   Flushed      Replayed\nA         ' +
               lsn(a.flushedLsn).padEnd(13) +
@@ -391,14 +396,14 @@ export class Shift {
               ['Replay of WAL already flushed on B'],
               [
                 'WAL delivery to both standbys',
-                'The flushed positions show what arrived and was persisted. Compare them to replay.',
+                'The flushed positions show what arrived and was persisted. You need a primary position to assess delivery.',
               ],
               ['WAL archival on the primary', 'The gap is between two local positions on B.'],
             ],
           },
           {
             prompt:
-              'The replay worker has less capacity than the incoming WAL rate. Restore freshness while keeping B a standby.',
+              'Standby B replays WAL more slowly than it arrives. Restore freshness while keeping B a standby.',
             evidence:
               'Replay paused    ' +
               (b.replayPaused ? 'yes' : 'no') +
@@ -465,13 +470,16 @@ export class Shift {
       }
       case 3: {
         const start = s.wal.archived
+        const target = a.archivedThroughLsn + a.queueSegments * s.wal.segmentSize
         this.sim.setKnob('walGArchiveCredentialsValid', true)
         this.tick(5)
-        if (a.queueSegments || s.wal.archived <= start) return false
+        if (a.queueSegments || s.wal.archived <= start || a.archivedThroughLsn < target) return false
         this.restored[3] = 'queue empty'
         this.outcome =
           count(s.wal.archived - start) +
-          ' segments archived. The ready queue drained. A successful retry alone cannot prove a backup is restorable.'
+          ' segments archived. The model’s continuous archive reached ' +
+          lsn(a.archivedThroughLsn) +
+          '. The ready queue drained. A successful retry alone cannot prove a backup is restorable.'
         break
       }
       case 4: {

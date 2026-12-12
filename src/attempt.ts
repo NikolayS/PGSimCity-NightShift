@@ -134,7 +134,7 @@ const notes: Record<Campaign, readonly (readonly [string, string])[]> = {
     ],
     [
       'Examine the evidence for each row version before changing the copy. Visibility and damaged payloads require different treatment.',
-      'An index cannot reconstruct missing data. Compare IDs with the independent manifest before accepting the rebuilt table.',
+      'Rebuilding this index cannot restore the lost row. Compare IDs and seats with the independent manifest.',
     ],
   ],
   classic: [

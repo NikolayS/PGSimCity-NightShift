@@ -5,7 +5,7 @@ export const rushJobs = [
     alarm: 'Lock queue',
     route: [0, 2],
     messages: [
-      'Rook queued a schema change during rush hour. Rescue the ticket line without killing healthy traffic.',
+      'Rook queued a schema change during rush hour. Clear the line while preserving healthy traffic.',
       'A different queue is slowing the city. Investigate the LWLock samples at the Query Lab.',
     ],
   },
@@ -14,7 +14,7 @@ export const rushJobs = [
     alarm: 'Dead tuples',
     route: [1, 3],
     messages: [
-      'The orders table is growing faster than the yard can clean it. Set a trigger that fits the worker budget.',
+      'Dead versions are piling up in orders. Set an autovacuum threshold that fits the worker budget.',
       'A separate bloated table needs its disk back. Plan a live pg_repack at the WAL Archive.',
     ],
   },
@@ -59,14 +59,14 @@ export const waits = [
     event: 'LWLock / LockManager',
     trace:
       '3,200 clients · 480 partitions per plan\nMany relation locks outside fast path\nNo persistent heavyweight blocker',
-    clue: 'A missing partition key made the app plan across the full history. A targeted query is available.',
+    clue: 'The query omitted a known partition key. A targeted version with a constant filter gives the same rows.',
     options: [
       'Look for a single blocking PID to terminate',
       'Increase lock_timeout',
-      'Restore partition pruning and cap active queries',
+      'Prune partitions at plan time and cap active queries',
     ],
     answer: 2,
-    why: 'Many simultaneous accesses to the shared lock table contend internally. Reduce the lock footprint and concurrency.',
+    why: 'Planning fewer partitions reduces relation locks. Runtime pruning alone can still leave locks on pruned partitions.',
   },
   {
     event: 'LWLock / BufferContent',
@@ -84,7 +84,7 @@ export const waits = [
   {
     event: 'LWLock / SubtransSLRU',
     trace:
-      'ORM import · 600 writing savepoints per tx\nSubtransaction cache overflow observed\nHigh Subtrans SLRU reads',
+      'ORM import · 600 writing savepoints per tx\nSubtransaction cache overflow observed\npg_stat_slru · subtransaction · blks_read ↑',
     clue: 'Each batch is independent. The ORM opens an unnecessary nested transaction per row.',
     options: [
       'Raise the lock table size',
@@ -123,6 +123,7 @@ const pitfalls = [
   ],
 ]
 export const factors = [0.001, 0.005, 0.02, 1.1]
+export const repackReserve = 2.6
 export const rates = [1, 2, 4]
 export const applies = [120, 240, 360]
 export const tps = 45000
@@ -135,10 +136,16 @@ export class Operations {
   round = 0
   factor = -1
   get limit() {
-    return Math.min(100_000_000, 50 + 100_000_000 * factors[this.factor])
+    // REL_18_7 relation_needs_vacanalyze compares float4 estimates and thresholds.
+    const scaled = Math.fround(100_000_000 * Math.fround(factors[this.factor]))
+    return Math.min(100_000_000, Math.fround(50 + scaled))
   }
   get trigger() {
-    return (Math.floor(this.limit) + 1) / 5000
+    // Above 2^24, adding a single tuple can still round to the threshold.
+    const limit = this.limit
+    let eligible = Math.floor(limit) + 1
+    while (Math.fround(eligible) <= limit) eligible++
+    return eligible / 5000
   }
   space = 1.4
   repack = 0
@@ -155,10 +162,13 @@ export class Operations {
   }
   migration = 0
   queue = 0
-  // A measured 150 ms for drain, barrier, sequence sync and routing, plus
+  // Assume 150 ms for drain, barrier, sequence sync and routing, plus
   // the final 16 MiB of decoded changes. Writers queue at the app, not PG.
   get fence() {
     return 0.15 + 16 / applies[this.apply]
+  }
+  get fenceLabel() {
+    return '≈' + (this.fence * 1000).toFixed(2) + ' ms'
   }
   get pending() {
     return Math.ceil(tps * this.fence)
@@ -200,25 +210,25 @@ export class Operations {
       if (op !== 'tune' || this.factor < 0) return 'skip'
       if (this.trigger < 60)
         return fail(
-          'This threshold fires before the previous 60-second cleaning cycle could finish. The yard cannot keep this cadence.',
+          'The table qualifies in about 20 seconds, below the drill’s 60-second minimum. Earlier eligibility cannot make a worker available sooner.',
         )
       if (this.trigger > 140)
         return fail(
           this.limit === 100_000_000
             ? 'The cap limits the threshold to 100 million. The estimate must exceed it, far too late for this table.'
-            : 'The table would exceed the dead-row budget before it even became eligible.',
+            : 'This exceeds the drill’s 140-second limit for eligibility. Worker scheduling may add more delay.',
         )
       return 'cross'
     }
     if (job === 1) {
       if (!this.repack && op === 'space') {
-        this.space = 2.6
+        this.space = repackReserve
         return 'ok'
       }
       if (!this.repack && op === 'run') {
-        if (this.space < 2)
+        if (this.space < repackReserve)
           return fail(
-            'Budget about twice the table plus indexes as extra room, with margin for the change log and WAL.',
+            'The exercise requires 2 TiB free for a full-table repack plus 0.6 TiB of headroom for change capture and WAL.',
           )
         this.repack = 1
         return 'ok'
@@ -234,12 +244,12 @@ export class Operations {
       if (this.repack >= 2 && op === 'swap') {
         if (this.repack < 3)
           return fail(
-            'The report still holds AccessShareLock. With --no-kill-backend a timeout can skip this table. Let the report finish inside the wait budget or retry the job later.',
+            'The report holds AccessShareLock for another 3 seconds. pg_repack retries the ACCESS EXCLUSIVE lock. With --no-kill-backend it can give up if the wait budget runs out.',
           )
         return pass(
           'The yard threshold is ' +
             this.limit.toLocaleString('en-US') +
-            '. The modeled pg_repack replayed the log and swapped under a short exclusive lock. Counts and rebuilt indexes checked. No client was terminated.',
+            '. The modeled pg_repack replayed the tail and swapped under ACCESS EXCLUSIVE. Counts and rebuilt indexes checked. No client was terminated.',
         )
       }
       if (op === 'vacuum')
@@ -264,7 +274,7 @@ export class Operations {
       if (op !== 'copy' || this.migration !== 1 || this.rate < 0) return 'skip'
       if (this.copy.retained > 8)
         return fail(
-          'Slot retention would exceed the 8 TiB reserve before the copy completes. Raise throughput within the I/O ceiling.',
+          'The conservative WAL estimate exceeds the 8 TiB reserve before the copy completes. Raise throughput within the I/O ceiling.',
         )
       if (rates[this.rate] > 2.5)
         return fail(
@@ -309,7 +319,7 @@ export class Operations {
     }
     if (this.migration === 4 && op === 'switch')
       return fail(
-        'Logical replication does not advance sequences. A stale sequence can reuse an existing ID.',
+        'PG18 applies the replicated IDs without advancing the local sequence. A stale sequence can reuse an ID.',
       )
     if (this.migration === 4 && op === 'sync') {
       this.migration = 5
@@ -319,9 +329,9 @@ export class Operations {
       return pass(
         'PostgreSQL 18 is the only writer. ' +
           this.pending.toLocaleString('en-US') +
-          ' requests queued during a ' +
-          Math.ceil(this.fence * 1000) +
-          ' ms write fence. Zero rejected requests in this simulation. Blue stays fenced. Failback after new writes needs a reverse path.',
+          ' requests queued during a write fence of ' +
+          this.fenceLabel +
+          '. Zero simulated rejections. Keep Blue fenced. Retire the subscription and slot deliberately. Failback after new writes requires reconciliation.',
       )
     return 'skip'
   }

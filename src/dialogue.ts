@@ -125,8 +125,8 @@ const routes = {
     ],
     [
       1,
-      'How quickly do those dead rows pile up? Leave the crew enough time to get there after the trigger fires.',
-      'Orders are outgrowing the cleanup crew. Tune the trigger in the yard.',
+      'How quickly do those dead rows pile up? Leave the crew enough time to get there after we cross the threshold.',
+      'Orders are outgrowing the cleanup crew. Tune the threshold in the yard.',
     ],
     [
       3,
@@ -135,7 +135,7 @@ const routes = {
     ],
     [
       6,
-      'A slow copy keeps the slot open longer. Check how much log space that costs us.',
+      'A slower copy can mean holding on to more log files. Check our disk budget.',
       'We’re going from seventeen to eighteen. Prepare the new cluster while orders are coming in.',
     ],
     [

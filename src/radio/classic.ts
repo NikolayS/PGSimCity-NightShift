@@ -43,7 +43,7 @@ export const classic = [
     'The morning report is due. Something’s eating our temporary space.',
     'Please tell me those are temporary files. We just cleared that volume.',
     'Find which operation ran short of memory.',
-    'Watch the temporary byte counter while the report runs.',
+    'Compare temporary bytes before the report and after the counters catch up.',
     'Is that a single sort, or are there several running together?',
     'Memory goes to the operations inside a plan. Count them.',
     'I’ve got the same report from before the change. Compare the readings.',
@@ -57,7 +57,7 @@ export const classic = [
     'How many copies of this plan could run at the same time?',
     'A hash can use a multiplier. Don’t price it like one sort.',
     'I want the cheapest setting that still clears the test.',
-    'The gauge counts new files during the run. Check the difference.',
+    'Read the gauge before and after each trial. Check the difference.',
   ],
   [
     'I’m getting a disk warning and the ferry’s still on time.',

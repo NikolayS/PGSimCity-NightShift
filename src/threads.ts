@@ -85,17 +85,17 @@ export const scenes = {
     [
       'What’s holding up the swap?',
       'How could a full table look empty?',
-      'That report took its snapshot before the rewrite. It hasn’t touched this table yet. Start it with a fresh snapshot after the swap, and compare.',
+      'If a report takes its snapshot before the rewrite and first reads this table after the swap, it can see no rows. Try a fresh snapshot too.',
       2,
       'Can I just let the swap wait?',
-      'Then new readers can queue behind our exclusive lock request. I’d rather miss this window than freeze every turnstile in the city.',
+      'Then new readers can queue behind our access exclusive lock request. I’d rather miss this window than freeze every turnstile in the city.',
     ],
   ],
   rush: [
     [
       'Who got in line after the report?',
       'Why is a second reader stuck?',
-      'My change needs an exclusive lock. The reader behind me could share with the report, but it can’t jump my request.',
+      'My change needs an access exclusive lock. The reader behind me could share with the report, but it can’t jump my request.',
       5,
       'The abandoned edit is idle. Cancel it?',
       'There’s no running query left to cancel. The owner needs to end the transaction that still holds the row.',
@@ -119,7 +119,7 @@ export const scenes = {
     [
       'How much room does the extension need?',
       'What happens to writes during the copy?',
-      'The extension uses a trigger to log changes. It plays them back into the replacement. We still need a short exclusive lock to finish.',
+      'The extension logs changes with a trigger and replays them into the replacement. We need access exclusive locks at setup and at the swap.',
       2,
       'Can we keep the reader alive?',
       'That report belongs to payroll. Let it finish. If the swap can’t get a lock in time, back out and try again.',
@@ -185,7 +185,7 @@ export const scenes = {
     [
       'Which booking didn’t make it out?',
       'Would rebuilding the index bring it back?',
-      'An index can point at a row. It can’t remember a passenger we lost. Get the missing number from the independent manifest.',
+      'The old index might still hold the number. Rebuilding it from the heap won’t bring back the lost booking. Check the signed manifest.',
       6,
       'Six names. Are we done?',
       'Six different booking numbers, please. I’ve seen one person counted twice while another waited outside.',
@@ -380,7 +380,7 @@ export const streetTips = [
   ],
   [
     'Can a cleanup crew stop a train?',
-    'If we fall behind badly enough, yes. Run out of safe transaction numbers and the server will start refusing work. That’s why we send a worker out even when routine cleanup is off.',
+    'If we fall behind badly enough, yes. Near wraparound, the server can refuse to assign new transaction numbers. Ordinary reads can still run. That’s why we send a worker out even when routine cleanup is off.',
   ],
   [
     'Can I try one incident on its own?',

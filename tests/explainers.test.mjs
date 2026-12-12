@@ -1,7 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { campaigns } from '../src/missions'
-import { lessons, explainer, unlock, unlocked } from '../src/explainers'
+import { notes } from '../src/fieldNotes'
+import {
+  lessons,
+  explainer,
+  unlock,
+  unlocked,
+  firstNote,
+  streetNote,
+  archived,
+  missionNotes,
+} from '../src/explainers'
 import { reading } from '../src/reading'
 import { conversation } from '../src/dialogue'
 
@@ -15,7 +25,8 @@ test('every case has optional reading and two different scene conversations', ()
       const html = explainer(route, i, true)
       const links = reading[route][i]
       assert.ok(html.startsWith('<details class="explainer">'))
-      assert.equal(html.includes('PostgreSQL lab'), route === 'pg19')
+      assert.match(html, /PostgreSQL lab · View results/)
+      assert.match(html, /Disposable test clusters · PostgreSQL (17|18|19)/)
       assert.ok(!titles.has(lessons[route][i][0]))
       titles.add(lessons[route][i][0])
       assert.ok(links.some(([kind]) => kind.startsWith('PG ')))
@@ -61,5 +72,46 @@ test('reading credit survives unavailable storage and separates both Crossing mi
   } finally {
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
     else delete globalThis.localStorage
+  }
+})
+
+test('32 stops, including standalone first stops, retain reading and Hard rationale', () => {
+  const headlines = new Set()
+  for (const [route, { list }] of Object.entries(campaigns)) {
+    assert.equal(notes[route].length, list.length)
+    const complete = missionNotes(route)
+    for (let i = 0; i < list.length; i++) {
+      const [headline, question, why, check, hard] = notes[route][i]
+      const first = firstNote(route, i)
+      const full = explainer(route, i, false, true)
+      assert.ok(!headlines.has(headline))
+      headlines.add(headline)
+      for (const text of [question, why, check]) {
+        assert.ok(first.includes(text) && full.includes(text) && complete.includes(text))
+      }
+      assert.ok(!first.includes(hard) && !first.includes(lessons[route][i][4]))
+      assert.ok(full.includes(hard) && complete.includes(hard))
+      for (const html of [first, full, complete]) {
+        for (const [, , url] of reading[route][i]) assert.ok(html.includes('href="' + url + '"'))
+      }
+      assert.equal(first.includes('<details open'), false)
+      unlock(route, i, true)
+      if (!unlocked(route, i)) assert.equal(archived(route, i), first)
+      unlock(route, i)
+      assert.equal(archived(route, i), explainer(route, i, true))
+    }
+  }
+  assert.equal(headlines.size, 16)
+})
+
+test('both optional street explanations have sources and survive in the incident notes', () => {
+  for (const index of [0, 1]) {
+    const immediate = streetNote(index)
+    const report = explainer('pg19', index, true)
+    assert.ok(report.includes('Street challenge'))
+    assert.match(immediate, /How to verify/)
+    for (const [, , url] of reading.pg19[index]) {
+      assert.ok(immediate.includes(url) && report.includes(url))
+    }
   }
 })

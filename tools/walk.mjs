@@ -93,6 +93,12 @@ export async function runSequence({ send, logs, output, url }) {
         await screenshot('lab')
       }
       await evaluate("press('Digit" + a + "')")
+      if (await evaluate("document.body.dataset.mode==='notes'")) {
+        await evaluate("panel.querySelector('.explainer summary').click();tick(500000)")
+        assert.match(await evaluate('panel.innerText'), /How to verify/i)
+        assert.ok(await evaluate("panel.querySelectorAll('.caseLinks a').length>=4"))
+        await evaluate("press('Escape');panel.querySelector('.primary').click()")
+      }
     }
     console.log('Reached stop', i + 1, 'boosts', boosts)
     if (i === 0 || i === 4) {
@@ -104,6 +110,8 @@ export async function runSequence({ send, logs, output, url }) {
     await evaluate("document.querySelector('.explainer summary').click()")
     assert.match(await evaluate("document.querySelector('.explainer').innerText"), /How to verify/i)
     await evaluate("press('Escape')")
+    await evaluate("panel.querySelector('.labResult summary').click()")
+    assert.match(await evaluate("panel.querySelector('.labResult').innerText"), /18.7/)
     await evaluate("document.querySelector('#panel .primary').click();tick(20)")
     if (i === 1) {
       const checkpoint = await evaluate(`localStorage.getItem('${saveKey}')`)
@@ -118,6 +126,7 @@ export async function runSequence({ send, logs, output, url }) {
   }
   assert.ok(boosts > 0)
   assert.equal(await evaluate('document.body.dataset.mode'), 'complete')
+  assert.equal(await evaluate("panel.querySelectorAll('.missionNotes .explainer').length"), 5)
   assert.match(await evaluate('document.querySelector("#panel h3").textContent'), /975/)
   assert.equal(await evaluate(`localStorage.getItem('${saveKey}')`), null)
   await screenshot('complete')

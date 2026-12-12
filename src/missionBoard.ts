@@ -1,5 +1,5 @@
 import { levelPicker, type Difficulty } from './difficulty'
-import { explainer, unlock, unlocked } from './explainers'
+import { archived, unlock } from './explainers'
 import type { Campaign } from './dialogue'
 import { allowance, deadline, countdown } from './attempt'
 import { campaigns, checkpoint } from './missions'
@@ -71,7 +71,7 @@ export function missionBoard(
         <span><strong>${mission.name}</strong><span class="topic">${level === 'hard' && key === 'pg19' && index === 4 ? 'REPACK vs pg_repack · 60 s reader' : level === 'hard' && key === 'pg19' && index === 2 ? 'NOT IN · Online NOT NULL on 2.4 TiB' : group.topics[index]}</span></span>
         <span class="risk">${risk(key, index)}</span><span aria-hidden="true">→</span>
       </button>
-      ${unlocked(key, index) ? explainer(key, index, true) : ''}`,
+      ${archived(key, index)}`,
         )
         .join('')}
     </div>`

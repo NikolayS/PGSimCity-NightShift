@@ -1982,6 +1982,26 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
   text-transform: uppercase;
   color: var(--aqua);
 }
+.explainer > summary b {
+  font-weight: 500;
+  color: #b5dced;
+  letter-spacing: .4px;
+}
+.firstRecap {
+  border-block: 1px solid #99c3e332;
+}
+.firstRecap summary {
+  color: var(--aqua);
+  padding: 12px 0;
+}
+.missionNotes {
+  margin-top: 24px;
+  border-top: 1px solid #99c3e332;
+  padding-top: 18px;
+}
+.missionNotes .explainer {
+  margin: 9px 0;
+}
 .explainer > summary strong {
   grid-column: 1;
   color: #f1fbff;
@@ -2073,7 +2093,6 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
 }
 .incidentList .explainer > summary span {
   font-size: 11px;
-  flex-shrink: 0;
 }
 @media (max-width: 560px) {
   .incidentList .explainer {

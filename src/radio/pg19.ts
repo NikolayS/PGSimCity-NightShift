@@ -7,7 +7,7 @@ export const pg19 = [
     'When Green goes logical, I lose a physical standby. Who’s covering failover?',
     'The converter runs over there on Green. Keep my side open for sales.',
     'I found a second green label on an empty machine. Read the small print.',
-    'I ran the dry run. Green still answers as a standby.',
+    'I ran the preview. Green’s stopped, still a standby.',
   ],
   [
     'If the queue fills, the next customer gets turned away.',
@@ -17,7 +17,7 @@ export const pg19 = [
     'Give me the rate after incoming changes. That’s what closes the gap.',
     'I can hold sales for a moment. I need to know how many.',
     'A ticket can arrive with a number our dispenser hasn’t reached yet.',
-    'The two counters agree on rows. Look at what the next ticket will say.',
+    'Once the row counts agree, check what the next ticket will say.',
   ],
   [
     'Quietest pager I’ve had in years. Loudest phone.',
@@ -46,7 +46,7 @@ export const pg19 = [
     'The clerk filed a blank number. The scanner read it as a null.',
     'Both gates received the same list. They’re both empty.',
     'That gate opens on true. Unknown leaves it shut.',
-    'Number thirty-two is barred. Everybody else paid.',
+    'One ticket is barred. Everybody else paid.',
     'I tried a perfectly good number. The gate couldn’t give me a straight answer.',
   ],
   [
@@ -95,7 +95,7 @@ export const pg19 = [
     'I can hold the schema change. I can’t make a reader finish sooner.',
     'The log shows a long copy and one very expensive wait at the end.',
     'A report can hold an old snapshot without having read that table yet.',
-    'An exclusive request can block a reader before it even gets the lock.',
+    'An access exclusive request can block a reader before it even gets the lock.',
     'I want a fresh count before anybody reports missing passengers.',
     'Watch the swap. That’s where the long report catches up with us.',
   ],

@@ -1,5 +1,6 @@
+import { fmtLsn } from '../upstream/src/core/util'
 import { studyView } from './studyView'
-import { waits, factors, rates, applies } from './operations'
+import { waits, factors, rates, applies, repackReserve } from './operations'
 import { Recovery, tools } from './recovery'
 
 const hex = (n: number) => (n >>> 0).toString(16).toUpperCase().padStart(8, '0')
@@ -13,7 +14,7 @@ function backup(r: Recovery) {
     return `<div class="instrument"><small>Sealed copy ${r.activeCopy} &nbsp; / &nbsp; PITR</small>
    <b>Manifest ${hex(check.manifest)} &nbsp; ✓</b>
    <div class="segments">${'<i></i>'.repeat(13)}</div>
-   Required WAL available • target 2 s before the test</div>
+   Target 2 s before the test • cutoff record ${fmtLsn(check.lsn)}</div>
    <p>Which action demonstrates that this backup can reach the target again?</p>
    ${key('trust', 'Release on the strength of the digest')}
    ${key('replay', 'Repeat the isolated restore, replay WAL and check rows')}
@@ -36,7 +37,7 @@ function backup(r: Recovery) {
  </section>`,
    )
    .join('')}</div>
- <p class="hint">Reading one row per table can miss corrupted bytes. Compare each object with its trusted manifest.</p>`
+ <p class="hint">One row per table can miss damaged bytes. This drill models one object digest per backup. Compare it with the trusted manifest.</p>`
 }
 
 function wal(r: Recovery) {
@@ -56,7 +57,7 @@ function wal(r: Recovery) {
  <p>Startup succeeded after the forced reset. What do you do immediately?</p>
  ${key('open', 'Point the ferry kiosks at Clone B')}
  ${key('patch', 'Correct suspect amounts on Clone B')}
- ${key('dump', 'Dump immediately without writes and stop Clone B')}`
+ ${key('dump', 'Dump immediately without changing data, then stop Clone B')}`
   return `<div class="instrument"><small>Ferry sales &nbsp; / &nbsp; PostgreSQL 18</small>
  <b>Startup failed · checkpoint WAL corrupt</b>
  Unclean stop • control file readable • original sealed</div>
@@ -68,10 +69,10 @@ function wal(r: Recovery) {
  ${
    !r.reviewed
      ? key('dry', 'Preview changes · pg_resetwal --dry-run', -1, r.host >= 0)
-     : `<pre>Clone B / PG18 • dry run • no writes
-Control values retained • new WAL proposed
-The old WAL chain will be lost.</pre>
- <p class="hazard">Last resort. A reset may leave partial transactions. Never return this clone to service.</p>
+     : `<pre>Clone B / PG18 • dry run • no changes
+First proposed WAL segment
+000000010000000000000003</pre>
+ <p class="hazard">A forced reset rewrites pg_control and replaces the local WAL. It may leave partial transactions. Never serve this clone.</p>
  ${key('reset', 'Simulate forced pg_resetwal on Clone B')}`
  }`
  }`
@@ -79,9 +80,10 @@ The old WAL chain will be lost.</pre>
 
 function surgery(r: Recovery) {
   if (r.phase) {
-    return `<div class="instrument"><small>Logical export &nbsp; / &nbsp; 05 rows</small><b>${r.live.join('  ·  ')}</b>Source indexes are untrusted after surgery.</div>
-   <p>Compare the export with the signed manifest below. Select the missing booking to reconstruct in a fresh table.</p>
-   <div class="labGrid three">${r.bookingIds.map((id, i) => key('booking', String(id), i, true, r.selected === i)).join('')}</div>
+    const ticket = ({ id, seat }: Recovery['manifest'][number]) => id + ' / ' + seat
+    return `<div class="instrument"><small>Heap export &nbsp; / &nbsp; Booking ID and seat</small><b>${r.extracted.map(ticket).join('  ·  ')}</b>Source indexes are untrusted after surgery.</div>
+   <p>Compare IDs and seats with the signed manifest below. Select the missing entry to reconstruct in a fresh table and confirm against the surviving ticket.</p>
+   <div class="labGrid three">${r.manifest.map((row, i) => key('booking', ticket(row), i, true, r.selected === i)).join('')}</div>
    ${key('validate', 'Restore booking, build primary key and reconcile', -1, r.selected >= 0)}
    ${key('index', 'Just reindex the operated table')}`
   }
@@ -89,22 +91,22 @@ function surgery(r: Recovery) {
   const tid = (i: number) => '(' + r.block + ',' + (i + 1) + ')'
   const info = t
     ? t.damage === 'visibility'
-      ? 'Invalid xmin. Payload intact. Independent audit confirms commit and no later delete.'
+      ? 'Damaged xmin. Payload intact. Independent audit confirms commit and no later update or delete.'
       : t.damage === 'payload'
-        ? 'Unreadable tuple body. Backup lost. Dispatch can reconstruct this booking from the signed journal.'
+        ? 'Unreadable tuple body. The only surviving paper ticket and signed manifest cover this booking.'
         : 'Visible and intact. This booking can already be exported.'
     : 'Select a physical slot to inspect the evidence. A CTID identifies one row version and can change.'
   return `<div class="instrument"><small>pg_surgery &nbsp; / &nbsp; Isolated clone ${r.discarded + 1}</small>
  <b>public.passengers · block ${r.block}</b>
- No clean copy • writes fenced • original preserved<br>Inspection finishes before surgery so the scan releases its buffer pins.
+ No backup • original sealed • writable heap • page readable<br>No competing sessions. Inspection ends before surgery to release buffer pins.
  </div>
- <p>Recover the committed row. Discard only the irretrievable tuple. Both operations act blindly and can cause further corruption.</p>
+ <p>Five passengers’ full details survive only here. Recover the committed row. Discard only the irretrievable tuple. These blind changes risk further corruption and survive ROLLBACK.</p>
  <div class="labGrid three pageSlots">${r.page.map((p, i) => key('slot', tid(i) + '<span>' + (p.state !== 'used' ? p.state : p.damage === 'none' ? 'readable' : 'inspect') + '</span>', i, p.state === 'used' && !r.spoiled, r.selected === i)).join('')}</div>
  ${
    r.spoiled
      ? key('discard', 'Discard clone and recopy the sealed original')
      : r.ready
-       ? `<p>One line pointer is dead. One tuple is frozen. Skip the damaged index and extract the surviving rows.</p>${key('extract', 'Export five bookings by heap scan')}`
+       ? `<p>One line pointer is dead. One tuple is frozen. The index may disagree with the heap. Extract the surviving rows.</p>${key('extract', 'Export five bookings by heap scan')}`
        : `<p class="hint">${t ? '<strong>CTID ' + tid(r.selected) + '</strong> &nbsp; ' : ''}${info}</p>
  <div class="labGrid">${key('freeze', 'heap_force_freeze<span>Override visibility</span>', -1, !!t)}${key('kill', 'heap_force_kill<span>Mark pointer dead</span>', -1, !!t)}</div>`
  }`
@@ -151,12 +153,12 @@ function rushView(r: Recovery) {
         '5,000 dead versions per second',
         'No pinned snapshots · autovacuum on · 60 s cleaning cycle',
       ) +
-      '<p>Choose a table-level scale factor. Aim for eligibility in 60–140 seconds from clean. Assume stable reltuples and no inserts.</p><pre>Trigger = 50 + scale factor × 100M\nCap = 100M dead rows · must exceed threshold</pre>' +
+      '<p>Choose autovacuum_vacuum_scale_factor on orders. Target eligibility in 60–140 s from clean. Assume stable reltuples, no inserts, no wraparound pressure.</p><pre>Threshold ≈ 50 + factor × 100M\nCap 100M · estimate must exceed threshold</pre>' +
       picks('factor', factors.map(String), m.factor) +
       '<p class="hint">' +
       (m.factor < 0
         ? 'Select a factor to preview the threshold.'
-        : m.limit.toLocaleString('en-US') +
+        : Math.round(m.limit).toLocaleString('en-US') +
           ' rows · ' +
           Math.ceil(m.trigger) +
           ' s to eligibility (rounded up). Worker scheduling may be later.') +
@@ -175,19 +177,24 @@ function rushView(r: Recovery) {
       instrument(
         'pg_repack · installed / matching versions',
         stages[m.repack],
-        '1 TiB incl. indexes · primary key · ' + m.space + ' TiB free',
+        '1 TiB incl. indexes · nondeferrable PK · ' + m.space + ' TiB free',
       ) +
       [
-        '<p>Return scattered free space to the filesystem under live writes. Keep headroom and avoid killing blockers. Setup and final swap need short ACCESS EXCLUSIVE locks.</p>' +
-          key('space', m.space < 2 ? 'Reserve 1.2 TiB more space' : 'Space reserved', -1, m.space < 2) +
+        '<p>Compact scattered holes during live writes. Budget twice the total size plus 0.6 TiB headroom. No DDL or cancellations. Setup and swap each require ACCESS EXCLUSIVE.</p>' +
+          key(
+            'space',
+            m.space < repackReserve ? 'Reserve 1.2 TiB more space' : 'Space reserved',
+            -1,
+            m.space < repackReserve,
+          ) +
           key('run', 'Run pg_repack · --no-kill-backend · bounded wait') +
           key('vacuum', 'Use ordinary VACUUM instead'),
-        '<p>Setup lock released. Writes continue while a trigger logs changes and the shadow table is built.</p>' +
+        '<p>Setup finished. A report starts during the copy. A trigger logs writes while pg_repack builds the replacement table.</p>' +
           key('wait', 'Finish copying, rebuild indexes and catch up'),
         '<p>pg_repack is requesting its final lock. A report holds AccessShareLock for another 3 s. The no-kill wait budget is 10 s. Predict the outcome.</p>' +
           key('swap', 'It swaps immediately') +
           key('retry', 'It waits for the report, then replays the tail'),
-        '<p>The report exited within the wait budget. The change log has drained.</p>' +
+        '<p>The report ended within budget. The lock retry succeeded. pg_repack replayed the tail under ACCESS EXCLUSIVE.</p>' +
           key('swap', 'Verify the automatic swap, cleanup and row checks'),
       ][m.repack]
     )
@@ -197,9 +204,9 @@ function rushView(r: Recovery) {
       instrument(
         'Major upgrade · 50 TiB',
         'PG17 → PG18 · 45,000 TPS',
-        'Zero rejected requests · 500 ms gateway timeout',
+        'Goal · zero rejections · 500 ms queue wait limit',
       ) +
-      '<p>Blue serves ticket sales. Green is empty. All writes go through one gateway. Keep orders flowing.</p>' +
+      '<p>Blue serves ticket sales. Green is empty. All writes go through one gateway. Assume one subscription and one order per transaction.</p>' +
       key('upgrade', 'Stop blue for an in-place pg_upgrade') +
       key('prepare', 'Prepare green for logical replication and verify coverage')
     )
@@ -210,7 +217,7 @@ function rushView(r: Recovery) {
         'Schema + extensions ready · DDL frozen',
         'Keys and publications checked · no large objects or unlogged data · logical WAL enabled',
       ) +
-      '<p>Assume 6 KiB of WAL per transaction and conservative retention of every byte during the initial copy. Reserve 8 TiB. Source I/O ceiling 2.5 GiB/s.</p>' +
+      '<p>Budget 6 KiB of WAL per transaction. Assume all WAL retained during copy and slots advance during catch-up. WAL reserve 8 TiB. Source I/O ceiling 2.5 GiB/s.</p>' +
       picks(
         'rate',
         rates.map((x) => x + ' GiB/s'),
@@ -222,7 +229,7 @@ function rushView(r: Recovery) {
         : (m.copy.seconds / 3600).toFixed(2) +
           ' h copy · ' +
           m.copy.retained.toFixed(2) +
-          ' TiB retained') +
+          ' TiB WAL budgeted') +
       '</p>' +
       key('copy', 'Seed green while blue serves orders', -1, m.rate >= 0)
     )
@@ -233,7 +240,7 @@ function rushView(r: Recovery) {
         (m.copy.backlog / 2 ** 20).toFixed(2) + ' TiB pending',
         '4 KiB decoded per transaction · 175.78 MiB/s in',
       ) +
-      '<p>All tables synced. Replay the modeled backlog down to 16 MiB in 24 hours. Choose a measured apply rate.</p>' +
+      '<p>Initial copies complete. Assume no apply during copy. Real table sync can overlap. Bring the backlog down to 16 MiB in 24 hours.</p>' +
       picks(
         'apply',
         applies.map((x) => x + ' MiB/s'),
@@ -253,17 +260,17 @@ function rushView(r: Recovery) {
       instrument(
         'Rehearsal / blue still writing',
         '16 MiB to drain · 45,000 TPS',
-        '150 ms fixed + final apply · 500 ms timeout',
+        '150 ms fixed + final apply · 500 ms queue limit',
       ) +
-      '<p>Choose a durable, idempotent gateway queue for the write fence. Green has spare capacity to drain it. Reads stay online.</p>' +
+      '<p>Choose a durable FIFO queue for the fence. Requests are idempotent. Green drains faster than arrivals. Pause includes marker, checks, sequence sync and routing. Arrivals use the unrounded duration.</p>' +
       '<div class="labGrid">' +
       [2000, 12000]
         .map((q) => key('buffer', q.toLocaleString('en-US') + ' slots', q, true, m.queue === q))
         .join('') +
       '</div>' +
       '<p class="hint">' +
-      Math.ceil(m.fence * 1000) +
-      ' ms projected · ' +
+      m.fenceLabel +
+      ' projected · ' +
       m.pending.toLocaleString('en-US') +
       ' arrivals</p>' +
       key('switch', 'Route immediately') +
@@ -279,7 +286,7 @@ function rushView(r: Recovery) {
             ' / green 5,000,000,000'
         : 'Sequence synced · data checks passed',
     ) +
-    '<p>Order IDs use a sequence. Green apply is stopped after the marker. Blue can resume before Green accepts writes.</p>' +
+    '<p>Every order used one Blue sequence value. All tables ready. Apply stopped after the marker. A simple return to Blue requires Green to stay fenced with no new application writes.</p>' +
     key('sync', 'Synchronize sequence state and verify green', -1, m.migration === 4) +
     key('switch', 'Execute rehearsed cutover and drain queue')
   )

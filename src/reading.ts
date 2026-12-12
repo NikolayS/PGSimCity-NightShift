@@ -25,6 +25,11 @@ const episode = (slug: string, title: string): Link => [
 ]
 const post = (url: string, title: string): Link => ['Article', title, 'https://' + url]
 const waits = docs(19, 'monitoring-stats#WAIT-EVENT-BUFFER-TABLE', 'Wait event tables')
+const pgRepack: Link = [
+  'Source',
+  'pg_repack · lock retry loop',
+  'https://github.com/reorg/pg_repack/blob/bdf2ce2b53b7faa5963dc0c3d0b6405d98ff1c01/bin/pg_repack.c#L2044',
+]
 const repl = docs(18, 'logical-replication-restrictions', 'What logical replication leaves out')
 const pglocks = docs(18, 'explicit-locking', 'Conflicting lock modes')
 const blocking = docs(18, 'functions-info#FUNCTIONS-INFO-SESSION', 'pg_blocking_pids')
@@ -40,8 +45,11 @@ export const reading: Record<Campaign, Link[][]> = {
   pg19: [
     [
       docs(18, 'app-pgcreatesubscriber', 'pg_createsubscriber · Convert a physical standby'),
+      repl,
+      docs(18, 'sql-createtable', 'Unlogged tables on standbys'),
+      docs(19, 'sql-altersubscription', 'REFRESH SEQUENCES'),
       docs(19, 'logical-replication-upgrade', 'Upgrade a subscriber'),
-      docs(19, 'pgupgrade', 'pg_upgrade checks'),
+      docs(19, 'pgupgrade', 'pg_upgrade checks and clone mode'),
       docs(19, 'logical-replication-restrictions', 'Sequence limitations'),
       post(
         'www.percona.com/blog/easy-guide-to-switching-postgresql-physical-replication-to-logical-replication-with-pg_createsubscriber/',
@@ -79,25 +87,23 @@ export const reading: Record<Campaign, Link[][]> = {
       docs(19, 'monitoring-stats#MONITORING-PG-STAT-AUTOVACUUM-SCORES-VIEW', 'pg_stat_autovacuum_scores'),
       docs(19, 'runtime-config-vacuum', 'Vacuum worker limits'),
       post('clickhouse.com/blog/postgres-19-new-system-views', 'ClickHouse · New system views'),
-      episode('postgres-19', 'Postgres 19 · Priorities at 19:51'),
+      episode('postgres-19', 'Postgres 19 · Autovacuum priorities'),
       episode('autovacuum', 'Autovacuum'),
-      code(19, 'backend/postmaster/autovacuum.c#L3675', 'Scheduling'),
-      code(19, 'backend/commands/vacuumparallel.c#L308', 'Parallel index work'),
+      code(19, 'backend/postmaster/autovacuum.c#L3675', 'Score view'),
+      code(19, 'backend/postmaster/autovacuum.c#L1933', 'Scheduling'),
+      code(19, 'backend/commands/vacuumparallel.c#L796', 'Parallel index work'),
     ],
     [
       docs(19, 'sql-repack', 'REPACK restrictions'),
       docs(19, 'progress-reporting', 'Rewrite progress'),
+      docs(19, 'runtime-config-client#GUC-LOCK-TIMEOUT', 'What lock_timeout limits'),
       docs(19, 'mvcc-caveats', 'Snapshots and rewrites'),
-      post('postgres.ai/blog/20261207-pg19-repack-concurrently', 'PostgresAI · 35 REPACK benchmarks'),
+      post('postgres.ai/blog/20261207-pg19-repack-concurrently', 'PostgresAI · REPACK benchmarks'),
       post('www.enterprisedb.com/blog/squeezing-tables-postgres-19', 'EDB · Squeezing tables'),
       episode('postgres-19-repack-concurrently-rip-pg_repack', 'REPACK (CONCURRENTLY) · RIP pg_repack?'),
       code(19, 'backend/commands/repack.c#L3476', 'Native final swap lock'),
       ['Extension', 'pg_repack · timeouts and no-kill policy', 'https://reorg.github.io/pg_repack/'],
-      [
-        'Source',
-        'pg_repack · lock retry loop',
-        'https://github.com/reorg/pg_repack/blob/bdf2ce2b53b7faa5963dc0c3d0b6405d98ff1c01/bin/pg_repack.c#L2044',
-      ],
+      pgRepack,
       code(19, 'backend/commands/repack_worker.c#L225', 'Change capture worker'),
     ],
   ],
@@ -105,6 +111,8 @@ export const reading: Record<Campaign, Link[][]> = {
     [
       pglocks,
       blocking,
+      docs(18, 'ddl-partitioning#DDL-PARTITION-PRUNING', 'Plan-time and execution-time pruning'),
+      docs(18, 'subxacts', 'Subtransactions and cache overflow'),
       docs(18, 'monitoring-stats#WAIT-EVENT-TABLE', 'PG18 wait events'),
       post(
         'ardentperf.com/2024/03/03/postgres-indexes-partitioning-and-lwlocklockmanager-scalability/',
@@ -127,10 +135,11 @@ export const reading: Record<Campaign, Link[][]> = {
       episode('autovacuum', 'Autovacuum'),
       episode('bloat', 'Bloat'),
       code(18, 'backend/postmaster/autovacuum.c#L2967', 'Worker scheduling'),
-      ['Source', 'pg_repack client', 'https://github.com/reorg/pg_repack/blob/master/bin/pg_repack.c'],
+      pgRepack,
     ],
     [
       docs(17, 'logical-replication-publication', 'Publisher and replica identity'),
+      docs(17, 'logical-replication-restrictions', 'Schema and sequence limits on the 17 publisher'),
       docs(18, 'logical-replication-subscription', 'Initial copy and subscriptions'),
       repl,
       post(
@@ -139,6 +148,8 @@ export const reading: Record<Campaign, Link[][]> = {
       ),
       episode('logical-replication', 'Logical replication'),
       episode('upgrades', 'Upgrades'),
+      docs(18, 'logical-replication-architecture', 'How table synchronization works'),
+      code(18, 'backend/replication/logical/tablesync.c#L12', 'Parallel table synchronization'),
       code(18, 'backend/replication/logical/tablesync.c#L1319', 'Initial table copy'),
       code(18, 'backend/replication/logical/worker.c#L2405', 'Apply worker'),
     ],
@@ -146,6 +157,8 @@ export const reading: Record<Campaign, Link[][]> = {
   recovery: [
     [
       docs(18, 'app-pgverifybackup', 'pg_verifybackup checks'),
+      docs(18, 'app-pgbasebackup', 'Backup formats and manifests'),
+      docs(18, 'continuous-archiving#BACKUP-TIMELINES', 'Recovery timelines'),
       pitr,
       post(
         'www.dbi-services.com/blog/postgresql-18-verify-tar-format-and-compressed-backups/',
@@ -153,7 +166,7 @@ export const reading: Record<Campaign, Link[][]> = {
       ),
       episode('backups', 'Backups'),
       episode('pgbackrest', 'pgBackRest'),
-      code(18, 'bin/pg_verifybackup/pg_verifybackup.c#L392', 'Backup verification'),
+      code(18, 'bin/pg_verifybackup/pg_verifybackup.c#L363', 'Backup verification'),
     ],
     [
       docs(18, 'app-pgresetwal', 'pg_resetwal warnings'),
@@ -167,19 +180,22 @@ export const reading: Record<Campaign, Link[][]> = {
     ],
     [
       docs(18, 'pgsurgery', 'pg_surgery warnings'),
+      docs(18, 'ddl-system-columns', 'ctid and row versions'),
       docs(18, 'amcheck', 'What amcheck can verify'),
       post(
         'rhaas.blogspot.com/2012/03/why-is-my-database-corrupted.html',
         'Robert Haas · Causes of corruption',
       ),
       damage,
-      code(18, 'contrib/pg_surgery/heap_surgery.c#L59', 'Heap surgery'),
+      code(18, 'contrib/pg_surgery/heap_surgery.c#L260', 'Heap surgery'),
     ],
   ],
   classic: [
     [
       blocking,
       pglocks,
+      docs(18, 'functions-admin#FUNCTIONS-ADMIN-SIGNAL', 'Cancel or terminate'),
+      docs(18, 'view-pg-prepared-xacts', 'Prepared transactions'),
       docs(18, 'sql-rollback', 'ROLLBACK'),
       lockPost,
       locks,
@@ -187,6 +203,10 @@ export const reading: Record<Campaign, Link[][]> = {
     ],
     [
       vacuum,
+      docs(18, 'view-pg-replication-slots', 'Slot xmin and catalog_xmin'),
+      docs(18, 'warm-standby#STREAMING-REPLICATION-SLOTS', 'Feedback and replication slots'),
+      code(18, 'backend/replication/walsender.c#L2563', 'Standby feedback'),
+      docs(18, 'functions-admin#FUNCTIONS-ADMIN-SIGNAL', 'Terminate an abandoned backend'),
       docs(18, 'transaction-iso', 'Repeatable read'),
       post(
         'www.enterprisedb.com/blog/when-autovacuum-does-not-vacuum',
@@ -198,12 +218,15 @@ export const reading: Record<Campaign, Link[][]> = {
     ],
     [
       docs(18, 'runtime-config-resource#GUC-WORK-MEM', 'work_mem and hash memory'),
+      docs(18, 'monitoring-stats', 'When cumulative statistics update'),
+      code(18, 'backend/storage/file/fd.c#L2055', 'Temporary file accounting'),
       docs(18, 'sql-set', 'SET LOCAL'),
       post(
         'aws.amazon.com/blogs/database/tune-sorting-operations-in-postgresql-with-work_mem/',
         'AWS · Tuning sorts',
       ),
       episode('estimating-work_mem', 'Estimating work_mem'),
+      code(18, 'backend/executor/nodeHash.c#L3622', 'Hash memory limit'),
       code(18, 'backend/utils/sort/tuplesort.c#L1169', 'Sort implementation'),
     ],
     [

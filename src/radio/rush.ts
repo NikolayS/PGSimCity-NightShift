@@ -13,7 +13,7 @@ export const rush = [
     'They’ve stopped waiting at the door. Now they’re fighting over the desk.',
     'Count how many different tables each request touches.',
     'How many partitions did that little query open?',
-    'A deeply nested transaction can leave a lot of bookkeeping behind.',
+    'Hundreds of savepoints with writes in one transaction can mean a lot of bookkeeping.',
     'Did they use a savepoint for every single item?',
     'One hot page. A whole platform of writers. You do the maths.',
     'There are three kinds of delay in that sample. I sorted the slips.',

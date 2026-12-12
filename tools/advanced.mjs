@@ -44,6 +44,10 @@ export async function runSequence({ send, logs, output, url }) {
   for (let stop = 0; stop < (study ? 10 : 6); stop++) {
     await ev("tick(16);fire('KeyR')")
     if (study && !stop) await snap('opening')
+    if (field && (stop === 1 || stop === 3)) {
+      // The phone HUD yields to the new dispatch until the voice banner clears.
+      await ev('for(let i=0;i<85&&fieldRun.hidden;i++) tick(110)')
+    }
     if (field && stop === 1) {
       assert.equal(await ev('fieldRun.hidden'), false)
       await ev("press('KeyB');tick(16)")
@@ -96,6 +100,13 @@ export async function runSequence({ send, logs, output, url }) {
       }
       assert.equal(await ev('fieldRun.dataset.status'), 'won')
       await snap('unlocked')
+    }
+    if (field && (stop === 1 || stop === 3)) {
+      await ev('fieldRun.click()')
+      assert.equal(await ev('document.body.dataset.mode'), 'streetNotes')
+      assert.ok(await ev("panel.querySelectorAll('.explainer[open] .caseLinks a').length>=4"))
+      await snap('field-notes-' + stop)
+      await ev("press('Escape');fire('KeyR')")
     }
     let done = false
     for (let j = 0; j < 35 && !done; j++)
@@ -220,20 +231,23 @@ export async function runSequence({ send, logs, output, url }) {
     if (stop % 2 === 1) {
       assert.match(await ev('heading.textContent'), /Drill passed/)
       assert.equal(await ev("panel.querySelector('.explainer').open"), false)
+      if (stop === 1) await snap('resolved')
       await ev("panel.querySelector('.explainer summary').click()")
       assert.ok(
         await ev(
           "panel.querySelectorAll('.caseLinks a').length>=4&&panel.scrollWidth<=panel.clientWidth+1",
         ),
       )
+      if (hard) assert.match(await ev('panel.innerText'), /Hard · Escalation/i)
       if (stop === 1 || stop === 9) await snap('explainer' + stop)
       await ev("press('Escape')")
       assert.equal(await ev("panel.querySelector('.explainer').open"), false)
-      if (study) {
-        await ev("panel.querySelector('.labResult summary').click()")
-        assert.match(await ev("panel.querySelector('.labResult').innerText"), /18.7 and 19.0/)
-        if (stop === 9) await snap('evidence')
-      }
+      await ev("panel.querySelector('.labResult summary').click()")
+      assert.match(
+        await ev("panel.querySelector('.labResult').innerText"),
+        study ? (stop < 6 ? /18\.7 and 19\.0/ : /PostgreSQL 19\.0/i) : /PostgreSQL (17|18|19)/i,
+      )
+      if (stop === 9 || stop === 5) await snap('evidence')
       await ev("panel.querySelector('.primary').click();tick(16)")
       if (stop === 1) {
         await send('Page.reload')
@@ -241,10 +255,30 @@ export async function runSequence({ send, logs, output, url }) {
         assert.match(await ev('start.innerText'), /Resume/i)
         await ev('start.click();tick(16)')
       }
-    } else assert.equal(await ev('document.body.dataset.mode'), 'play')
+    } else {
+      assert.equal(await ev('document.body.dataset.mode'), 'notes')
+      assert.equal(await ev('!!panel.querySelector("#deadline")'), false)
+      assert.equal(await ev('panel.querySelector(".explainer").open'), false)
+      if (stop === 0) await snap('first')
+      await ev("panel.querySelector('.explainer summary').click();tick(500000)")
+      assert.match(await ev('panel.innerText'), /How to verify/i)
+      assert.ok(
+        await ev(
+          "panel.querySelectorAll('.caseLinks a').length>=4&&panel.scrollWidth<=panel.clientWidth+1",
+        ),
+      )
+      if (stop === 0) await snap('first-open')
+      await ev("press('Escape');press('KeyE');tick(16)")
+      assert.equal(await ev('document.body.dataset.mode'), 'play')
+    }
   }
   await snap('complete')
   assert.equal(await ev('document.body.dataset.mode'), 'complete')
+  assert.equal(await ev("panel.querySelectorAll('.missionNotes .explainer').length"), study ? 5 : 3)
+  await ev("panel.querySelector('.missionNotes summary').click()")
+  assert.match(await ev('panel.innerText'), /How to verify/i)
+  await ev("press('Escape')")
+  assert.equal(await ev("!!panel.querySelector('.explainer[open]')"), false)
   assert.match(await ev('panel.innerText'), study ? /1000 \/ 1000/ : /600 \/ 600/)
   assert.ok(!logs.some((l) => l.includes('EXCEPTION') || l.startsWith('[error]')), logs.join('\n'))
 }

@@ -69,7 +69,8 @@ export class Surge {
     }
     if (this.spent) return false
     this.spent = true
-    this.left = this.duration
+    // Borrowed capacity cannot carry into the next wave.
+    this.left = Math.min(this.duration, this.interval - this.position)
     return true
   }
 
@@ -78,6 +79,7 @@ export class Surge {
     this.fraction += seconds * this.speed
     while (this.fraction + 1e-9 >= 1) {
       this.fraction--
+      // This rehearsal deliberately leaves a tail to exercise the write fence.
       this.backlog = Math.max(this.tail, this.backlog + this.incoming - this.apply)
       this.low = Math.min(this.low, this.backlog)
       this.peak = Math.max(this.peak, this.growth)

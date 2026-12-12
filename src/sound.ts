@@ -143,7 +143,10 @@ function mix() {
 function readClip(key: string) {
   const cached = decoded.get(key)
   if (cached) return cached
-  const version = script[key]?.actor === 7 ? 'teo4' : 'dispatch3'
+  // A changed spoken line must not play stale audio from a previous release.
+  let stamp = 0
+  for (const letter of script[key].text) stamp = Math.imul(31, stamp) + letter.charCodeAt(0)
+  const version = (script[key].actor === 7 ? 'teo4-' : 'dispatch3-') + (stamp >>> 0).toString(36)
   const req = fetch('./voices/' + key + '.mp3?v=' + version)
     .then((response) => {
       if (!response.ok) throw Error('Voice unavailable')

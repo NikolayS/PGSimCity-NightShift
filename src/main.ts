@@ -5,8 +5,9 @@ import { streetAt } from './streets'
 import type { Loader } from './boot'
 import { cast, conversation, greeting, linesFor, script, type Campaign, type Turn } from './dialogue'
 import { campaigns, checkpoint, saveKey, initialCampaign, linkedMission, makeRun } from './missions'
-import { labResult } from './studyView'
-import { explainer, unlock } from './explainers'
+import { labResult } from './labResults'
+import { explainer, firstNote, missionNotes, streetNote, unlock } from './explainers'
+import { notes } from './fieldNotes'
 import { difficultyFrom, levelName, levelPicker, type Difficulty } from './difficulty'
 import { Attempt, advice, countdown, graded, guide } from './attempt'
 import { missionBoard } from './missionBoard'
@@ -57,6 +58,10 @@ panel.addEventListener(
   (event) => {
     const item = event.target
     if (item instanceof HTMLDetailsElement && item.open && item.matches('.explainer')) {
+      // A report can contain every incident. Escape should always close the visible one.
+      panel.querySelectorAll<HTMLDetailsElement>('.explainer[open]').forEach((other) => {
+        if (other !== item) other.open = false
+      })
       item.scrollIntoView({ block: 'start' })
     }
   },
@@ -159,7 +164,19 @@ function rehearsal() {
 function reserve() {
   if (mode !== 'play' || wide) return
   const run = rehearsal()
-  if (!run?.press()) return
+  if (!run) return
+  if (!run.press()) {
+    if (run.state !== 'won') return
+    setMode('streetNotes')
+    modal(
+      shift.index === 0 ? 'Three surges cleared' : 'Trace unlocked',
+      'PG19 Study · Street challenge',
+      streetNote(shift.index),
+      [['Back to street', resume]],
+    )
+    panel.querySelector<HTMLDetailsElement>('.explainer')!.open = true
+    return
+  }
   radioStation.off()
   brief = 0
   stopVoice()
@@ -439,6 +456,7 @@ function modal(title: string, label: string, body: string, actions: [string, () 
     btn.onclick = run
     panel.lastElementChild!.append(btn)
   })
+  if (mode === 'complete') panel.insertAdjacentHTML('beforeend', missionNotes(campaign))
   if (mode === 'terminal' && !shift.recovered && difficulty === 'hard') {
     const clock = document.createElement('div')
     clock.id = 'deadline'
@@ -451,6 +469,8 @@ function modal(title: string, label: string, body: string, actions: [string, () 
   panel.querySelector('button')?.focus({ preventScroll: true })
   if (reply) {
     crewNote(panel, campaign, shift.index, reply, heard)
+    // Keep reading above potentially long outcomes and crew messages on phones.
+    if (reply === 'solved') panel.querySelector('h2')!.after(panel.querySelector('.explainer')!)
     reply = undefined
   } else if (mode === 'terminal' && !shift.recovered && panel.querySelector('.fieldNotes')) {
     if (attempt.gate) crewNote(panel, campaign, shift.index, 'hard', heard)
@@ -561,7 +581,7 @@ function help() {
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Use pg_createsubscriber on the matching PG18 standby, upgrade the subscriber, then learn what changes on 19 across five incidents. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Choose mission on the title screen or press P during play. Choose one of four missions or practice a single incident for a separate score out of 200. Single incidents leave your mission checkpoint intact.</p>
     <p>Press T near a crew member. Ask follow-up questions or reach a second voice by radio (↗). Each person has a story and remembers your reply this run. Dispatch replays the current assignment.</p>
-    <p>Read explainer opens a solved incident’s field notes and sources. Reopen them under Choose mission. Reading is optional and costs no points.</p>
+    <p>Each stop unlocks a Read explainer card with sources. Use E to continue from the first stop. Reading pauses the deadline. Reopen notes under Choose mission or on your final report.</p>
     <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <p>Storage is 52 m below Query Lane. Walk down the seven flights at the east end or press C at the service lift farther west. For a trip between levels, L switches the gold route between stairs and lift. Hold R to follow it, including boarding the lift.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>J</dt><dd>Start or stop a crew radio story. Also available from pause.</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
@@ -741,7 +761,7 @@ function finish() {
       rush ? 'Cutover complete' : 'Recovery complete',
       (rush ? 'Rush Hour' : 'Recovery Lab') + ' &nbsp; / &nbsp; ' + timer(),
       rush
-        ? `<p>Five contention waves cleared. Cleanup complete. The simulated 50 TiB upgrade reached PostgreSQL 18 with zero rejected requests.</p><h3>${shift.score} / 600 points</h3><pre>${shift.ops.pending} orders queued · ${Math.ceil(shift.ops.fence * 1000)} ms write fence
+        ? `<p>Five contention waves cleared. Cleanup complete. The simulated 50 TiB upgrade reached PostgreSQL 18 with zero rejected requests.</p><h3>${shift.score} / 600 points</h3><pre>${shift.ops.pending} orders queued · ${shift.ops.fenceLabel} write fence
 ${runTotals()}</pre>`
         : `<p>All three drills passed. The evidence is sealed and both salvage clones are offline.</p>
     <h3>${shift.score} / 600 points</h3>
@@ -776,6 +796,22 @@ ${runTotals()}</pre>`
     ],
   )
 }
+function firstReport(sameConsole: boolean) {
+  setMode('notes')
+  const [headline] = notes[campaign][shift.index]
+  unlock(campaign, shift.index, true)
+  const next = sameConsole ? () => terminal() : resume
+  const label = sameConsole ? 'Continue here' : 'Head to ' + shift.target.area
+  modal(
+    headline,
+    shift.current.name + ' &nbsp; / &nbsp; Stop 1 of 2 · +75 points',
+    firstNote(campaign, shift.index) +
+      '<div class="meta">Saved to Choose mission' +
+      (difficulty === 'hard' ? ' · Clock paused' : '') +
+      '</div>',
+    [[label + (mobile ? '' : '  ·  E'), next]],
+  )
+}
 function debrief() {
   reply = 'solved'
   unlock(campaign, shift.index)
@@ -787,8 +823,8 @@ function debrief() {
         attempt.pressure.result +
         '</p>'
       : '') +
-    explainer(campaign, shift.index) +
-    (pg19 ? labResult(shift.index) : '')
+    explainer(campaign, shift.index, false, !!attempt.pressure) +
+    labResult(campaign, shift.index)
   )
 }
 
@@ -839,12 +875,13 @@ function recoveryTerminal(r: Recovery) {
     if (graded(attempt, btn.dataset.op!)) btn.classList.add('decision')
     btn.onclick = () => {
       const before = r.targetId
+      const phase = r.phase
       const misses = r.misses
       const ok = r.act(btn.dataset.op!, Number(btn.dataset.n))
       r.shielded = saveAttempt(misses)
       chime(!ok ? [196, 147] : r.recovered ? [330, 495, 660, 990] : [392, 523])
       if (attempt.failed) return endAttempt(r.error)
-      if (before !== r.targetId) resume()
+      if (phase !== r.phase) return firstReport(before === r.targetId)
       else {
         recoveryTerminal(r)
         if (
@@ -1033,10 +1070,7 @@ function choose(i: number) {
   const misses = shift.misses
   if (shift.respond(i)) {
     chime(shift.recovered ? [330, 495, 660, 990] : [392, 523])
-    if (shift.targetId !== oldTarget) {
-      resume()
-      return
-    }
+    if (!shift.recovered) return firstReport(shift.targetId === oldTarget)
     terminal()
   } else if (!reason) {
     terminal('The recovery check did not pass. The model has reset this incident.')
@@ -1222,15 +1256,24 @@ addEventListener('keydown', (e) => {
     leaveTalk()
     return
   }
+  if (mode === 'streetNotes' && ['Escape', 'KeyE', 'KeyP', 'KeyB'].includes(e.code)) return resume()
+  if (mode === 'notes' && e.code === 'KeyE') {
+    panel.querySelector<HTMLButtonElement>('.primary')!.click()
+    return
+  }
   if (e.code === 'KeyP' || e.code === 'Escape') {
     const open = panel.querySelector<HTMLDetailsElement>('.explainer[open]')
-    if (open && (mode === 'missions' || mode === 'terminal')) {
+    if (open && ['missions', 'terminal', 'notes', 'complete'].includes(mode)) {
       open.open = false
       open.querySelector('summary')?.focus()
       return
     }
     if (mode === 'missions') {
       el('closeBoard').click()
+      return
+    }
+    if (mode === 'notes') {
+      panel.querySelector<HTMLButtonElement>('.primary')!.click()
       return
     }
     if (mode === 'failed') return

@@ -24,7 +24,7 @@ export function fieldDisplay(button: HTMLButtonElement) {
       last = key
       track.hidden = !active
       button.dataset.status = run.state
-      button.disabled = run.state === 'won' || (active && run.marked)
+      button.disabled = active && run.marked
       if (active) {
         track.style.setProperty('--width', '0%')
         readout.textContent = run.name
@@ -40,13 +40,13 @@ export function fieldDisplay(button: HTMLButtonElement) {
         note.textContent = run.reason
       } else {
         readout.textContent = 'Trace unlocked'
-        action.textContent = '✓ 3/3'
+        action.textContent = 'B · Explain'
         note.textContent = 'Lab replay links the writers to block ' + run.block + '.'
       }
       return
     }
     const { state, elapsed, spent, wave, left } = run
-    const key = [state, elapsed, spent].join('/')
+    const key = [run.seed, state, elapsed, spent].join('/')
     if (key === last) return
     last = key
     const active = state === 'running'
@@ -57,7 +57,7 @@ export function fieldDisplay(button: HTMLButtonElement) {
     outcome = state
     high = spike
     button.dataset.status = active ? (left ? 'reserve' : spike ? 'surge' : 'steady') : state
-    button.disabled = state === 'won' || (active && spent)
+    button.disabled = active && spent
     track.hidden = !active
     if (active) {
       track.style.setProperty('--spike', (run.onset / run.interval) * 100 + '%')
@@ -82,10 +82,11 @@ export function fieldDisplay(button: HTMLButtonElement) {
     } else if (state === 'idle') {
       readout.textContent = 'Live catch-up · Optional'
       action.textContent = 'B · Start'
-      note.textContent = 'Time one I/O burst per wave. Keep lag growth within 9 GiB.'
+      note.textContent =
+        'One burst per wave · ' + run.speed + '× speed · stay within 9 GiB of the lowest lag.'
     } else {
       readout.textContent = state === 'won' ? 'Tail ready · Standby B' : 'Reserve missed'
-      action.textContent = state === 'won' ? '✓ Verified' : 'B · Retry'
+      action.textContent = state === 'won' ? 'B · Explain' : 'B · Retry'
       note.textContent = run.summary
     }
   }

@@ -39,6 +39,10 @@ export async function runSequence({ send, logs, output, url }) {
       `[...panel.querySelectorAll('.actions button')].find(b=>b.textContent===${JSON.stringify(text)}).click();tick(16)`,
     )
   const route = async () => {
+    if (await ev("document.body.dataset.mode==='notes'")) {
+      assert.match(await ev('panel.innerText'), /Read explainer/i)
+      await ev("panel.querySelector('.primary').click()")
+    }
     await ev("tick(16);fire('KeyR')")
     for (let j = 0; j < 45; j++) {
       if (
