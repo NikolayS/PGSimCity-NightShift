@@ -35,11 +35,6 @@ def impact(at,amp=1):
     t=time(2.85)
     add(at,(np.sin(2*pi*36.7*t-7*np.exp(-t*21))+.3*noise(t,32,123))*env(t,.007,.55)*np.exp(-1.4*t),.35*amp)
     add(at,noise(t,750,5500)*env(t,.002,.45)*np.exp(-4*t),.104*amp,.32)
-def rise(at,d,amp):
-    t=time(d)
-    for pan in [-.82,.8]:
-        v=noise(t,172,3750)
-        add(at,v*(t/d)**2*env(t,.08,.077),amp,pan)
 def bass(at,n,amp):
     t=time(.43);x=2*pi*note(n)*t
     v=np.tanh(1.34*np.sin(x)+.53*np.sin(x*2)+.21*np.sin(x*3))
@@ -55,33 +50,98 @@ t=time(33)
 for p in [-.88,.88]:
     add(0,noise(t,680,6890)*(.75+.18*np.cos(t*1.8)),.016,p)
     add(0,noise(t,62,265)*(.5+.3*np.sin(t*2)),.022,p)
-for i,(root,third,fifth) in enumerate([(38,53,57),(34,50,53),(36,52,55),(33,48,52),(38,53,57),(34,50,53),(36,52,55),(38,53,57)]):
-    at=i*4
-    for n in [root,root+12,third,fifth,fifth+7]:brass(at,n,5,.031 if i!=3 else .022)
-    for k in range(16):
-        beat=at+.25*k
-        if 10.95<beat<15.5 or beat>=27.5:continue
-        if k%2==0 or i in (2,4,5,6):bass(beat,root-12+(12 if k%4==3 else 0),.14 if k%2==0 else .073)
-        if beat>4 and beat<27.75:
-            if k%4 in (0,2):kick(beat)
-            if k%4==2:snap(beat)
+# The edit and music use the same 24fps event list. Every cue starts at the
+# first sample of its frame (2000 samples per frame at 48 kHz).
+import json
+from pathlib import Path
+cue={k:v/24 for k,v in json.loads(Path(__file__).with_name("cues.json").read_text()).items()}
+assert cue['out']*sr==len(mix)
+
+def swell(hit,d,level):
+    t=time(d)
+    for p in [-.78,.78]:
+        env2=(t/d)**3*env(t,.03,.018)
+        add(hit-d,(np.sin(2*pi*(48*t+190*t**2/d))+noise(t,230,5800))*env2,level,p)
+
+def brasshit(at,n,d,amp):
+    t=time(d)
+    for pan in [-.7,.7]:
+        x=2*pi*note(n)*(1+pan*.01)*(t+.009*(1-np.exp(-30*t)))
+        v=sum(np.sin(k*x+.08*k)*np.exp(-k*(t+.07)*.24)/k**.74 for k in range(1,18))
+        add(at,v*env(t,.028,d*.56),amp,pan)
+
+def metal(at,n,amp,pan):
+    t=time(.48)
+    wave=sum(np.sin(t*2*pi*note(n)*r)*np.exp(-t*11*r) for r in [1,2.53,3.89,6.15])
+    add(at,(wave+noise(t,850,6200)*np.exp(-30*t))*env(t,.002,.12),amp,pan)
+
+# Street, dispatcher, signal failure, sprint and ascent. Drop drums under
+# the diagnostic decisions, then narrow to a single clock before cutover.
+for i,root in enumerate([38,38,34,33,38,41,36,33,34,36,33,33,38,38,38,38]):
+    at=i*2
+    if 23<=at<26:continue
+    third=root+(4 if root in [34,36,41] else 3)
+    for n in [root,root+12,third+12,root+19,root+26]:
+        brass(at,n,2.74,.029 if at<23 else .036)
+    for k in range(8):
+        b=at+k/4
+        if 2.9<=b<5.75 or 22.9<=b<26 or b>29:continue
+        if b<3 or b>=26:
+            if k%2==0:ping(b,[root+24,root+31,third+24,root+36][k//2],.066,.36*np.sin(b))
+            continue
+        hard=(6<=b<15 or 17.5<=b<19 or 21.5<=b<23)
+        if k%2==0 or hard:bass(b,root-12+(12 if k%4==3 else 0),.117 if k%2==0 else .051)
+        if hard:
+            if k in [0,3,4,6]:kick(b)
+            if k in [2,6]:snap(b)
             if k%2:
-                t=time(.125)
-                add(beat,noise(t,7200,14900)*np.exp(-30*t)*env(t,.001,.09),.061,(-1)**(k//2)*.48)
-        if i in (1,2,4,5,6) or k%4==0:
-            ping(beat,[root+24,fifth,third+12,fifth+12,root+36,fifth,third+12,fifth+12][k%8],.081 if k%2==0 else .052,.5*np.sin(k))
-for beat in [0,4,7,11,15.5,17,20,22,24.5,26,28]:impact(beat,1 if beat in [0,4,17,28] else .56)
-for end,d in [(4,1.5),(7,.88),(11,.86),(17,2),(22,1.4),(24.5,1.7),(28,2.2)]:rise(end-d,d,.053)
-for step in np.arange(7,10.94,.318):
-    t=time(.16)
-    add(step,(noise(t,90,383)+noise(t,1100,6900)*.4)*np.exp(-24*t),.078,.26*np.sin(step*10))
-for beat,n in [(4.03,81),(4.25,81),(11,72),(11.125,76),(13.25,76),(13.375,79),(15.5,74),(15.625,77),(15.75,81),(16,86),(28,62),(28.5,69),(29,74),(29.75,77),(30.5,81)]:
-    ping(beat,n,.151)
+                t=time(.14)
+                add(b,noise(t,7200,14900)*np.exp(-28*t)*env(t,.001,.09),.051,(-1)**(k//2)*.48)
+            ping(b,[root+24,root+19,third+24,root+31][k%4],.059,.43*np.sin(k))
+for key in ['street','radio','alarm','run','ladder','summit','relay','convert','subscriber','yard','surgery','freeze','archive','fence','switch','sky','title']:
+    hit=cue[key]
+    big=key in ('street','alarm','switch','title')
+    impact(hit,1.12 if big else .57)
+    if big:
+        brasshit(hit,38,2.62,.071)
+        brasshit(hit,45,1.95,.053)
+    if key not in ('street','radio','relay','summit','freeze'):
+        swell(hit,1.7 if big else .68,.059 if big else .036)
+for i,n in enumerate([80,84,76]):
+    metal(cue['radio']+i*.087,n,.061,-.38)
+t=time(.46)
+add(cue['radio'],noise(t,380,3600)*env(t,.004,.33),.049,-.31)
+# A Doppler pass, followed by a two-tone lock alarm.
+t=time(2.5)
+phase=2*pi*(231*t-18*t**2)
+for pan in [-.85,.85]:
+    v=(.38*np.sin(phase)+.15*np.sin(phase*2.025)+noise(t,65,560))*env(t,.19,.77)
+    add(cue['alarm'],v*(1+np.sin(phase/9))*(.6+pan*(t/2.5-.5)),.062,pan)
+for j in range(4):
+    ping(cue['alarm']+.5*j,[86,81][j%2],.142,.26)
+for step in range(10):
+    at=cue['run']+step*.156
+    t=time(.17)
+    add(at,(noise(t,90,383)+noise(t,1100,6900)*.38)*np.exp(-22*t),.146,.27*(-1)**step)
+for i in range(9):
+    metal(cue['ladder']+.3+i*.222,51+(i%3)*4,.073,.41*(-1)**i)
+for name,n in [('summit',74),('relay',88),('choose',64),('freezeDDL',67),('subscriber',74),('inspect',73),('freeze',81),('hold',52),('sync',69)]:
+    ping(cue[name],n,.156)
+    metal(cue[name],n-7,.047,-.26)
+# Cut the band to a low pulse, then count down at twice the rate.
+for j in range(12):
+    at=cue['hold']+j*.25
+    if at>=cue['switch']:break
+    metal(at,78 if j%2 else 71,.039+j*.003,.25*(-1)**j)
+    if j%2==0:kick(at)
+for j,n in enumerate([50,57,62,65,69,74]):
+    brasshit(cue['switch']+.08*j,n,2.26,.022)
+for j,n in enumerate([62,69,74,77,81,86]):ping(cue['title']+j*.5,n,.132)
 echo=np.zeros_like(mix)
 for a in [.069,.103,.176,.289,.412,.583]:
     k=round(sr*a)
-    echo[k:]+=mix[:-k,::-1]*.083
+    echo[k:]+=mix[:-k,::-1]*.078
 mix+=echo
-mix=np.tanh(mix*1.6)*.92
+mix=np.tanh(mix*1.63)*.87
 mix[-sr:]*=np.linspace(1,0,sr)[:,None]
 write(sys.argv[1],sr,(mix*32767).astype(np.int16))

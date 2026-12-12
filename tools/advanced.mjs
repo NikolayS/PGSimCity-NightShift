@@ -1,0 +1,130 @@
+// End-to-end tests move with actual keys and read puzzle evidence from the UI.
+import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+export async function runSequence({ send, logs, output, url }) {
+  const ev = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+    return r.result.value
+  }
+  const wait = (t) => new Promise((resolve) => setTimeout(resolve, t))
+  const snap = async (name) =>
+    writeFileSync(
+      output.replace('.png', '-' + name + '.png'),
+      Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
+    )
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `
+ let pending=[],time=0
+ window.requestAnimationFrame=f=>pending.push(f)
+ window.tick=ms=>{time+=ms;const q=pending;pending=[];q.forEach(f=>f(time))}
+ window.fire=(code,action='keydown')=>window.dispatchEvent(new KeyboardEvent(action,{code}))
+ window.press=code=>{fire(code);fire(code,'keyup')}
+ window.read=op=>[...document.querySelectorAll('[data-op="'+op+'"]')]
+ window.hit=(op,n)=>{const b=read(op).find(b=>n===undefined||+b.dataset.n===n);if(!b||b.disabled)throw Error('Unavailable '+op+'/'+n+' '+document.getElementById('panel').innerText);b.click()}
+ `,
+  })
+  const ready = async () => {
+    await wait(400)
+    for (let i = 0; i < 120; i++) {
+      if (await ev("tick(0);document.body.dataset.mode==='menu'")) return
+      await wait(200)
+    }
+    throw Error('Not ready ' + logs.slice(-3))
+  }
+  const rush = url.includes('rush')
+  const study = !rush && !url.includes('recovery')
+  await send('Page.navigate', { url: url + (url.includes('?') ? '&' : '?') + 'test=lab' })
+  await ready()
+  await snap('title')
+  await ev('start.click();tick(16)')
+  for (let stop = 0; stop < (study ? 10 : 6); stop++) {
+    await ev("tick(16);fire('KeyR')")
+    let done = false
+    for (let j = 0; j < 35 && !done; j++)
+      done = await ev(`(()=>{for(let k=0;k<22&&document.querySelector('#use').hidden;k++){
+   if(document.querySelector('#boost').textContent.includes('Boost now')&&!document.querySelector('#boost').hidden)press('Space')
+   tick(118)
+   }
+   return !document.querySelector('#use').hidden})()`)
+    await ev("fire('KeyR','keyup')")
+    if (!done) {
+      await snap('stuck')
+      throw Error('No route to ' + stop)
+    }
+    await ev("press('KeyE')")
+    console.log('Stop', stop, await ev("panel.querySelector('h2').textContent"))
+    if (study) {
+      await snap('stop' + stop)
+      const steps = [
+        "hit('select',read('select').findIndex(b=>b.innerText.includes('physical · 7D2')));hit('toggle',0);hit('convert',18);hit('toggle',1);hit('toggle',2);hit('upgrade')",
+        "hit('rate',360);hit('apply');hit('queue',15000);hit('fence');hit('sync');hit('route')",
+        "for(const i of [0,1,3])hit('toggle',i);hit('wire')",
+        "hit('select',read('select').findIndex(b=>/[56]\\d waits/.test(b.innerText)));hit('trace');hit('select',1);hit('test');hit('deploy')",
+        "hit('query',0);hit('query',2);hit('release')",
+        "hit('explain');hit('toggle',1);hit('explain');hit('plan')",
+        "for(const name of ['orders','passes']){hit('select',read('select').findIndex(b=>b.innerText.includes(name)));hit('dispatch')}",
+        "hit('select',2);hit('bench');hit('allocate')",
+        "hit('select',2);hit('toggle',0);hit('toggle',1);hit('build')",
+        "hit('select',read('select').findIndex(b=>b.innerText.includes('fresh snapshot')));hit('timeout',150);hit('toggle',1);hit('rehearse')",
+      ]
+      await ev(steps[stop])
+    } else if (rush) {
+      const moves = [
+        "hit('respond',1);hit('respond',0)",
+        "hit('respond',2);hit('respond',0);hit('respond',1)",
+        "hit('factor',1);hit('tune')",
+        "hit('space');hit('run');hit('wait');hit('retry');hit('swap')",
+        "hit('prepare');hit('rate',1);hit('copy')",
+        "hit('apply',2);hit('drain');hit('buffer',12000);hit('fence');hit('sync');hit('switch')",
+      ]
+      await snap('stop' + stop)
+      await ev(moves[stop])
+    } else {
+      if (!stop) {
+        await ev("hit('smoke',0);hit('smoke',1);hit('verify',0);hit('verify',1)")
+        await snap('checks')
+        await ev(
+          `hit('take',[...document.querySelectorAll('.digests')].findIndex(el=>el.firstElementChild.textContent===el.lastElementChild.textContent))`,
+        )
+      }
+      if (stop === 1) await ev("hit('replay')")
+      if (stop === 2) {
+        await ev("hit('restore');hit('host',2);hit('dry')")
+        await snap('reset')
+        await ev("hit('reset');hit('dump')")
+      }
+      if (stop === 3) {
+        await ev("hit('rebuild')")
+        await snap('ledger')
+        await ev(
+          "hit('receipt',read('receipt').findIndex(b=>b.children[1].textContent!==b.children[2].textContent));hit('audit')",
+        )
+      }
+      if (stop === 4) {
+        await snap('page')
+        await ev(
+          `for(const i of read('slot').filter(b=>b.innerText.toLowerCase().includes('inspect')).map(b=>+b.dataset.n)){hit('slot',i);hit(panel.innerText.includes('xmin')?'freeze':'kill')}hit('extract')`,
+        )
+      }
+      if (stop === 5)
+        await ev(
+          "hit('booking',read('booking').findIndex(b=>!document.querySelector('.instrument b').textContent.includes(b.textContent)));hit('validate')",
+        )
+    }
+    if (stop % 2 === 1) {
+      assert.match(await ev('heading.textContent'), /Drill passed/)
+      await ev("panel.querySelector('.primary').click();tick(16)")
+      if (stop === 1) {
+        await send('Page.reload')
+        await ready()
+        assert.match(await ev('start.innerText'), /Resume/i)
+        await ev('start.click();tick(16)')
+      }
+    } else assert.equal(await ev('document.body.dataset.mode'), 'play')
+  }
+  await snap('complete')
+  assert.equal(await ev('document.body.dataset.mode'), 'complete')
+  assert.match(await ev('panel.innerText'), study ? /1000 \/ 1000/ : /600 \/ 600/)
+  assert.ok(!logs.some((l) => l.includes('EXCEPTION') || l.startsWith('[error]')), logs.join('\n'))
+}

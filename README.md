@@ -1,10 +1,17 @@
 # PGSimCity • Night Shift
 
-[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Watch the gameplay trailer (MP4, 33 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4)
+[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Watch the gameplay trailer (MP4, 33 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=pg19)
 
-[![Night Shift, a first-person PostgreSQL adventure](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4)
+[![Night Shift, a first-person PostgreSQL adventure](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=pg19)
 
-Ticket sales have stopped. You are the DBA on call. Cross the city, find each numbered console, and work out what the data tells you before you intervene.
+The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default campaign takes you through five incidents and ten stops. Each of the four campaigns keeps its own checkpoint.
+
+| Campaign | What you’ll do |
+| --- | --- |
+| [PostgreSQL 19](https://nikolays.github.io/PGSimCity-NightShift/) | Upgrade the subscriber, rebuild a broken alert, debug a passenger query, schedule autovacuum, and survive the last lock of a native REPACK. |
+| [Original Shift](https://nikolays.github.io/PGSimCity-NightShift/?classic) | Solve five incidents using PGSimCity’s model. Existing checkpoints still work. |
+| [Rush Hour](https://nikolays.github.io/PGSimCity-NightShift/?rush) | Work through five contention waves, tune autovacuum, run the pg_repack extension and budget an earlier 17 → 18 migration using an initial copy. |
+| [Recovery Lab](https://nikolays.github.io/PGSimCity-NightShift/?recovery) | Verify a backup that passed a misleading spot check, salvage an unstartable cluster, and reconstruct a passenger manifest. |
 
 Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/tree/27195803d3978148d32bad4763f93eb710400d4e). The browser loads the original island outline, district and building factories, access bridges, underground storage, collision engine, and simulation. Night Shift adds rain, reflective paving, trains, street furniture, infill towers, shopfronts and mission consoles. The game and all model runs stay in the browser.
 
@@ -14,15 +21,33 @@ Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/
 
 * Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
 * Follow the gold arrows. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
-* Press **E** within three metres of a console. Use **1**, **2** or **3** to choose an action. Sample again when prompted. In the Query Lab, click a budget to measure the effect before applying it.
+* Press **T** near the crew or tap their name. Ask about the evidence, the city or dispatch. End the conversation with **T** or Escape. Speech uses available browser voices and all conversation text appears on screen. Red mechanical mites mark a faulty terminal.
+* At either gold ladder on the front of the BACKEND ROW sign, press **C** or tap Climb. Walk to the cyan relay in the middle of the catwalk to cover one 25-point penalty. Move to either end and press **C** to descend, or hold **R** to return to the route.
+* Press **E** within three metres of a console. Click the controls or use Tab and Enter. In Original Shift, use **1**, **2** or **3** to choose an action. Sample again when prompted. In the Query Lab, click a budget to measure the effect before applying it.
 * **Q** or the Traffic button labels visible pods with their backend PIDs. Blue pods carry SQL requests. Green pods bring back results. Red pods hover at blocked backends. The simulation supplies query, result and buffer events. The game samples busy routes and uses illustrative flight times.
 * The upper-right counter shows the frame rate while the city is running. Press **G** or click the counter to cycle through **Auto**, **Fast** and **Ultra**. Your browser remembers the choice. Auto keeps HDR lighting, rain, bloom and street reflections, adjusts the 3D resolution under load and keeps the HUD at display resolution. Fast skips bloom and the reflected city. Ultra uses the full effects and up to 2× display scale.
-* **P** or the pause button pauses play. Escape releases the mouse or closes an open panel. Click the street to capture the mouse again. **M** toggles sound and **F** toggles fullscreen. On touchscreens, use the left stick, swipe on the right and use the on-screen buttons.
+* **P** or the pause button pauses play. Escape releases the mouse or closes an open panel. Click the street to capture the mouse again. Sound defaults on after a browser gesture. The title-screen trailer plays with stereo sound and respects mute. **M** toggles sound and **F** toggles fullscreen. On touchscreens, use the left stick, swipe on the right and use the on-screen buttons.
 * Earn 75 points for a diagnosis and 125 for verified recovery. Rejected actions cost 25. Navigation time and boosts are tracked separately. Moving to the next incident saves a local checkpoint.
 
-## What the instruments mean
+## PostgreSQL 19 field guide
 
-Every case starts from a reproducible PGSimCity scenario. The visual world runs a slower copy of the workload for ambient activity. Each terminal samples an isolated model so time spent walking cannot clear the incident. You can compare two readings five model seconds apart and run repeatable trials of a fixed plan. At recovery, the game changes a simulation setting or submits a scenario decision, advances the simulation, and checks the result.
+The browser uses local simulations. It never runs your SQL, connects to a database or administers a server. Backlogs, identifiers, table priorities, evidence and maintenance windows vary with the run. The numbers in the capacity exercises illustrate trade-offs. No production benchmark or zero-downtime guarantee is implied.
+
+1. **The crossing** begins with a spare physical standby, a single database with keyed tables and a DDL freeze. The [18 pg_createsubscriber utility](https://www.postgresql.org/docs/18/app-pgcreatesubscriber.html), primary and standby must share a major version. Convert on 18 and [upgrade the subscriber](https://www.postgresql.org/docs/19/pgupgrade.html) while blue serves. The model subtracts incoming changes from apply capacity. It reserves a durable queue for a brief write pause, checks the last commit marker, transfers sequence state and switches to one writer. [REFRESH SEQUENCES](https://www.postgresql.org/docs/19/logical-replication-restrictions.html) cannot solve this 18-publisher case. A real migration also needs an application-specific consistency check, rollback path and load rehearsal.
+2. **A silent pager** covers [new Buffer events](https://www.postgresql.org/docs/19/monitoring-stats.html). A second instrumented trace supplies page-level data. The wait events alone do not identify a particular heap or page.
+3. **The empty train** compares NULL-sensitive passenger filters with a clean, constrained exclusion table. The [PostgreSQL 19 optimizer](https://www.postgresql.org/docs/19/release-19.html) can transform eligible NOT IN predicates into anti joins. The exact plan depends on costs.
+4. **The night crew** uses [autovacuum scores](https://www.postgresql.org/docs/19/monitoring-stats.html) with one idle worker, a fixed snapshot and no competing launches. [Parallel autovacuum](https://www.postgresql.org/docs/19/runtime-config-vacuum.html) can accelerate eligible index work. The timing exercise assumes free workers and sufficient indexes.
+5. **The last swap** tests [native REPACK](https://www.postgresql.org/docs/19/sql-repack.html) eligibility, disk and change volume. A busy [catch-up phase](https://www.postgresql.org/docs/19/progress-reporting.html) can include waiting for ACCESS EXCLUSIVE. Lock acquisition, time holding a lock and snapshot visibility are separate risks. The scenario draws on [PostgresFM’s REPACK episode](https://postgres.fm/episodes/postgres-19-repack-concurrently-rip-pg_repack/transcript). Its timings are invented for the game.
+
+### More missions
+
+Rush Hour uses PostgreSQL 18 wait names. See PostgresFM on [Locks](https://postgres.fm/episodes/locks) and [LWLocks](https://postgres.fm/episodes/lwlocks). The [pg_repack extension](https://reorg.github.io/pg_repack/) has different mechanics from native REPACK. In this exercise a reader delays the swap and the operator refuses to terminate the reader.
+
+Recovery Lab runs the PGSimCity restore drill, then uses two isolated salvage models. [pg_resetwal](https://www.postgresql.org/docs/18/app-pgresetwal.html) and [pg_surgery](https://www.postgresql.org/docs/18/pgsurgery.html) are last-resort tools that can cause permanent damage. The game preserves originals and tests exports on fresh copies against independent evidence. It contains no executable salvage commands.
+
+### Original Shift
+
+Every original case starts from a reproducible PGSimCity scenario. The visual world runs a slower copy of the workload for ambient activity. Each terminal samples an isolated model so time spent walking cannot clear the incident. You can compare two readings five model seconds apart and run repeatable trials of a fixed plan. At recovery, the game changes a simulation setting or submits a scenario decision, advances the simulation, and checks the result.
 
 No SQL executes. The examples use PostgreSQL 18 terminology. In particular, the lock scenario models one direct blocker, the memory trial changes the model workload globally while the SQL answer scopes the real setting to a transaction, and the standby gap measures local replay backlog. The route arrows and boost rings are game controls.
 
@@ -38,9 +63,13 @@ No SQL executes. The examples use PostgreSQL 18 terminology. In particular, the 
 
 Use Node.js 22.18 or newer. Clone with `--recurse-submodules` or run `git submodule update --init --depth 1` in this checkout. Run `npm ci`, then `npm run dev`. Run `npm test`, `npm run typecheck` and `npm run build` before publication. The static build uses relative URLs. GitHub Pages serves the build and the MP4 from the root of the separate **gh-pages** branch. Keep the MP4 and the street directory when refreshing the build.
 
-The browser checks use the gated Chrome driver in the original PGSimCity checkout. Set `CHROME_BIN` to the browser executable and `PGSIMCITY` to the absolute path of the upstream submodule. With the game running on port 5173, run the following commands from this repository.
+The browser checks use the gated Chrome driver in the original PGSimCity checkout. Set `CHROME_BIN` to the browser executable and `PGSIMCITY` to the absolute path of the upstream submodule. The optional integration check `bash tools/rehearse.sh` uses local PostgreSQL 18 and 19 binaries (set `PG18_BIN` and `PG19_BIN` outside Apple Silicon Homebrew). It creates its own temporary socket-only primary, derives a standby, converts it with 18, upgrades it with 19, checks apply and sequence drift, prints the two query plans and tests a blocked concurrent REPACK followed by a successful retry. The fixture has 10,000 initial rows. It uses no existing data directory and removes its own test clusters on exit.
+
+With the game running on port 5173, run the following commands from this repository.
 
 ```sh
+CDP_PORT=9650 CDP_SEQUENCE=tools/advanced.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19' /tmp/campaign.png 3000 1280 800
+CDP_PORT=9651 CDP_SEQUENCE=tools/life.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?film' /tmp/crew.png 4000 1280 800
 CDP_PORT=9652 CDP_SEQUENCE=tools/touch.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/touch.png 3000 820 540
 CDP_PORT=9653 CDP_SEQUENCE=tools/focus.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/focus.png 3000 960 640
 CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/walk.png 3000 960 640
@@ -48,11 +77,13 @@ CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" http
 
 To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
 
-The trailer combines directed camera moves, in-game navigation and console choices. Continuous camera moves check for intersections with the city's solid geometry. A depth pass checks for objects close to the lens and controls the focus. The capture controls are available only in development. The original score uses Python 3 with NumPy and SciPy. To render the trailer with FFmpeg, use a fresh frames directory.
+Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
+
+The trailer combines directed camera moves, in-game navigation and console choices. Continuous camera moves check for intersections with the city's solid geometry. A depth pass checks for objects close to the lens and controls the focus. The capture controls are available only in development. The edit and sound cues share `tools/cues.json`, indexed at 24 frames per second. The original score uses Python 3 with NumPy and SciPy. To render the trailer with FFmpeg, use a fresh frames directory.
 
 ```sh
 mkdir -p frames/feature
-CDP_PORT=9655 CDP_SEQUENCE=tools/trailer.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?film' frames/feature/trailer.png 5000 1920 1080
+CDP_PORT=9655 CDP_SEQUENCE=tools/trailer.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?film&pg19' frames/feature/trailer.png 5000 1920 1080
 python3 tools/score.py frames/score.wav
 ffmpeg -framerate 24 -i 'frames/feature/%04d.jpg' -i frames/score.wav -vf 'scale=1920:1080:flags=lanczos:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p' -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -crf 16 -maxrate 11500k -bufsize 18M -c:a aac -b:a 192k -movflags +faststart night-shift.mp4
 ```

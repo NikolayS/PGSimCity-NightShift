@@ -1,3 +1,4 @@
+import { crew } from './crew'
 import { CITY, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
 import { streetBloom } from './bloom'
 import { createGround } from '../upstream/src/world/ground'
@@ -121,9 +122,16 @@ export async function buildCity(container: HTMLElement, film = false) {
   const lamp = new T.PointLight(0xffae49, 16, 8, 2)
   const fill = new T.PointLight(0x84caff, 9, 9, 1.6)
   scene.add(lamp, fill)
+  const relay = new T.Mesh(
+    new T.OctahedronGeometry(0.25),
+    new T.MeshBasicMaterial({ color: new T.Color(0x40ffdf).multiplyScalar(2.5), wireframe: true }),
+  )
+  relay.position.set(0, 9.68, -144.5)
+  scene.add(relay)
   const bloom = streetBloom(gfx)
   const night = await nightlife(scene, ground.group, collision)
   const nav = navigation(collision),
+    staff = crew(scene, nav, floor),
     path = signals(scene, collision)
   collision.setDynamicSolids(
     registry
@@ -156,12 +164,12 @@ export async function buildCity(container: HTMLElement, film = false) {
   let last = 0,
     first = true,
     active = -1
-  function render(t: number, count = 0, target = count, preview = false) {
+  function render(t: number, count = 0, target = count, preview = false, recovery = false) {
     const dt = Math.min(0.1, Math.max(0.001, t - last))
     last = t
     // Ambient traffic runs at one fifth speed once a case opens. Terminal evidence
     // is sampled separately so walking slowly cannot time out the player's case.
-    const workload = preview ? -2 : count
+    const workload = preview ? -2 : recovery ? -3 : count
     if (active !== workload) {
       active = workload
       flights.clear()
@@ -174,7 +182,7 @@ export async function buildCity(container: HTMLElement, film = false) {
           flows.update(1 / 60)
         }
       }
-      if (count === 3) sim.setKnob('walGArchiveCredentialsValid', false)
+      if (workload === 3) sim.setKnob('walGArchiveCredentialsValid', false)
     }
     const elapsed = dt * 0.2
     sim.update(elapsed)
@@ -185,20 +193,23 @@ export async function buildCity(container: HTMLElement, film = false) {
     flows.update(elapsed)
     for (let i = 0; i < stations.length; i++) {
       const s = stations[i]
-      s.group.visible = i < 5 || target === i || siteCase[i] < count
+      s.group.visible = i < 5 || target === i || (!recovery && siteCase[i] < count)
       s.marker.visible = i === target
       s.marker.position.y = 3.68 + 0.19 * Math.sin(t * 3)
       s.marker.rotation.y =
         Math.atan2(camera.position.x - s.group.position.x, camera.position.z - s.group.position.z) -
         s.group.rotation.y
       s.accent.color
-        .setHex(siteCase[i] < count ? 0x48ffaf : 0xf0941e)
+        .setHex(recovery ? (i === target ? 0xff9719 : 0x59daff) : siteCase[i] < count ? 0x48ffaf : 0xf0941e)
         .multiplyScalar(i === target ? 1.27 : 1)
     }
     lamp.position.copy(stations[target]?.group.position ?? camera.position)
     lamp.position.y += 2.9
     fill.position.copy(camera.position)
     fill.position.y += 0.55
+    relay.rotation.y = t * 1.8
+    relay.position.y = 9.68 + 0.16 * Math.sin(t * 2)
+    staff.update(t, camera.position, target, preview)
     if (!film) details()
     night(t, gfx.quality.level, target === 5 ? 0 : -1)
     // The play loop manages resolution from wall time. Avoid a second,
@@ -212,5 +223,5 @@ export async function buildCity(container: HTMLElement, film = false) {
       gfx.render(0)
     }
   }
-  return { render, camera, flights, path, nav, collision, stations, registry, gfx, floor, sim }
+  return { render, camera, flights, path, nav, staff, relay, collision, stations, registry, gfx, floor, sim }
 }

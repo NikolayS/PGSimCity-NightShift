@@ -1,3 +1,4 @@
+import { railX, deckZ, deckY } from './climb'
 import * as T from 'three'
 import { makeStreet, elephant, offices, sign, texture, surface, random as rand } from './materials'
 import { clearance, sampleOutline } from '../upstream/src/world/slonik'
@@ -21,17 +22,7 @@ class Batch {
   frame(x = 0, z = 0, face = 0) {
     this.base.makeRotationY(face * half).setPosition(x, 0, z)
   }
-  box(
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    color: number,
-    power = 0,
-    angle = 0,
-  ) {
+  box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, power = 0, angle = 0) {
     const mat = new T.Matrix4()
       .makeRotationZ(angle)
       .scale(new T.Vector3(w, h, d))
@@ -496,6 +487,37 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
     box(side * 8.84, 3.82, -144.78, 0.09, 7.65, 0.055, gold, 2)
   }
   poster(0, 6.85, -144.75, 17.72, 2.6, 2, 'BK', () => sign('BACKEND ROW', 6.81, '#ffba55'), 1.3)
+  box(0, deckY - 0.09, deckZ, 19.1, 0.18, 1.65, metal)
+  for (const side of [-1, 1]) {
+    const x = side * railX
+    for (const offset of [-0.41, 0.41]) {
+      box(x + offset, 4.76, deckZ - 0.92, 0.074, 9.52, 0.11, metal)
+      box(x + offset, 4.76, deckZ - 0.98, 0.05, 9.52, 0.052, gold, 1.9)
+      for (let r = 0; r < 9; r++) box(x + offset, r + 0.34, deckZ - 0.57, 0.08, 0.08, 0.69, dark)
+    }
+    for (let r = 0; r < 24; r++)
+      box(
+        x,
+        0.29 + r * 0.35,
+        deckZ - 0.94,
+        0.8,
+        0.06,
+        0.07,
+        r % 3 === 0 ? gold : metal,
+        r % 3 === 0 ? 1.35 : 0,
+      )
+    for (const h of [0.48, 1.01]) {
+      const w = side === 1 ? 19 : 16.2
+      box(0, deckY + h, deckZ + side * 0.76, w, 0.065, 0.06, metal)
+      if (h === 1.01) box(0, deckY + h + 0.033, deckZ + side * 0.76, w, 0.017, 0.045, ice, 0.95)
+    }
+    for (let r = -8; r <= 8; r += 2) box(r, deckY + 0.5, deckZ + side * 0.76, 0.067, 1, 0.067, dark)
+    box(x, 9.56, deckZ + 0.62, 0.18, 0.18, 0.2, 0xff3842, 3)
+    box(x, 9, deckZ + 0.62, 0.085, 1, 0.085, dark)
+    halo(x, 9.56, deckZ + 0.62, 0xff3422, 1.55)
+    spill(x, deckZ - 1.3, 4, gold, 0.95)
+  }
+  for (let r = -53; r <= 53; r++) box(r * 0.17, deckY, deckZ, 0.046, 0.022, 1.55, dark)
   for (const q of cases) {
     spill(q.x, q.z, 10, gold, 0.96)
     halo(q.x, 2.7, q.z, gold, 2.4)
@@ -563,6 +585,61 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
   train.finish(rail, detail)
 
   rail.position.z = -159
+  // One draw for backlit vapour along the grates. Local coordinates and a
+  // camera-facing quad keep the plumes anchored when the player turns.
+  b.frame()
+  const vents = [
+    [-4.6, -165],
+    [5.9, -154],
+    [-10.7, -149],
+    [12, -152],
+    [-91, -145],
+    [-170, -6],
+    [207, -30],
+    [-116, 194],
+  ]
+  const mist = new T.InstancedMesh(
+    new T.PlaneGeometry(),
+    new T.ShaderMaterial({
+      uniforms: { clock },
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `
+      uniform float clock;
+      varying vec2 surface;
+      varying float opacity,phase;
+      void main(){
+        vec3 base=instanceMatrix[3].xyz;
+        float k=float(gl_InstanceID);
+        phase=fract(clock*.29+k*.381966);
+        float distance=length(cameraPosition-base);
+        vec4 view=viewMatrix*vec4(base,1.);
+        view.xy+=vec2((.17+phase*.6)*sin(clock*.85+k*4.)+phase*.65,.14+phase*2.9);
+        view.xy+=position.xy*(.62+phase*2.7);
+        opacity=(1.-phase)*.155*smoothstep(.3,2.,distance)*(1.-smoothstep(25.,67.,distance));
+        surface=uv-.5;
+        gl_Position=projectionMatrix*view;
+      }`,
+      fragmentShader: `
+      varying vec2 surface;varying float opacity,phase;
+      void main(){
+        float f=max(0.,1.-dot(surface,surface)*4.);
+        float curl=.72+.28*sin(17.*surface.x+phase*12.+2.5*sin(9.*surface.y-phase*9.));
+        gl_FragColor=vec4(.48,.78,1.,opacity*curl*f*f);
+      }`,
+    }),
+    vents.length * 8,
+  )
+  for (const [i, [x, z]] of vents.entries()) {
+    for (let j = 0; j < 8; j++) mist.setMatrixAt(i * 8 + j, new T.Matrix4().makeTranslation(x, 0.04, z))
+    box(x, 0.04, z, 1.3, 0.058, 0.71, dark)
+    for (let j = -6; j <= 6; j++) box(x + j * 0.093, 0.08, z, 0.034, 0.021, 0.646, metal)
+    for (const k of [-1, 1]) box(x, 0.084, z + k * 0.35, 1.3, 0.04, 0.035, ice, 1.6)
+    spill(x, z, 2.1, ice, 0.7)
+  }
+  mist.frustumCulled = false
+  scene.add(mist)
   b.finish(scene, detail)
   light.needsUpdate = true
   const rainGeo = new T.BufferGeometry()
@@ -613,6 +690,7 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
       q.material.color.copy(original[i]).multiplyScalar(i === holder ? 2.5 + Math.sin(t * 6) : 1),
     )
     fallback.value = level === 'low'
+    mist.visible = !reduceMotion.matches && level !== 'low'
     rain.visible = !reduceMotion.matches
   }
 }

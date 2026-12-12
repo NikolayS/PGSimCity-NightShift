@@ -4,8 +4,7 @@ import { writeFileSync } from 'node:fs'
 export async function runSequence({ send, logs, output, url }) {
   const evaluate = async (expression) => {
     const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
-    if (r.exceptionDetails)
-      throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
+    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
     return r.result.value
   }
   const sleep = (t) => new Promise((r) => setTimeout(r, t))
@@ -29,7 +28,7 @@ export async function runSequence({ send, logs, output, url }) {
     window.press=code=>{fire(code);fire(code,'keyup')}
   `,
   })
-  await send('Page.navigate', { url: url + '?walk=test' })
+  await send('Page.navigate', { url: url + (url.includes('?') ? '&' : '?') + 'classic&walk=test' })
   await sleep(250)
   await ready()
   await evaluate(

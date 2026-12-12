@@ -1,14 +1,19 @@
+import { people, leads } from './crew'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-700.css'
 import './style.css'
 import { Vector3, MathUtils } from 'three'
+import { chapters } from './study'
+import { Climb } from './climb'
 import { graphics } from './performance'
 import { buildCity } from './city'
+import { Recovery, jobs } from './recovery'
+import { recoveryView } from './recoveryView'
 import { Shift, cases, sites, budgets, spawn, type Point } from './shift'
 import { move as traverse } from './navigation'
-import { chime, footstep, audible, switchAudio } from './sound'
+import { chime, footstep, audible, switchAudio, wakeAudio, voice, stopVoice, trailerAudio } from './sound'
 
 const el = (id: string) => document.getElementById(id)!
 const world = el('world') as HTMLDivElement
@@ -17,8 +22,41 @@ const panel = el('panel')
 const pad = el('pad'),
   stick = pad.firstElementChild as HTMLElement
 const map = (el('map').firstElementChild as HTMLCanvasElement).getContext('2d')!
-const saved = 'nightshift.pg.v3'
-let shift = new Shift()
+const search = new URLSearchParams(location.search)
+const rush = search.has('rush')
+const lab = !rush && search.has('recovery')
+const pg19 = !lab && !rush && !search.has('classic') && (!search.has('film') || search.has('pg19'))
+const advanced = pg19 || rush || lab
+const saved = pg19
+  ? 'nightshift.study.v1'
+  : rush
+    ? 'nightshift.rush.v1'
+    : lab
+      ? 'nightshift.recovery.v1'
+      : 'nightshift.pg.v3'
+const total = pg19 ? chapters.length : advanced ? jobs.length : cases.length
+const newRun = () => (advanced ? new Recovery(0, undefined, rush, pg19) : new Shift())
+let shift: Shift | Recovery = newRun()
+const climb = new Climb()
+const routeName = pg19 ? 'PostgreSQL 19' : rush ? 'Rush Hour' : lab ? 'Recovery Lab' : 'Original Shift'
+document.title = routeName + ' • PGSimCity Night Shift'
+if (!pg19) {
+  const link = el(rush ? 'rush' : lab ? 'campaign' : 'classic') as HTMLAnchorElement
+  link.href = './'
+  link.innerHTML = '<b>New</b> PostgreSQL 19 <span>→</span>'
+  el('menu').querySelector('.eyebrow')!.innerHTML = '<i></i> NIGHT SHIFT &nbsp; / &nbsp; ' + routeName
+  el('menu').querySelector('p')!.textContent = rush
+    ? 'Locks · pg_repack · 50 TiB upgrade'
+    : lab
+      ? 'Corruption · pg_resetwal · pg_surgery'
+      : 'Five incidents. One DBA on call.'
+  if (advanced) {
+    document.body.classList.add('advanced')
+    el('menu').querySelector('h1')!.innerHTML = rush
+      ? '<span>Rush</span><span>Hour</span>'
+      : '<span>Recovery</span><span>Lab</span>'
+  }
+}
 let city: Awaited<ReturnType<typeof buildCity>>
 let mode = 'loading',
   brief = 0,
@@ -40,6 +78,71 @@ const film = import.meta.env.DEV && location.search.includes('film')
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
 const mobile = matchMedia('(pointer:coarse)').matches
 
+let speaker = -1
+let relay = 0
+function saveAttempt(misses: number) {
+  if (relay === 1 && shift.misses > misses) {
+    shift.misses = misses
+    relay = 2
+    chime([880, 590])
+    return true
+  }
+  return false
+}
+function leaveTalk() {
+  stopVoice()
+  city.staff.talk(-1)
+  speaker = -1
+  resume()
+  brief = 0
+}
+function talk(topic = 0) {
+  if (mode === 'play') {
+    speaker = city.staff.nearest(player)
+    if (speaker < 0 || climb.moving) return
+    city.staff.talk(speaker)
+    setMode('dialogue')
+  }
+  if (mode !== 'dialogue') return
+  const { id } = city.staff.actors[speaker]
+  const [name, role, greeting, story] = people[id]
+  const hint = pg19
+    ? leads[shift.index][shift.phase]
+    : rush
+      ? [
+          'A waiting schema change can stop readers too. Check the order of the requests.',
+          'Lightweight locks protect shared structures. Try reducing the work in each busy path.',
+          'Tune the trigger against the rate of churn. Eligibility does not guarantee an immediate start.',
+          'Budget for a second copy and a log. Keep your eyes on the reader at swap time.',
+          'The slower your copy, the more log the slot must retain.',
+          'You can only drain lag with the capacity left after new writes.',
+        ][shift.index * 2 + shift.phase]
+      : lab
+        ? [
+            'A few rows can survive a damaged backup. Read the object and compare the digest.',
+            'Prove the restore reaches the required point in time.',
+            'Keep the original sealed. Match the tool to the cluster and review the dry run.',
+            'A reset is only a way to salvage data. Check every receipt against the book.',
+            'Freezing changes visibility. It does nothing to fix damaged bytes.',
+            'One passenger is missing. Check every booking against the independent list.',
+          ][shift.index * 2 + shift.phase]
+        : [
+            'Trace who holds the conflicting lock. A waiting passenger cannot release it.',
+            'Look for a transaction that pins the cleanup horizon.',
+            'Try several memory budgets. The smallest one that avoids the spill wins.',
+            'Check the archive destination before you retry the upload.',
+            'Compare how far WAL has travelled with how far it has replayed.',
+          ][shift.index]
+  const line = [greeting, hint, story, shift.dispatch][topic]
+  const options = ['What do you see?', 'Tell me about your shift.', 'Repeat the dispatch.']
+  modal(name, role + ' · Channel 0' + (id + 1), '<p aria-live="polite">“' + line + '”</p>', [
+    ...options.map((q, i): [string, () => void] => [q, () => talk(i + 1)]),
+    ['Leave  ·  T', leaveTalk],
+  ])
+  voice(line, id)
+}
+el('talk').onclick = () => talk()
+
 function save() {
   if (film) return
   try {
@@ -50,9 +153,12 @@ function save() {
         JSON.stringify({
           index: shift.index,
           pulses,
+          relay,
           misses: shift.misses,
           seconds: shift.seconds,
-          restored: shift.restored,
+          ...(shift instanceof Recovery
+            ? { seed: shift.seed, discarded: shift.discarded }
+            : { restored: shift.restored }),
           x: player.x,
           z: player.z,
         }),
@@ -66,26 +172,34 @@ function load() {
       !s ||
       !Number.isInteger(s.index) ||
       s.index < 1 ||
-      s.index >= cases.length ||
+      s.index >= total ||
       !Number.isFinite(s.seconds) ||
       !Number.isFinite(s.misses) ||
       !Number.isFinite(s.x) ||
       !Number.isFinite(s.z) ||
-      !Array.isArray(s.restored) ||
-      s.restored.length !== s.index ||
-      !s.restored.every((x: unknown) => typeof x === 'string' && /^[a-z0-9. ]+$/i.test(x)) ||
+      (advanced
+        ? !Number.isInteger(s.seed) || s.seed < 0 || s.seed >= 65536
+        : !Array.isArray(s.restored) ||
+          s.restored.length !== s.index ||
+          !s.restored.every((x: unknown) => typeof x === 'string' && /^[a-z0-9. ]+$/i.test(x))) ||
       !sites.some((q) => Math.hypot(q.x - s.x, q.z - s.z) <= 3.05)
     )
       return
+    relay = [1, 2].includes(s.relay) ? s.relay : 0
     pulses = Number.isInteger(s.pulses) ? s.pulses : 0
-    shift = new Shift(s.index)
-    shift.restored = s.restored
+    if (advanced) {
+      shift = new Recovery(s.index, s.seed, rush, pg19)
+      shift.discarded = Number.isSafeInteger(s.discarded) ? s.discarded : 0
+    } else {
+      shift = new Shift(s.index)
+      shift.restored = s.restored
+    }
     shift.misses = s.misses
     shift.seconds = s.seconds
     player.x = s.x
     player.z = s.z
     player.floor = city.floor(player.x, player.z)
-    const p = city.nav.route(player, shift.targetId)[5] ?? shift.current
+    const p = city.nav.route(player, shift.targetId)[5] ?? shift.target
     player.yaw = Math.atan2(player.x - p.x, player.z - p.z)
     returning = true
   } catch {}
@@ -109,14 +223,18 @@ function setMode(next: string) {
     if (document.pointerLockElement) document.exitPointerLock()
   }
   if (mode === 'play') {
-    if (old !== 'pause' && old !== 'help') brief = 7.5
+    if (old !== 'pause' && old !== 'help' && old !== 'dialogue') brief = 7.5
     const c = shift.current
     el('mission').textContent = c.name
-    el('number').textContent = 'Incident ' + zero(shift.index + 1) + ' / 05'
+    el('number').textContent =
+      (pg19 ? 'PG19 ' : rush ? 'Rush Hour ' : advanced ? 'Recovery ' : 'Incident ') +
+      zero(shift.index + 1) +
+      ' / ' +
+      zero(total)
     el('go').textContent = 'Reach ' + shift.target.area
     el('brief').innerHTML =
       '<small>Dispatch &nbsp; // &nbsp; ' +
-      (shift.targetId >= 5 ? 'Trace found' : shift.alarm) +
+      (advanced ? shift.alarm : shift.targetId >= 5 ? 'Trace found' : shift.alarm) +
       '</small>' +
       shift.dispatch
     if (!mobile && !film && !document.pointerLockElement) {
@@ -149,6 +267,7 @@ const resume = () => {
   setMode('play')
 }
 function returnToRoute() {
+  climb.reset()
   Object.assign(player, departure, { height: 0, velocity: 0, pitch: 0.035 })
   const next = city.nav.route(player, shift.targetId, 6)[5] ?? shift.target
   player.yaw = Math.atan2(player.x - next.x, player.z - next.z)
@@ -166,7 +285,9 @@ function pause() {
       shift.dispatch +
       '</p><p>' +
       shift.count +
-      ' of 5 incidents resolved · ' +
+      ' of ' +
+      total +
+      ' incidents resolved · ' +
       shift.score +
       ' points</p>',
     [
@@ -189,19 +310,22 @@ function help() {
   setMode('help')
   modal(
     'How to play',
-    'PGSimCity / Night Shift',
+    'Night Shift / ' + routeName,
     `
+    ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Convert it, upgrade the subscriber, then learn what changes on 19 across five missions. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Follow the gold route. Tap the map or press Tab for an overview. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
-    <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>E / 1 2 3</dt><dd>Use terminal / Choose action</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
+    <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
     <p>Diagnose each incident, then restore service. Each recovery is worth 200 points. A rejected action costs 25. Progress saves after each recovery.</p>
-    <div class="meta">PGSimCity · PostgreSQL 18 model · No SQL execution</div>`,
+    <div class="meta">PGSimCity · ${pg19 ? 'PostgreSQL 19 study' : 'PostgreSQL 18 model'} · No SQL execution</div>`,
     [['Got it', back]],
   )
 }
 function fresh() {
-  shift = new Shift()
+  climb.reset()
+  relay = 0
+  shift = newRun()
   leg = -1
   city.path.reset()
   pulses = 0
@@ -213,13 +337,56 @@ function fresh() {
 }
 function finish() {
   setMode('complete')
+  if (shift instanceof Recovery && pg19) {
+    modal(
+      'City on 19',
+      'PostgreSQL 19 &nbsp; / &nbsp; ' + timer(),
+      '<p>The first morning train has left. Green is serving the city, the pager sees every buffer mode, and the passenger audit is clean.</p><h3>' +
+        shift.score +
+        ' / 1000 points</h3><pre>' +
+        chapters.map((c) => '✓ ' + c.name + '   ·   ' + c.alarm).join('\n') +
+        '</pre><p>' +
+        shift.misses +
+        ' rejected actions · ' +
+        pulses +
+        ' boosts</p>',
+      [
+        ['Rush Hour', () => location.assign('?rush')],
+        ['New run', fresh],
+        ['Title screen', () => location.reload()],
+      ],
+    )
+    return
+  }
+  if (shift instanceof Recovery) {
+    modal(
+      rush ? 'Cutover complete' : 'Recovery complete',
+      (rush ? 'Rush Hour' : 'Recovery Lab') + ' &nbsp; / &nbsp; ' + timer(),
+      rush
+        ? `<p>Five contention waves cleared. Cleanup complete. The simulated 50 TiB upgrade reached PostgreSQL 18 with zero rejected requests.</p><h3>${shift.score} / 600 points</h3><pre>${shift.ops.pending} orders queued · ${Math.ceil(shift.ops.fence * 1000)} ms write fence
+${shift.misses} rejected actions · ${pulses} boosts</pre>`
+        : `<p>All three drills passed. The evidence is sealed and both salvage clones are offline.</p>
+    <h3>${shift.score} / 600 points</h3>
+    <pre>✓ Backup    Corrupt copy isolated
+✓ WAL       4 receipts reconciled
+✓ Heap      6 unique bookings</pre>
+    <p>${shift.misses} rejected actions · ${shift.discarded} discarded clones · ${pulses} boosts</p>`,
+      [
+        ['New evidence', fresh],
+        ['Title screen', () => location.reload()],
+      ],
+    )
+    return
+  }
+  const results = shift.restored
   modal(
     'City online',
     'Shift complete &nbsp; / &nbsp; ' + timer(),
     `<p>All five model checks passed. The last train is on the board.</p>
   <h3>${shift.score} / 1000 points</h3><p>${shift.misses} rejected action${shift.misses === 1 ? '' : 's'} · ${pulses} boost${pulses === 1 ? '' : 's'}</p>
-  <pre>${cases.map((c, i) => '✓ ' + c.area.padEnd(18) + shift.restored[i]).join('\n')}</pre>`,
+  <pre>${cases.map((c, i) => '✓ ' + c.area.padEnd(18) + results[i]).join('\n')}</pre>`,
     [
+      ['Recovery Lab', () => location.assign('?recovery')],
       ['Play again', fresh],
       [
         'Title screen',
@@ -230,8 +397,133 @@ function finish() {
     ],
   )
 }
-function terminal(reason = '', wrong = -1) {
+function debrief(r: Recovery) {
+  const docs = 'https://www.postgresql.org/docs/'
+  const fm = 'https://postgres.fm/episodes/'
+  const links = r.pg19
+    ? [
+        [
+          ['18/app-pgcreatesubscriber.html', 'pg_createsubscriber'],
+          ['19/pgupgrade.html', 'pg_upgrade'],
+          ['19/logical-replication-restrictions.html', 'Sequences'],
+        ],
+        [
+          ['19/monitoring-stats.html', 'Buffer waits'],
+          ['19/release-19.html', 'Changes in 19'],
+        ],
+        [
+          ['19/release-19.html', 'PostgreSQL 19 planner'],
+          ['19/functions-subquery.html', 'NULL semantics'],
+        ],
+        [
+          ['19/monitoring-stats.html#MONITORING-PG-STAT-AUTOVACUUM-SCORES', 'Scores'],
+          ['19/runtime-config-vacuum.html', 'Worker limits'],
+        ],
+        [
+          ['19/sql-repack.html', 'REPACK'],
+          ['19/progress-reporting.html', 'Progress'],
+          [fm + 'postgres-19-repack-concurrently-rip-pg_repack/transcript', 'PostgresFM'],
+        ],
+      ]
+    : r.rush
+      ? [
+          [
+            [fm + 'locks', 'Locks'],
+            [fm + 'lwlocks', 'LWLocks'],
+          ],
+          [
+            ['18/routine-vacuuming.html', 'Vacuum'],
+            ['https://reorg.github.io/pg_repack/', 'pg_repack'],
+          ],
+          [['18/logical-replication-restrictions.html', 'Logical replication']],
+        ]
+      : [
+          [['18/app-pgverifybackup.html', 'Verifying backups']],
+          [['18/app-pgresetwal.html', 'pg_resetwal warnings']],
+          [['18/pgsurgery.html', 'pg_surgery warnings']],
+        ]
+  return (
+    '<div class="sources">' +
+    links[r.index]
+      .map(
+        ([url, label]) =>
+          '<a target="_blank" rel="noopener" href="' +
+          (url.startsWith('https') ? url : docs + url) +
+          '">' +
+          label +
+          ' ↗</a>',
+      )
+      .join('') +
+    '</div>'
+  )
+}
+
+function recoveryTerminal(r: Recovery) {
+  if (r.recovered) {
+    modal(
+      'Drill passed',
+      r.alarm + ' &nbsp; / &nbsp; +125 points',
+      '<p>' +
+        r.outcome +
+        '</p>' +
+        debrief(r) +
+        '<div class="meta">' +
+        routeName +
+        ' · ' +
+        r.score +
+        ' points</div>',
+      [
+        [
+          r.index === total - 1 ? 'File report' : 'Next incident',
+          () => {
+            r.advance()
+            save()
+            if (r.done) finish()
+            else resume()
+          },
+        ],
+      ],
+    )
+    return
+  }
+  modal(
+    r.current.name,
+    zero(r.index + 1) + ' &nbsp; / &nbsp; ' + r.target.area + ' &nbsp; / &nbsp; ' + r.alarm,
+    recoveryView(r),
+    [
+      [
+        'Back to street',
+        () => {
+          resume()
+          brief = 0
+        },
+      ],
+    ],
+  )
+  panel.querySelectorAll<HTMLButtonElement>('[data-op]').forEach((btn) => {
+    btn.onclick = () => {
+      const before = r.targetId
+      const misses = r.misses
+      const ok = r.act(btn.dataset.op!, Number(btn.dataset.n))
+      r.shielded = saveAttempt(misses)
+      chime(!ok ? [196, 147] : r.recovered ? [330, 495, 660, 990] : [392, 523])
+      if (before !== r.targetId) resume()
+      else {
+        recoveryTerminal(r)
+        if (!r.error)
+          panel
+            .querySelector<HTMLButtonElement>(
+              '[data-op="' + btn.dataset.op + '"][data-n="' + btn.dataset.n + '"]:enabled',
+            )
+            ?.focus({ preventScroll: false })
+      }
+    }
+  })
+  if (r.error) panel.querySelector('.note')?.scrollIntoView({ block: 'nearest' })
+}
+function terminal(reason = '', wrong = -1, protectedAttempt = false) {
   setMode('terminal')
+  if (shift instanceof Recovery) return recoveryTerminal(shift)
   const c = shift.current
   if (shift.recovered) {
     modal(
@@ -263,6 +555,7 @@ function terminal(reason = '', wrong = -1) {
     )
     return
   }
+  const currentShift = shift
   const step = shift.step
   const sample = shift.needSample
   const lab = shift.inLab
@@ -276,7 +569,7 @@ function terminal(reason = '', wrong = -1) {
               '<button data-budget="' +
               mb +
               '" class="' +
-              (mb === shift.lab?.mb ? 'tested' : '') +
+              (mb === currentShift.lab?.mb ? 'tested' : '') +
               '">' +
               mb +
               ' MB</button>',
@@ -297,8 +590,8 @@ function terminal(reason = '', wrong = -1) {
     `
     <pre>${step.evidence}</pre><p>${sample ? 'The first reading is in. Take a second sample to see which values moved.' : step.prompt}</p>
     ${controls}
-    ${sample ? '' : step.options.map(([name], i) => '<button class="option ' + (i === wrong ? 'rejected' : '') + '"><kbd>' + (i + 1) + '</kbd><span>' + (lab ? name.replace('4MB', (shift.lab?.mb ?? 1) + 'MB') : name) + '</span></button>').join('')}
-    ${reason ? '<p class="note" role="alert">−25 &nbsp; ' + reason + '</p>' : ''}
+    ${sample ? '' : step.options.map(([name], i) => '<button class="option ' + (i === wrong ? 'rejected' : '') + '"><kbd>' + (i + 1) + '</kbd><span>' + (lab ? name.replace('4MB', (currentShift.lab?.mb ?? 1) + 'MB') : name) + '</span></button>').join('')}
+    ${reason ? '<p class="note" role="alert">' + (protectedAttempt ? 'Relay used · ' : '−25 · ') + reason + '</p>' : ''}
     <div class="meta">PGSimCity model · ${shift.score} pts · ${shift.phase ? 'Diagnosis +75' : 'Select an action'}</div>`,
     [
       [
@@ -312,7 +605,7 @@ function terminal(reason = '', wrong = -1) {
   )
   if (sample) {
     el('observe').onclick = () => {
-      shift.observe()
+      currentShift.observe()
       chime([390, 520])
       terminal()
     }
@@ -320,8 +613,8 @@ function terminal(reason = '', wrong = -1) {
   }
   panel.querySelectorAll<HTMLButtonElement>('[data-budget]').forEach((btn) => {
     btn.onclick = () => {
-      shift.benchmark(Number(btn.dataset.budget))
-      chime(shift.lab?.files ? [248, 190] : [390, 510])
+      currentShift.benchmark(Number(btn.dataset.budget))
+      chime(currentShift.lab?.files ? [248, 190] : [390, 510])
       terminal()
     }
   })
@@ -331,24 +624,26 @@ function terminal(reason = '', wrong = -1) {
   if (reason) panel.querySelector('.note')?.scrollIntoView({ block: 'nearest' })
 }
 function choose(i: number) {
-  if (mode !== 'terminal' || shift.recovered) return
+  if (mode !== 'terminal' || shift.recovered || shift instanceof Recovery) return
   if (shift.needSample) return
   if (shift.inLab && i === 0 && (!shift.lab || shift.lab.files || shift.lab.mb > 4)) {
     if (!shift.lab) {
       el('result').textContent = 'Choose a budget above to run a 12-second test first.'
       return
     }
-    shift.misses++
+    const old = shift.misses++
     terminal(
       shift.lab.files
         ? 'The plan is still spilling. Test a higher budget.'
         : 'That works, but a smaller budget avoids spills too. Try a lower setting.',
       0,
+      saveAttempt(old),
     )
     return
   }
   const oldTarget = shift.targetId
   const reason = shift.step.options[i]?.[1]
+  const misses = shift.misses
   if (shift.respond(i)) {
     chime(shift.recovered ? [330, 495, 660, 990] : [392, 523])
     if (shift.targetId !== oldTarget) {
@@ -360,7 +655,7 @@ function choose(i: number) {
     terminal('The recovery check did not pass. The model has reset this incident.')
   } else if (reason) {
     chime([196, 147])
-    terminal(reason, i)
+    terminal(reason, i, saveAttempt(misses))
   }
 }
 function nearby() {
@@ -376,6 +671,7 @@ function use() {
   }
 }
 function jump() {
+  if (climb.moving || climb.onDeck) return
   if (mode === 'play' && city.path.fire(shift.seconds)) {
     pulses++
     chime([440, 660, 880])
@@ -384,8 +680,47 @@ function jump() {
   if (mode === 'play' && player.height === 0) player.velocity = 6.3
 }
 
+// Browsers permit playback on the first gesture. Sound starts enabled.
+function unlockSound(e: Event) {
+  if (!e.isTrusted || (e.type === 'pointerdown' && (e as PointerEvent).pointerType !== 'mouse')) return
+  wakeAudio()
+  if (audible && document.body.dataset.mode !== 'trailer')
+    for (const event of ['pointerdown', 'pointerup', 'keydown', 'click'])
+      removeEventListener(event, unlockSound, true)
+}
+for (const ev of ['pointerdown', 'pointerup', 'keydown', 'click']) addEventListener(ev, unlockSound, true)
+function leaveTrailer() {
+  panel.querySelector('video')?.pause()
+  panel.replaceChildren()
+  trailerAudio(false)
+  setMode(city ? 'menu' : 'loading')
+}
+el('watch').onclick = () => {
+  setMode('trailer')
+  modal(
+    'Official trailer',
+    'Night Shift',
+    '<video controls playsinline preload="metadata" aria-label="Night Shift trailer"></video>',
+    [['Back', leaveTrailer]],
+  )
+  const clip = panel.querySelector('video')!
+  clip.src = import.meta.env.DEV
+    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4'
+    : './night-shift.mp4?v=pg19'
+  clip.muted = !audible
+  clip.volume = 1
+  trailerAudio(true)
+  clip.play().catch(() => {
+    clip.controls = true
+  })
+}
 function sound() {
   switchAudio()
+  const clip = panel.querySelector('video')
+  if (clip) {
+    clip.muted = !audible
+    trailerAudio(true)
+  }
   el('wave').setAttribute('d', audible ? 'M16 8q4 4 0 8m3-11q7 7 0 14' : 'm16 10 5 5m0-5-5 5')
   el('sound').setAttribute('aria-label', audible ? 'Mute audio' : 'Turn on audio')
 }
@@ -405,6 +740,13 @@ el('full').onclick = full
 el('pause').onclick = pause
 el('use').onclick = use
 el('jump').onpointerdown = jump
+const doClimb = () => {
+  if (mode === 'play' && climb.start(player)) {
+    chime([440, 620])
+    city.path.clear()
+  }
+}
+el('climb').onclick = doClimb
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -414,7 +756,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'Tab' && !el('overlay').hidden) {
-    const buttons = panel.querySelectorAll('button')
+    const buttons = panel.querySelectorAll<HTMLElement>('button:enabled, a[href], video')
     if (e.shiftKey && document.activeElement === buttons[0]) {
       e.preventDefault()
       buttons[buttons.length - 1].focus()
@@ -430,11 +772,21 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') sound()
   if (e.code === 'KeyF') full()
   if (e.code === 'KeyG' && (mode === 'menu' || mode === 'play')) el('fps').click()
+  if (mode === 'dialogue' && ['KeyT', 'Escape', 'KeyP'].includes(e.code)) {
+    leaveTalk()
+    return
+  }
   if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (mode === 'trailer') {
+      leaveTrailer()
+      return
+    }
     if (mode === 'play' && e.code === 'KeyP') pause()
     else if (mode === 'pause' || mode === 'restart' || (mode === 'terminal' && !shift.recovered)) resume()
     else if (mode === 'help') panel.querySelector('button')?.click()
   } else if (mode === 'play') {
+    if (e.code === 'KeyT') talk()
+    if (e.code === 'KeyC') doClimb()
     if (e.code === 'KeyQ') scope.click()
     if (e.code === 'KeyE') use()
     if (e.code === 'Space') jump()
@@ -533,7 +885,15 @@ function simulate(dt: number) {
   const z = p.z - v * (dz * Math.cos(p.yaw) + dx * Math.sin(p.yaw))
   const ox = p.x,
     oz = p.z
-  if ((keys.has('KeyR') || steering) && !nearby() && !dx && !dz) {
+  const vertical = p.floor
+  const wasClimbing = climb.moving
+  if (climb.tick(p, x, z, dt, keys.has('KeyR') || steering, city.floor)) {
+    if (!film && wasClimbing && climb.onDeck && !climb.moving) {
+      p.yaw = (Math.sign(p.x) * Math.PI) / 2
+      p.pitch = -0.1
+    }
+    if (Math.floor(vertical * 2) !== Math.floor(p.floor * 2)) footstep()
+  } else if ((keys.has('KeyR') || steering) && !nearby() && !dx && !dz) {
     const route = city.nav.route(p, shift.targetId, 6)
     const next = route[1] ?? shift.target
     const ahead = route[5] ?? shift.target
@@ -561,11 +921,37 @@ function hud() {
     p = player
   const close = nearby(),
     distance = Math.hypot(c.x - p.x, c.z - p.z)
+  const actor = climb.moving ? -1 : city.staff.nearest(p)
+  const t = el('talk')
+  t.hidden = actor < 0
+  if (actor >= 0) {
+    const msg = 'T · ' + people[city.staff.actors[actor].id][0]
+    if (t.textContent !== msg) t.textContent = msg
+  }
+  if (!relay && climb.onDeck && Math.abs(p.x) < 0.8) {
+    relay = 1
+    chime([392, 523, 784, 1046])
+    voice('Relay online. I can cover one mistake.', 0)
+  }
+  city.relay.visible = !relay
+  el('relay').hidden = !climb.onDeck
+  if (climb.onDeck)
+    el('relay').textContent = relay
+      ? 'Relay connected · One penalty covered'
+      : 'Reach the cyan relay in the middle'
+  const how = climb.prompt(p),
+    b = el('climb')
+  b.hidden = !how
+  if (how) {
+    const label = how === 1 ? 'C · Climb' : how === 2 ? 'C · Descend' : 'Walk to ladder'
+    if (b.textContent !== label) b.textContent = label
+    ;(b as HTMLButtonElement).disabled = how === 3
+  }
   const beacon = el('beacon')
   el('brief').hidden = brief <= 0 || close
   el('use').hidden = !close
   beacon.hidden = close
-  const clock = timer() + '   •   ' + shift.score + ' PT'
+  const clock = timer() + '   •   ' + shift.score + ' PT' + (relay === 1 ? '   •   RELAY' : '')
   if (el('clock').textContent !== clock) el('clock').textContent = clock
   const xCell = Math.round(p.x),
     zCell = Math.round(p.z)
@@ -582,14 +968,14 @@ function hud() {
     p.yaw !== lastYaw ||
     Math.abs(lastX - p.x) + Math.abs(lastZ - p.z) > 0.2
   ) {
-    city.nav.draw(map, p, shift.targetId, points, wide)
+    city.nav.draw(map, p, shift.targetId, points, wide, advanced)
     lastWide = wide
     lastX = p.x
     lastZ = p.z
     lastYaw = p.yaw
     mapDirty = false
   }
-  if (close) city.path.clear()
+  if (close || climb.moving || climb.onDeck) city.path.clear()
   else city.path.update(p, points, shift.targetId, shift.seconds)
   const boost = el('boost')
   boost.hidden = close || (!city.path.ready && !city.path.boost(shift.seconds))
@@ -681,20 +1067,35 @@ function draw() {
       70,
     )
     hud()
+  } else if (mode === 'dialogue') {
+    const a = city.staff.actors[speaker],
+      p = player,
+      d = Math.hypot(p.x - a.x, p.z - a.z)
+    const portrait = innerWidth < 740
+    const fov = MathUtils.clamp(Math.atan((portrait ? 1.6 : 1.16) / d) * 115, 18, 90)
+    const bias = portrait ? 0 : Math.atan(0.44 * city.camera.aspect * Math.tan((fov * Math.PI) / 360))
+    cameraPose(
+      p.x,
+      p.floor + 1.61,
+      p.z,
+      Math.atan2(p.x - a.x, p.z - a.z) - bias,
+      Math.atan2(a.y - p.floor - (portrait ? 0.65 : 0.35), d),
+      fov,
+    )
   } else if (mode === 'menu' || mode === 'loading') {
     const portrait = innerWidth / innerHeight < 0.89
     const sway = reduced ? 0 : Math.sin(now * 0.22)
     if (portrait) cameraPose(0, 1.3, -176, Math.PI - 0.09 + sway * 0.05, 0.24, 81)
     else cameraPose(1.5 + sway * 1.25, 1.72, -176, Math.PI + 0.314 + sway * 0.024, 0.135, 63)
   }
-  city.render(now, shift.count, shift.targetId, mode === 'menu' || mode === 'loading')
+  city.render(now, shift.count, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
   if (mode === 'play') flightLabels()
 }
 let previous = 0
 function frame(t: number) {
   const elapsed = (t - previous) * 0.001
   previous = t
-  if (!document.hidden && (mode === 'play' || mode === 'menu')) {
+  if (!document.hidden && (mode === 'play' || mode === 'menu' || mode === 'dialogue')) {
     let dt = Math.min(elapsed, 0.12)
     now += dt
     if (mode === 'play') {
@@ -726,6 +1127,10 @@ async function init() {
       studio: {
         city,
         cameraPose,
+        climb,
+        talk,
+        study: (index: number, seed = 42) => (shift = new Recovery(index, seed, false, true)),
+        lab: (index: number, seed = 42) => (shift = new Recovery(index, seed)),
         lens: () => createLens(city.gfx, city.collision),
         player,
         shift,
@@ -752,7 +1157,17 @@ async function init() {
   draw()
   await new Promise(requestAnimationFrame)
   start.disabled = false
-  start.children[0].textContent = returning ? 'Resume shift' : 'Start shift'
+  start.children[0].textContent = advanced
+    ? returning
+      ? 'Resume'
+      : pg19
+        ? 'Start PG19'
+        : rush
+          ? 'Start rush'
+          : 'Start lab'
+    : returning
+      ? 'Resume shift'
+      : 'Start shift'
   el('fresh').hidden = !returning
   if (mode === 'loading') setMode('menu')
   previous = performance.now()

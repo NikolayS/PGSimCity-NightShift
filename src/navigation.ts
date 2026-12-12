@@ -169,6 +169,7 @@ export function navigation(collision: CollisionWorld) {
     goal: number,
     path: Point[],
     wide: boolean,
+    recovery = false,
   ) {
     const scale = wide ? Math.min(304 / w, 304 / h) : 1.05
     m.setTransform(1, 0, 0, 1, 0, 0)
@@ -186,7 +187,7 @@ export function navigation(collision: CollisionWorld) {
     m.stroke()
     for (let j = 0; j < cases.length; j++) {
       if (j >= 5 && j !== goal) continue
-      m.fillStyle = j === goal ? '#ffc14b' : j < siteCase[goal] ? '#74edc3' : '#cbd9eb'
+      m.fillStyle = j === goal ? '#ffc14b' : !recovery && j < siteCase[goal] ? '#74edc3' : '#cbd9eb'
       m.beginPath()
       m.arc(cases[j].x, cases[j].z, (j === goal ? 7 : 4) / scale, 0, Math.PI * 2)
       m.fill()
@@ -216,5 +217,12 @@ export function navigation(collision: CollisionWorld) {
       if (ray.intersectBox(b, hit) && hit.distanceToSquared(origin) < range) return true
     return false
   }
-  return { draw, route, field, canvas: c, obstructed }
+  return {
+    draw,
+    route,
+    field,
+    canvas: c,
+    obstructed,
+    walkable: (x: number, z: number) => !!pass[index(x, z)],
+  }
 }
