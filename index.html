@@ -131,6 +131,13 @@
       #boarding .destination {display:flex;gap:.6em;align-items:center;font:800 clamp(17px,2vw,29px) Arrival,Impact,sans-serif;text-transform:uppercase;letter-spacing:.04em}
       #boarding .destination::before {content:'';background:repeating-linear-gradient(112deg,transparent 0 3px,var(--gold) 3px 7px,transparent 7px 9px);width:2em;height:.65em}
       #boarding .destination span {font: bold .56em var(--mono);color:var(--gold);letter-spacing:.12em}
+      #earlyPick {position:relative;cursor:pointer;color:#e9faff;background:#051728eb;border:1px solid #82e4fbad;border-left:3px solid var(--ice);padding:.58em 1em;margin-top:2.2vh;font:800 clamp(17px,2vw,22px)/1 Arrival,Impact,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+      #earlyPick b {font:bold .63em var(--mono);margin-left:1em;color:var(--ice)}
+      #earlyPick:hover {background:#135176}
+      #arrival.failed #earlyPick {display:none}
+      #preboard {color:#f5fcff;background:#09192c;border:1px solid #458296;border-top:3px solid var(--gold);padding:16px;max-height:92dvh;overflow:auto}
+      #preboard::backdrop {background:#020b19ab;backdrop-filter:blur(7px)}
+      @media(max-height:600px) and (min-aspect-ratio:1/1){#earlyPick{position:absolute;left:calc(100% + 5vw);bottom:1vh;white-space:nowrap}}
       #boarding .console {
         position:absolute;bottom:max(5.9vh,env(safe-area-inset-bottom));left:0;right:0;
       }
@@ -224,7 +231,7 @@
         #boarding ol::after{transition:none}
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-BSCIfPOZ.js"></script>
+    <script type="module" crossorigin src="./assets/index-ChJlFNkM.js"></script>
   </head>
   <body data-mode="loading">
     <section id="arrival" aria-label="PGSimCity Night Shift">
@@ -241,6 +248,7 @@
           </div>
           <div class="wordmark">NIGHT <span>SHIFT</span></div>
           <div class="destination"><span>Next stop</span> Backend Row</div>
+          <button type="button" id="earlyPick" aria-haspopup="dialog">Choose mission <b>16 missions →</b></button>
         </div>
         <div class="console">
           <div class="readout" role="status" aria-atomic="true">
@@ -259,6 +267,7 @@
           <noscript>Enable JavaScript to play Night Shift.</noscript>
         </div>
       </div>
+      <dialog id="preboard" aria-label="Choose mission"><div>Opening dispatch…</div></dialog>
       <button id="intro" type="button" hidden aria-keyshortcuts="M"><i aria-hidden="true"><b></b><b></b><b></b></i><span>Play intro</span></button>
     </section>
     <div id="world" aria-label="A first-person view of the city"></div>
@@ -284,10 +293,11 @@
     <main id="menu">
       <div class="eyebrow"><i></i> PG19 STUDY &nbsp; / &nbsp; FIRST-PERSON QUEST</div>
       <h1><span>NIGHT</span><span>SHIFT</span></h1>
-      <p>Upgrade 50 TiB. Keep 45,000 orders a second moving.</p>
+      <p>50 TiB · PG18 → 19 with pg_createsubscriber</p>
+      <div class="levelPicker" id="titleLevel"></div>
       <div class="actions">
         <button id="start" class="primary" disabled><span>Loading city</span> <b>❯❯</b></button>
-        <button id="choose" class="secondary" aria-haspopup="dialog">Choose mission</button>
+        <button id="choose" class="secondary" aria-haspopup="dialog">Choose mission <b>16</b></button>
       </div>
       <div class="routes">
         <button id="help">How to play</button>
@@ -295,6 +305,7 @@
         <button id="fresh" hidden>Start over</button>
       </div>
     </main>
+    <aside id="dispatchDock" aria-label="Select a campaign"><div><small>Mission board</small><span>04 lines / 16 missions</span></div><nav aria-label="Browse missions by campaign"></nav></aside>
     <footer>
       <span><strong>●</strong> &nbsp; 00:00 &nbsp; / &nbsp; BACKEND ROW</span>
       <a href="https://nikolays.github.io/PGSimCity/" target="_blank" rel="noopener">Explore PGSimCity ↗</a>
