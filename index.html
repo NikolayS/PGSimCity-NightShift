@@ -10,8 +10,8 @@
     />
     <meta name="theme-color" content="#071522" />
     <link rel="icon" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-CI9CANgI.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CANs37Fz.css">
+    <script type="module" crossorigin src="./assets/index-DJzVHLOO.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-ByTApCtf.css">
   </head>
   <body data-mode="loading">
     <div id="world" aria-label="A first-person view of the city"></div>
@@ -19,6 +19,9 @@
     <header>
       <div class="brand"><img src="./icon.svg" alt="" />PGSimCity</div>
       <div class="settings">
+        <button id="fps" type="button" aria-keyshortcuts="G">
+          <span>– FPS</span><small>Auto ›</small>
+        </button>
         <button id="sound" aria-label="Turn on audio" title="Sound (M)">
           <svg viewBox="0 0 24 24">
             <path d="M3 9h4l5-4v14l-5-4H3z" />
@@ -52,8 +55,11 @@
         <small id="number"></small>
         <h3 id="mission"></h3>
         <div id="go"></div>
+        <button id="scope" aria-pressed="false"><kbd>Q</kbd> Traffic</button>
       </div>
       <div id="clock"></div>
+      <div id="tracks"></div>
+      <div id="legend" hidden><b>SQL</b> &nbsp; <b>Result</b> &nbsp; <b>Lock wait</b></div>
       <div id="reticle"></div>
       <div id="beacon">
         <div id="meters"></div>
