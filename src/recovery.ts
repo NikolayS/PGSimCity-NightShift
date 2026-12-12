@@ -81,7 +81,8 @@ export const tools = [
 ]
 const same = (row: Invoice, expected: Invoice) => row.id === expected.id && row.cents === expected.cents
 export const reconciled = (rows: Invoice[], book: Invoice[]) =>
-  rows.length === book.length && book.every((wanted) => rows.filter((row) => same(row, wanted)).length === 1)
+  rows.length === book.length &&
+  book.every((wanted) => rows.filter((row) => same(row, wanted)).length === 1)
 
 export class Recovery {
   ops = new Operations()
@@ -114,6 +115,7 @@ export class Recovery {
     readonly seed = Math.floor(Math.random() * 65536),
     readonly rush = false,
     readonly pg19 = false,
+    readonly single = false,
   ) {
     this.study = new Study(seed)
     this.receipts = Array.from({ length: 4 }, (_, i) => ({
@@ -143,7 +145,7 @@ export class Recovery {
     return this.current.messages[this.phase]
   }
   get count() {
-    return this.index + Number(this.recovered)
+    return (this.single ? 0 : this.index) + Number(this.recovered)
   }
   get score() {
     return Math.max(0, this.count * 200 + (this.phase && !this.recovered ? 75 : 0) - this.misses * 25)
@@ -249,7 +251,9 @@ export class Recovery {
         'A valid base backup and WAL are available. A reset would throw away recovery information.',
       )
     if (action === 'trust')
-      return this.fail('Matching file checksums cannot establish that recovery can reach the requested time.')
+      return this.fail(
+        'Matching file checksums cannot establish that recovery can reach the requested time.',
+      )
     if (action !== 'replay') return false
     const check = restoreDrill(this.chosen === this.damaged, 'verified')
     if (!check.pass || !check.bytes || check.object !== check.manifest || !check.lsn || !check.wal)

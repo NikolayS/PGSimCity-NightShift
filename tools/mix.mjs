@@ -12,12 +12,29 @@ export async function runSequence({ send, logs }) {
     source: `
     const connect=AudioNode.prototype.connect
     window.taps=[]
+    window.stereoDelta=-150
     AudioNode.prototype.connect=function(...args){
       if(args[0]===this.context.destination){
         const meter=this.context.createAnalyser()
         meter.fftSize=2048
         connect.call(this,meter)
         taps.push(meter)
+        // Mix through a stereo speaker node as at the destination, then
+        // subtract R from L. A centred signal cancels sample for sample.
+        if(!window.stereo){
+          const ctx=this.context
+          window.stereo=ctx.createGain()
+          stereo.channelCountMode='explicit'
+          stereo.channelCount=2
+          const split=ctx.createChannelSplitter(2),inverse=ctx.createGain()
+          inverse.gain.value=-1
+          window.delta=ctx.createAnalyser()
+          stereo.connect(split)
+          split.connect(delta,0)
+          split.connect(inverse,1)
+          inverse.connect(delta)
+        }
+        connect.call(this,stereo)
       }
       return connect.apply(this,args)
     }
@@ -35,6 +52,7 @@ export async function runSequence({ send, logs }) {
       do {
         city.push(rms(taps[0]))
         speech.push(rms(taps[1]))
+        stereoDelta=Math.max(stereoDelta,rms(window.delta))
         await new Promise(r=>setTimeout(r,17))
       }while(performance.now()<end)
       city.sort((a,b)=>a-b)
@@ -114,6 +132,9 @@ export async function runSequence({ send, logs }) {
   const stepsOnly = await ev('measure(1250)')
   await key('w', false)
   console.log({ quiet, stepsOnly })
+  const difference = await ev('stereoDelta')
+  console.log('L minus R, maximum RMS dBFS', difference)
+  assert.ok(difference < -95, 'Game audio must stay centred during play')
   assert.ok(stepsOnly.effect > -34 && stepsOnly.effect < -21, 'Soft steps with ambience disabled')
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')))
 }

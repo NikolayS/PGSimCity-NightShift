@@ -6,6 +6,8 @@
 
 The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default campaign takes you through five incidents and ten stops. Each of the four campaigns keeps its own checkpoint.
 
+**PG19 Study** opens by default. Select [Choose mission](https://nikolays.github.io/PGSimCity-NightShift/?missions) on the title screen or press **P → Choose mission** on the street. Pick a campaign to start or resume it, or select any of the 16 individual missions for a separate score out of 200. Playing a single mission keeps your campaign checkpoint. Switching mid-mission discards unfinished work after you confirm.
+
 | Campaign | What you’ll do |
 | --- | --- |
 | [PostgreSQL 19](https://nikolays.github.io/PGSimCity-NightShift/) | Upgrade the subscriber, rebuild a broken alert, debug a passenger query, schedule autovacuum, and survive the last lock of a native REPACK. |
@@ -84,6 +86,7 @@ CDP_PORT=9651 CDP_SEQUENCE=tools/life.mjs node "$PGSIMCITY/tools/shoot.mjs" 'htt
 CDP_PORT=9652 CDP_SEQUENCE=tools/touch.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/touch.png 3000 820 540
 CDP_PORT=9653 CDP_SEQUENCE=tools/focus.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/focus.png 3000 960 640
 CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/walk.png 3000 960 640
+CDP_PORT=9655 CDP_SEQUENCE=tools/missions.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/missions.png 3000 390 844
 ```
 
 To test the preloader, serve the built `dist` directory with `npx vite preview` and run `tools/loading.mjs` as the Chrome sequence against its URL. This check throttles a cold load, interrupts three requests in the isolated browser and verifies recovery, another visit and entry into play with reduced motion. The intentional interruptions produce network errors in the console.

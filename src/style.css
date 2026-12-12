@@ -1416,3 +1416,188 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
     top: 30%;
   }
 }
+
+/* Campaign and standalone dispatch */
+#choose {
+  background: #051525cc;
+  border-color: #acd6eda8;
+}
+#choose:hover {
+  background: #124467;
+}
+.routes button {
+  padding: 6px 0;
+}
+[data-mode='missions'] #overlay {
+  background: linear-gradient(100deg, #03101cbc, #06162f47);
+  backdrop-filter: blur(4px);
+}
+[data-mode='missions'] #panel {
+  width: min(740px, 94vw);
+  padding: clamp(16px, 3vh, 28px) clamp(16px, 3vw, 32px);
+  background: linear-gradient(120deg, #10263afc, #050d19fb);
+  scrollbar-width: thin;
+}
+.boardHead,
+.wholeRun,
+.singleHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.boardHead h2 {
+  margin: 4px 0 0;
+  font-size: clamp(36px, 6vh, 54px);
+}
+#closeBoard {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #6893a973;
+  background: #0b1a2c;
+  font: 28px/1 Arial;
+}
+#campaignList {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: clamp(15px, 2.5vh, 24px) 0 14px;
+  border: 1px solid #58779366;
+  background: #020c17;
+}
+#campaignList button {
+  min-height: 46px;
+  color: #c5daec;
+  font: 800 18px/1 var(--cond);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+#campaignList [aria-pressed='true'] {
+  background: #153955;
+  box-shadow: inset 0 -3px var(--aqua);
+  color: #93e9ff;
+}
+#campaignList button:hover,
+#closeBoard:hover {
+  background: #244966;
+}
+.wholeRun {
+  background: linear-gradient(105deg, #42342780, #2b23194a);
+  border-left: 3px solid var(--amber);
+  color: #eef6ff;
+  font-size: 16px;
+  line-height: 1.35;
+  padding: 13px 16px;
+}
+.wholeRun small {
+  display: block;
+  margin-bottom: 3px;
+}
+#panel #playCampaign {
+  flex: none;
+  gap: 12px;
+  padding-inline: 16px;
+}
+.singleHead {
+  margin: clamp(13px, 2.5vh, 24px) 0 8px;
+}
+.singleHead small {
+  color: var(--aqua);
+}
+.singleHead span {
+  font-size: 14px;
+  color: #bacfe0;
+}
+.incidentList button {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 28px;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 12px;
+  border-top: 1px solid #6c93b343;
+  text-align: left;
+}
+.incidentList button:hover,
+.incidentList button:focus-visible {
+  background: #21496a8f;
+}
+.incidentList .index {
+  font: 500 15px var(--mono);
+  color: #86dbf6;
+}
+.incidentList button > span:last-child {
+  color: var(--amber);
+  font-size: 24px;
+}
+.incidentList strong {
+  font:
+    700 18px/1.2 Barlow,
+    sans-serif;
+  display: block;
+}
+.incidentList .topic {
+  font-size: 15px;
+  line-height: 1.3;
+  display: block;
+  color: #bacfe0;
+}
+@media (max-width: 560px) {
+  .boardHead h2 {
+    font-size: clamp(29px, 9.5vw, 44px);
+  }
+  #menu .actions {
+    gap: 8px;
+  }
+  #menu .actions button {
+    padding-inline: clamp(9px, 3vw, 18px);
+    font-size: clamp(15px, 4.5vw, 18px);
+    gap: 10px;
+  }
+  #campaignList {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #campaignList button {
+    min-height: 40px;
+    font-size: 16px;
+  }
+  .wholeRun {
+    display: block;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  #panel #playCampaign {
+    width: 100%;
+    margin-top: 10px;
+    min-height: 41px;
+    font-size: 16px;
+  }
+  .singleHead {
+    display: block;
+  }
+  .singleHead span {
+    display: block;
+    font-size: 13px;
+  }
+  .incidentList button {
+    padding: 9px 4px;
+    grid-template-columns: 23px minmax(0, 1fr) 22px;
+    gap: 6px;
+  }
+  .incidentList .topic {
+    font-size: 13px;
+  }
+  .incidentList strong {
+    font-size: 17px;
+  }
+}
+@media (max-height: 690px) {
+  .incidentList button {
+    padding-block: 6px;
+  }
+  #campaignList {
+    margin-block: 10px;
+  }
+  .wholeRun {
+    padding-block: 9px;
+  }
+}

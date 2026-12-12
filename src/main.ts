@@ -1,5 +1,7 @@
 import type { Loader } from './boot'
-import { cast, linesFor, script } from './dialogue'
+import { cast, linesFor, script, type Campaign } from './dialogue'
+import { campaigns, checkpoint, initialCampaign, makeRun } from './missions'
+import { missionBoard } from './missionBoard'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import '@fontsource/barlow/latin-500.css'
@@ -11,9 +13,9 @@ import { chapters } from './study'
 import { Climb } from './climb'
 import { graphics } from './performance'
 import { buildCity } from './city'
-import { Recovery, jobs } from './recovery'
+import { Recovery } from './recovery'
 import { recoveryView } from './recoveryView'
-import { Shift, cases, sites, budgets, spawn, type Point } from './shift'
+import { Shift, cases, budgets, spawn, type Point } from './shift'
 import { move as traverse } from './navigation'
 import {
   chime,
@@ -43,31 +45,27 @@ const pad = el('pad'),
   stick = pad.firstElementChild as HTMLElement
 const map = (el('map').firstElementChild as HTMLCanvasElement).getContext('2d')!
 const search = new URLSearchParams(location.search)
-const rush = search.has('rush')
-const lab = !rush && search.has('recovery')
-const pg19 = !lab && !rush && !search.has('classic') && (!search.has('film') || search.has('pg19'))
-const advanced = pg19 || rush || lab
-const saved = pg19
-  ? 'nightshift.study.v1'
-  : rush
-    ? 'nightshift.rush.v1'
-    : lab
-      ? 'nightshift.recovery.v1'
-      : 'nightshift.pg.v3'
-const total = pg19 ? chapters.length : advanced ? jobs.length : cases.length
-const newRun = () => (advanced ? new Recovery(0, undefined, rush, pg19) : new Shift())
-let shift: Shift | Recovery = newRun()
+function campaignSettings(campaign: Campaign) {
+  const route = campaigns[campaign]
+  return {
+    campaign,
+    pg19: campaign === 'pg19',
+    rush: campaign === 'rush',
+    advanced: campaign !== 'classic',
+    saved: route.saved,
+    total: route.list.length,
+    routeName: route.title,
+  }
+}
+let { campaign, pg19, rush, advanced, saved, total, routeName } = campaignSettings(initialCampaign(search))
+let shift: Shift | Recovery = makeRun(campaign)
 const climb = new Climb()
-const routeName = pg19 ? 'PostgreSQL 19' : rush ? 'Rush Hour' : lab ? 'Recovery Lab' : 'Original Shift'
 document.title = routeName + ' • PGSimCity Night Shift'
 if (!pg19) {
-  const link = el(rush ? 'rush' : lab ? 'campaign' : 'classic') as HTMLAnchorElement
-  link.href = './'
-  link.innerHTML = '<b>New</b> PostgreSQL 19 <span>→</span>'
   el('menu').querySelector('.eyebrow')!.innerHTML = '<i></i> NIGHT SHIFT &nbsp; / &nbsp; ' + routeName
   el('menu').querySelector('p')!.textContent = rush
     ? 'Locks · pg_repack · 50 TiB upgrade'
-    : lab
+    : advanced
       ? 'Corruption · pg_resetwal · pg_surgery'
       : 'Five incidents. One DBA on call.'
   if (advanced) {
@@ -134,7 +132,6 @@ function leaveTalk() {
   brief = 0
 }
 const met = new Set<number>()
-const campaign = pg19 ? 'pg19' : rush ? 'rush' : lab ? 'recovery' : 'classic'
 let lines: string[] = []
 let playDialogue = () => {}
 let updateVoiceControls = () => {}
@@ -193,9 +190,9 @@ function talk(topic = 0) {
 }
 el('talk').onclick = () => talk()
 function save() {
-  if (film) return
+  if (film || shift.single) return
   try {
-    if (shift.done) localStorage.removeItem(saved)
+    if (shift.done || shift.index === 0) localStorage.removeItem(saved)
     else
       localStorage.setItem(
         saved,
@@ -216,24 +213,8 @@ function save() {
 }
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem(saved) ?? 'null')
-    if (
-      !s ||
-      !Number.isInteger(s.index) ||
-      s.index < 1 ||
-      s.index >= total ||
-      !Number.isFinite(s.seconds) ||
-      !Number.isFinite(s.misses) ||
-      !Number.isFinite(s.x) ||
-      !Number.isFinite(s.z) ||
-      (advanced
-        ? !Number.isInteger(s.seed) || s.seed < 0 || s.seed >= 65536
-        : !Array.isArray(s.restored) ||
-          s.restored.length !== s.index ||
-          !s.restored.every((x: unknown) => typeof x === 'string' && /^[a-z0-9. ]+$/i.test(x))) ||
-      !sites.some((q) => Math.hypot(q.x - s.x, q.z - s.z) <= 3.05)
-    )
-      return
+    const s = checkpoint(campaign)
+    if (!s) return
     relay = [1, 2].includes(s.relay) ? s.relay : 0
     pulses = Number.isInteger(s.pulses) ? s.pulses : 0
     if (advanced) {
@@ -291,8 +272,7 @@ function setMode(next: string) {
     el('number').textContent =
       (pg19 ? 'PG19 ' : rush ? 'Rush Hour ' : advanced ? 'Recovery ' : 'Incident ') +
       zero(shift.index + 1) +
-      ' / ' +
-      zero(total)
+      (shift.single ? ' · Single' : ' / ' + zero(total))
     el('go').textContent = 'Reach ' + shift.target.area
     if (announce)
       el('brief').innerHTML =
@@ -339,7 +319,7 @@ function returnToRoute() {
   resume()
 }
 function pause() {
-  if (mode !== 'play') return
+  if (mode !== 'play' && mode !== 'missions') return
   setMode('pause')
   modal(
     'Shift paused',
@@ -347,14 +327,12 @@ function pause() {
     '<p>' +
       shift.dispatch +
       '</p><p>' +
-      shift.count +
-      ' of ' +
-      total +
-      ' incidents resolved · ' +
+      (shift.single ? 'Single mission · ' : shift.count + ' of ' + total + ' incidents resolved · ') +
       shift.score +
       ' points</p><div id="audioLayers" role="group" aria-label="Sound layers"></div>',
     [
       ['Resume', resume],
+      ['Choose mission', () => chooseMission()],
       ['Back to route', returnToRoute],
       ['Controls', help],
       ['Restart', restart],
@@ -387,6 +365,18 @@ function pause() {
 }
 function restart() {
   setMode('restart')
+  if (shift.single) {
+    modal(
+      'Restart mission?',
+      routeName,
+      '<p>Retry this mission with a new score. Your campaign checkpoint stays saved.</p>',
+      [
+        ['Keep playing', resume],
+        ['Restart', fresh],
+      ],
+    )
+    return
+  }
   modal('Restart shift?', 'Dispatch', '<p>Your saved checkpoint and score will be cleared.</p>', [
     ['Keep playing', resume],
     ['Restart', fresh],
@@ -400,31 +390,116 @@ function help() {
     'Night Shift / ' + routeName,
     `
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Convert it, upgrade the subscriber, then learn what changes on 19 across five missions. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
+    <p>Choose mission on the title screen or press P during play. Start a full campaign or pick one mission for a separate score out of 200. Single missions leave your campaign checkpoint intact.</p>
     <p>Follow the gold route. Tap the map or press Tab for an overview. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p>' : ''}
     <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
-    <p>Diagnose each incident, then restore service. Each recovery is worth 200 points. A rejected action costs 25. Progress saves after each recovery.</p>
+    <p>Diagnose each incident, then restore service. Each recovery is worth 200 points. A rejected action costs 25. Campaign progress saves after each recovery.</p>
     <div class="meta">PGSimCity · ${pg19 ? 'PostgreSQL 19 study' : 'PostgreSQL 18 model'} · No SQL execution</div>`,
     [['Got it', back]],
   )
 }
 function fresh() {
+  startRun(campaign, shift.single ? shift.index : undefined, false)
+}
+function startRun(key: Campaign, mission?: number, restore = true) {
+  ;({ campaign, pg19, rush, advanced, saved, total, routeName } = campaignSettings(key))
+  document.title = routeName + ' • PGSimCity Night Shift'
+  for (const station of city.stations) station.assign('', '')
   met.clear()
   broadcast = ''
   lastNearby = -1
   climb.reset()
   relay = 0
-  shift = newRun()
+  shift = makeRun(key, mission)
+  if (wide) toggleMap()
+  mapDirty = true
+  routeId = -1
   leg = -1
   city.path.reset()
   pulses = 0
   returning = false
   Object.assign(player, { ...spawn, floor: 0, height: 0, velocity: 0, stride: 0 })
   player.floor = city.floor(player.x, player.z)
-  save()
+  if (!shift.single) {
+    if (restore) load()
+    else save()
+    // A refresh should resume the selected campaign. A new visit to the root stays on PG19.
+    const url = new URL(location.href)
+    for (const id of [...Object.keys(campaigns), 'missions']) url.searchParams.delete(id)
+    if (key !== 'pg19') url.searchParams.set(key, '')
+    history.replaceState(null, '', url)
+  }
   resume()
+}
+
+function chooseMission() {
+  const origin = mode
+  const paused = origin === 'pause'
+  const live = paused && !shift.single ? campaign : undefined
+  function back() {
+    if (paused) pause()
+    else if (origin === 'complete') finish()
+    else if (origin === 'terminal') terminal()
+    else {
+      setMode('menu')
+      el('choose').focus({ preventScroll: true })
+    }
+  }
+  function show(selected: Campaign) {
+    setMode('missions')
+    missionBoard(
+      panel,
+      selected,
+      live,
+      (key, index) => {
+        if (key === live && index === undefined) {
+          resume()
+          return
+        }
+        const launch = () => startRun(key, index)
+        if (!paused) {
+          launch()
+          return
+        }
+        setMode('switch')
+        modal(
+          'Leave this mission?',
+          routeName,
+          '<p>Unfinished work on this mission will be lost. Completed campaign checkpoints stay saved.</p>',
+          [
+            ['Keep playing', resume],
+            ['Switch mission', launch],
+            ['Back', () => show(key)],
+          ],
+        )
+      },
+      back,
+    )
+  }
+  show(campaign)
+}
+function singleReport(result: string) {
+  modal(
+    'Mission complete',
+    routeName + ' &nbsp; / &nbsp; ' + shift.current.name,
+    '<h3>' +
+      shift.score +
+      ' / 200 points</h3><p>' +
+      shift.outcome +
+      '</p>' +
+      result +
+      '<div class="meta">Single mission · ' +
+      timer() +
+      ' · Campaign unchanged</div>',
+    [
+      ['Choose mission', () => chooseMission()],
+      ['Replay', fresh],
+      [checkpoint(campaign) ? 'Resume campaign' : 'Start campaign', () => startRun(campaign)],
+    ],
+  )
 }
 function finish() {
   setMode('complete')
@@ -442,7 +517,7 @@ function finish() {
         pulses +
         ' boosts</p>',
       [
-        ['Rush Hour', () => location.assign('?rush')],
+        ['Choose mission', () => chooseMission()],
         ['New run', fresh],
         ['Title screen', () => location.reload()],
       ],
@@ -463,6 +538,7 @@ ${shift.misses} rejected actions · ${pulses} boosts</pre>`
 ✓ Heap      6 unique bookings</pre>
     <p>${shift.misses} rejected actions · ${shift.discarded} discarded clones · ${pulses} boosts</p>`,
       [
+        ['Choose mission', () => chooseMission()],
         ['New evidence', fresh],
         ['Title screen', () => location.reload()],
       ],
@@ -477,7 +553,7 @@ ${shift.misses} rejected actions · ${pulses} boosts</pre>`
   <h3>${shift.score} / 1000 points</h3><p>${shift.misses} rejected action${shift.misses === 1 ? '' : 's'} · ${pulses} boost${pulses === 1 ? '' : 's'}</p>
   <pre>${cases.map((c, i) => '✓ ' + c.area.padEnd(18) + results[i]).join('\n')}</pre>`,
     [
-      ['Recovery Lab', () => location.assign('?recovery')],
+      ['Choose mission', () => chooseMission()],
       ['Play again', fresh],
       [
         'Title screen',
@@ -551,6 +627,7 @@ function debrief(r: Recovery) {
 
 function recoveryTerminal(r: Recovery) {
   if (r.recovered) {
+    if (r.single) return singleReport(debrief(r))
     modal(
       'Drill passed',
       r.alarm + ' &nbsp; / &nbsp; +125 points',
@@ -617,6 +694,8 @@ function terminal(reason = '', wrong = -1, protectedAttempt = false) {
   if (shift instanceof Recovery) return recoveryTerminal(shift)
   const c = shift.current
   if (shift.recovered) {
+    if (shift.single)
+      return singleReport('<pre>' + shift.alarm + ' → ' + shift.restored[shift.index] + '</pre>')
     modal(
       'Service restored',
       shift.target.area + ' &nbsp; / &nbsp; +125 points',
@@ -830,6 +909,7 @@ el('start').onclick = () => {
   if (returning) resume()
   else fresh()
 }
+el('choose').onclick = () => chooseMission()
 el('fresh').onclick = fresh
 el('help').onclick = help
 el('sound').onclick = sound
@@ -885,6 +965,14 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (mode === 'missions') {
+      el('closeBoard').click()
+      return
+    }
+    if (mode === 'switch') {
+      panel.querySelector<HTMLButtonElement>('button:last-child')?.click()
+      return
+    }
     if (mode === 'trailer') {
       leaveTrailer()
       return
@@ -1224,7 +1312,7 @@ function draw() {
     if (portrait) cameraPose(0, 1.3, -176, Math.PI - 0.09 + sway * 0.05, 0.24, 81)
     else cameraPose(1.5 + sway * 1.25, 1.72, -176, Math.PI + 0.314 + sway * 0.024, 0.135, 63)
   }
-  city.render(now, shift.count, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
+  city.render(now, shift.index, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
   if (!film && mode !== 'loading') {
     railSound(now, city.camera.position)
     for (const step of city.staff.steps) passingStep(step, city.camera.position)
@@ -1309,7 +1397,9 @@ export async function init(loader: Loader) {
   start.disabled = false
   start.children[0].textContent = advanced
     ? returning
-      ? 'Resume'
+      ? pg19
+        ? 'Resume PG19'
+        : 'Resume'
       : pg19
         ? 'Start PG19'
         : rush
@@ -1319,7 +1409,10 @@ export async function init(loader: Loader) {
       ? 'Resume shift'
       : 'Start shift'
   el('fresh').hidden = !returning
-  if (mode === 'loading') setMode('menu')
+  if (mode === 'loading') {
+    setMode('menu')
+    if (search.has('missions')) chooseMission()
+  }
   previous = performance.now()
   requestAnimationFrame(frame)
 }

@@ -165,7 +165,10 @@ export class Shift {
   }
   // Each terminal gets its own reproducible snapshot. Navigation time cannot skip the incident.
   sim = createSim(createBus(), { maxStep: 1 / 15, scheduledBackups: false })
-  constructor(index = 0) {
+  constructor(
+    index = 0,
+    readonly single = false,
+  ) {
     this.stage(index)
   }
   get current() {
@@ -181,7 +184,7 @@ export class Shift {
     return this.phase === 2
   }
   get count() {
-    return this.index + Number(this.recovered)
+    return (this.single ? 0 : this.index) + Number(this.recovered)
   }
   get score() {
     return Math.max(0, this.count * 200 + (this.phase === 1 ? 75 : 0) - this.misses * 25)
