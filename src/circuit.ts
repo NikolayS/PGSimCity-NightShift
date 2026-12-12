@@ -73,6 +73,18 @@ export function circuit(attempt: Attempt): Circuit {
   const { study: s, ops: o } = r
   if (r.pg19) {
     if (i === 0) {
+      if (!b && !s.step && s.choice >= 0 && !s.dryRun) {
+        const match = s.matchedSpare
+        return line(
+          'Blue · 18',
+          'Spare ' + (s.choice + 1),
+          match ? 'Standby matched' : 'Spare rejected',
+          match
+            ? 'The source and version match. No data moved. Blue still takes every order.'
+            : 'Inspection only. Blue keeps writing at 45,000 orders/s. Check another spare.',
+          match ? 'ready' : 'flow',
+        )
+      }
       if (!b)
         return s.step
           ? line(

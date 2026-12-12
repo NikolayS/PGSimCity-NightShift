@@ -18,8 +18,8 @@ export function instrument(attempt: Attempt, panel: HTMLElement) {
   const details = document.createElement('details')
   details.className = 'telemetry'
   details.dataset.flow = v.state
-  details.open = expand || matchMedia('(min-width:1080px) and (min-height:610px)').matches
-  details.innerHTML = `<summary><img src="${logos.postgres}" alt="PostgreSQL"/>City traffic · ${labels[v.state]}</summary>
+  details.open = expand || matchMedia('(min-width:1000px) and (min-height:600px)').matches
+  details.innerHTML = `<summary><img src="${logos.postgres}" alt="PostgreSQL"/>City traffic · ${labels[v.state]}<span class="pocketValue"></span></summary>
  <div class="traceBody">
  <div class="rails" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => '<i style="--i:' + i + '"></i>').join('')}</div>
  <div class="ends"><span></span><span></span></div>
@@ -27,12 +27,26 @@ export function instrument(attempt: Attempt, panel: HTMLElement) {
   details.querySelector('.ends span')!.textContent = v.source
   details.querySelector('.ends span:last-child')!.textContent = v.destination
   details.querySelector('strong')!.textContent = v.value
+  details.querySelector('.pocketValue')!.textContent = v.value
   details.querySelector('p')!.textContent = v.detail
   details.ontoggle = () => {
     if (details.isConnected && getComputedStyle(details).position !== 'fixed') expand = details.open
   }
   panel.querySelector('h2')!.after(details)
   const run = attempt.run
+  if ('study' in run && run.pg19 && !run.index && run.phase && run.study.step === 2) {
+    const s = run.study
+    const format = (n: number) => n.toLocaleString('en-US')
+    const balance = document.createElement('div')
+    balance.className = 'balance'
+    balance.innerHTML =
+      '<span>Blue · last ID &nbsp; ' +
+      format(s.oldId) +
+      '</span><b>Green · next ID &nbsp;' +
+      format((s.sync ? s.oldId : s.copiedId) + 1) +
+      '</b>'
+    details.querySelector('.traceBody p')!.before(balance)
+  }
   if (
     attempt.key === 'pg19' &&
     run.index === 4 &&

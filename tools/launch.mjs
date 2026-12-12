@@ -1,0 +1,210 @@
+// Run on ?pg19 in a fresh Chrome driver profile, on desktop or with CDP_MOBILE=1.
+import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+export async function runSequence({ send, logs, output, url }) {
+  const ev = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description)
+    return r.result.value
+  }
+  const snap = async (tag) =>
+    writeFileSync(
+      output.replace('.png', '-' + tag + '.png'),
+      Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
+    )
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const until = async (expression) => {
+    for (let i = 0; i < 180; i++) {
+      if (await ev(expression)) return
+      await sleep(80)
+    }
+    throw Error('Timeout: ' + expression)
+  }
+  const hit = async (sel) => {
+    const [x, y, visible] = await ev(`(()=>{
+      const el=document.querySelector(${JSON.stringify(sel)})
+      if(el.closest('#panel'))el.scrollIntoView({block:'nearest',behavior:'instant'})
+      const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2
+      return [x,y,el.contains(document.elementFromPoint(x,y))]
+    })()`)
+    assert.ok(visible, 'Covered control: ' + sel)
+    if (await ev('navigator.maxTouchPoints>0')) {
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } else {
+      for (let type of ['mousePressed', 'mouseReleased'])
+        await send('Input.dispatchMouseEvent', { type, button: 'left', clickCount: 1, x, y })
+    }
+    await sleep(180)
+  }
+
+  const key = async (code, type = 'keydown') =>
+    ev('dispatchEvent(new KeyboardEvent(' + JSON.stringify(type) + ',{code:' + JSON.stringify(code) + '}))')
+  const click = (id) => hit('#' + id)
+  const err = () => console.log(logs.filter((s) => /error|exception/i.test(s)).slice(0, 4))
+  const title = 'document.body.dataset.mode==="menu" && !document.getElementById("arrival")'
+  const is = (mode) => "document.body.dataset.mode==='" + mode + "'"
+
+  const finger = await ev('navigator.maxTouchPoints>0')
+  const stat = async (tag) =>
+    console.log(
+      tag,
+      await ev(
+        'JSON.stringify([document.body.dataset.mode,document.body.dataset.inspect,Math.floor(performance.now()),panel.scrollTop,panel.scrollHeight,panel.clientHeight,panel.scrollWidth,panel.clientWidth])',
+      ),
+    )
+  const shot = async (tag) => {
+    await sleep(180)
+    await stat(tag)
+    assert.ok(await ev('panel.scrollWidth <= panel.clientWidth+1'), tag)
+    await snap(tag)
+  }
+  const op = async (what, n) => {
+    await hit('[data-op="' + what + '"]' + (n == null ? '' : '[data-n="' + n + '"]'))
+    await sleep(85)
+  }
+  await until(title)
+  await snap('menu')
+  await ev(
+    'window.lockRequests=0;document.addEventListener("pointerlockchange",()=>{if(document.pointerLockElement)window.lockRequests++})',
+  )
+  const direct = new URL(url).searchParams.has('click')
+  await click('start')
+  await until(is('play'))
+  const start = await ev('performance.now()')
+  await snap('street')
+  if (new URL(url).searchParams.has('roam')) {
+    const mouse = (type, x, y) =>
+      send('Input.dispatchMouseEvent', {
+        type,
+        x,
+        y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
+      })
+    const [w, h] = await ev('[innerWidth,innerHeight]')
+    const press = async (x, y) => {
+      await mouse('mousePressed', x * w, y * h)
+      await mouse('mouseReleased', x * w, y * h)
+      await sleep(160)
+    }
+    const escape = async () => {
+      await key('Escape')
+      await key('Escape', 'keyup')
+      await until(is('play'))
+    }
+    await press(0.68, 0.65)
+    await until(is('dialogue'))
+    assert.match(await ev('panel.innerText'), /Mara/i)
+    await escape()
+    const marker = () => ev('beacon.style.left')
+    const left = await marker()
+    await mouse('mousePressed', 0.23 * w, 0.47 * h)
+    await mouse('mouseMoved', 0.23 * w + 75, 0.47 * h)
+    await mouse('mouseReleased', 0.23 * w + 75, 0.47 * h)
+    await sleep(160)
+    assert.notEqual(await marker(), left)
+    assert.ok(await ev('walkPoint.hidden&&!guide.classList.contains("walking")'))
+    await snap('drag')
+    await press(0.28, 0.8)
+    assert.ok(await ev('!walkPoint.hidden'))
+    await click('guide')
+    assert.ok(await ev('walkPoint.hidden&&!guide.classList.contains("walking")'))
+    await click('guide')
+    assert.ok(await ev('guide.classList.contains("walking")'))
+    await key('KeyW')
+    await key('KeyW', 'keyup')
+    await sleep(80)
+    assert.ok(await ev('!guide.classList.contains("walking")'))
+    await click('beacon')
+    await until('!document.querySelector("#use").hidden')
+    await snap('arrived')
+    await press(0.5, 0.5)
+    await until(is('terminal'))
+    await escape()
+    await click('pause')
+    await hit('#panel .primary')
+    await until(is('play'))
+    assert.equal(await ev('window.lockRequests'), 0)
+    assert.ok(await ev('!document.pointerLockElement'))
+    err()
+    console.log(
+      'Crew, drag, street walking, cancellation, beacon, kiosk and resume passed without mouse lock',
+    )
+    return
+  }
+  if (direct) {
+    assert.match(await ev('guide.innerText'), /walk to/i)
+    await click('guide')
+  } else if (finger) {
+    const p = await ev(
+      '(()=>{const r=guide.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()',
+    )
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] })
+  } else await key('KeyR')
+  await until('!document.querySelector("#use").hidden')
+  if (!direct) {
+    if (finger) await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    else await key('KeyR', 'keyup')
+  }
+  await snap('near')
+  await click('use')
+  await until(is('terminal'))
+  console.log('First decision ms', Math.round((await ev('performance.now()')) - start))
+  await shot('decision')
+  assert.equal(await ev('document.body.dataset.inspect'), 'flow')
+  const index = await ev(
+    '[...panel.querySelectorAll("[data-op=select]")].findIndex(b=>b.textContent.includes("physical · 7D2"))',
+  )
+  const spare = async (i) => {
+    if (finger || direct) await op('select', i)
+    else {
+      await key('Digit' + (i + 1))
+      await key('Digit' + (i + 1), 'keyup')
+    }
+  }
+  await spare((index + 1) % 3)
+  await shot('miss')
+  assert.equal(await ev('document.body.dataset.inspect'), 'rejected')
+  await spare(index)
+  await shot('match')
+  assert.equal(await ev('document.body.dataset.inspect'), 'ready')
+  await op('toggle', 0)
+  await op('preflight')
+  await shot('dry')
+  await op('convert', 18)
+  await shot('convert')
+  assert.equal(await ev('document.body.dataset.inspect'), 'wait')
+  await op('toggle', 1)
+  await op('toggle', 2)
+  await op('upgrade')
+  await shot('upgrade')
+  assert.equal(await ev('document.body.dataset.inspect'), 'verified')
+  assert.match(await ev('panel.innerText'), /GiB/)
+  await hit('#panel .actions button')
+  await sleep(300)
+  await snap('street2')
+  assert.ok(await ev('!document.body.dataset.inspect'))
+  assert.equal(await ev('window.lockRequests'), 0)
+  assert.ok(await ev('!document.pointerLockElement'))
+  await send('Page.reload')
+  await sleep(300)
+  await until(title)
+  await click('lab')
+  await shot('lab')
+  for (const [route, size] of Object.entries({ rush: 3, recovery: 3, classic: 5, pg19: 5 })) {
+    await hit('[data-lab="' + route + '"]')
+    assert.equal(await ev("panel.querySelectorAll('.labResult').length"), size)
+  }
+  await hit('.labResult summary')
+  await shot('evidence')
+  await key('Escape')
+  await key('Escape', 'keyup')
+  await key('Escape')
+  await key('Escape', 'keyup')
+  assert.equal(await ev('document.body.dataset.mode'), 'menu')
+  err()
+  assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')))
+}

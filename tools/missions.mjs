@@ -119,7 +119,7 @@ export async function runSequence({ send, logs, output, url }) {
     return
   }
   await ready()
-  assert.match(await ev('start.innerText'), /Start PG19/i)
+  assert.match(await ev('start.innerText'), /Play PG19/i)
   await wait(350)
   assert.match(await ev('dispatchDock.textContent'), /4 missions · 16 incidents/)
   await snap('title')

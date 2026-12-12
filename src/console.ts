@@ -114,11 +114,59 @@ export function terminalHousing(i: number) {
   group.add(housing, new T.Mesh(mergeGeometries(bulbs), accent))
   const mat = new T.MeshBasicMaterial({ map: display(i, '', '') })
   let last = ''
+  let original = mat.map!
+  let monitor: CanvasRenderingContext2D | undefined
+  let previous = ''
+  let resolved = false
+  function clearSignal() {
+    if (mat.map !== original) mat.map?.dispose()
+    mat.map = original
+    monitor = undefined
+    previous = ''
+    resolved = false
+  }
   function assign(name: string, number: string) {
+    clearSignal()
     if (name + number === last) return
     last = name + number
-    mat.map!.dispose()
-    mat.map = display(i, name.toUpperCase(), number)
+    original.dispose()
+    mat.map = original = display(i, name.toUpperCase(), number)
+  }
+  // Paint a real screen in the housing. The side and rear displays use
+  // the same map, so approaching from another street gives the same result.
+  function signal(status: string, message: string, tint: number) {
+    const stamp = status + '|' + message + '|' + tint
+    if (stamp === previous) return
+    previous = stamp
+    resolved = status === 'Verified' || status === 'Stop 1 clear'
+    if (!monitor) {
+      monitor = surface(512, 512)
+      mat.map = texture(monitor)
+    }
+    const c = monitor
+    const ink = '#' + tint.toString(16).padStart(6, '0')
+    c.fillStyle = '#04111d'
+    c.fillRect(0, 0, 512, 512)
+    c.fillStyle = ink + '33'
+    c.fillRect(0, 0, 512, 86)
+    mark(c, 'postgres', 22, 12, 56, 61)
+    c.fillStyle = '#d0edff'
+    c.font = '500 32px "IBM Plex Mono"'
+    c.fillText(sites[i].area.toUpperCase(), 96, 56, 390)
+    c.fillStyle = ink
+    c.font = '800 155px "Barlow Condensed"'
+    c.fillText(status.toUpperCase(), 18, 267, 470)
+    c.fillRect(25, 293, 462, 4)
+    c.fillStyle = '#f4fdff'
+    c.font = '800 58px "Barlow Condensed"'
+    c.fillText(message.toUpperCase(), 24, 379, 462)
+    c.fillStyle = ink
+    for (let k = 0; k < 22; k++) c.fillRect(25 + k * 21, 436, 15, 34)
+    for (let y = 0; y < 512; y += 4) {
+      c.fillStyle = '#04111d2e'
+      c.fillRect(0, y, 512, 1)
+    }
+    mat.map!.needsUpdate = true
   }
   for (let side = 0; side < 4; side++) {
     const panel = new T.Mesh(new T.PlaneGeometry(1.19, 1.19), mat)
@@ -127,5 +175,15 @@ export function terminalHousing(i: number) {
     if (side % 2) panel.scale.setScalar(0.49)
     group.add(panel)
   }
-  return { group, accent, housing, assign }
+  return {
+    group,
+    accent,
+    housing,
+    assign,
+    signal,
+    clearSignal,
+    get resolved() {
+      return resolved
+    },
+  }
 }

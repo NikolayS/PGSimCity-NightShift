@@ -1,18 +1,25 @@
 // CDP_SEQUENCE for tools/shoot.mjs. Run one browser at a time with GPU acceleration.
 // Measure rAF independently of the game meter, including a guided run and turn.
-export async function runSequence({ send, logs }) {
+export async function runSequence({ send, logs, url }) {
   const ev = async (expression) => {
     const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
     if (r.exceptionDetails)
       throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
     return r.result.value
   }
+  const profile = new URL(url).searchParams.get('bench')
+  const phone = profile === 'phone'
+  const slowdown = phone ? 4 : profile === 'laptop' ? 2 : 1
+  // CPU throttling leaves the host GPU in place. Report it with the numbers.
+  await send('Emulation.setCPUThrottlingRate', { rate: slowdown })
   await send('Emulation.setDeviceMetricsOverride', {
-    width: 1512,
-    height: 900,
-    deviceScaleFactor: 2,
-    mobile: false,
+    width: phone ? 390 : slowdown === 2 ? 1366 : 1512,
+    height: phone ? 844 : slowdown === 2 ? 768 : 900,
+    deviceScaleFactor: phone ? 3 : slowdown === 2 ? 1 : 2,
+    mobile: phone,
   })
+  if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  console.log('CPU slowdown', slowdown, 'x')
   await send('Page.reload')
   await new Promise((r) => setTimeout(r, 500))
   for (let i = 0; i < 120 && (await ev("document.body.dataset.mode!=='menu'")); i++)

@@ -6,6 +6,10 @@
 
 The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default mission takes you through five incidents and ten stops. Each mission and difficulty has its own checkpoint.
 
+**First time here?** [Open PG19 Study](https://nikolays.github.io/PGSimCity-NightShift/?pg19), choose **Play PG19**, then click **Walk to Backend Row**. The gold button changes to **Inspect spares**. Try any of the three and compare its major version, replication type and system ID with Blue. You can inspect all three safely.
+
+[Open the PostgreSQL lab](https://nikolays.github.io/PGSimCity-NightShift/?lab) to see results and test scripts for every incident, without starting a shift. The tests used small, disposable PostgreSQL clusters. The 50 TiB database, 45,000 orders per second and time limits are part of the simulation.
+
 **PG19 Study** opens by default. The four missions contain 16 incidents in total. Any incident can be played on Easy, Medium or Hard. Select [Choose mission](https://nikolays.github.io/PGSimCity-NightShift/?missions) while the city loads, open any of the four mission rows on the title screen or press **P → Choose mission** on the street. Pick a mission to start or resume it, or select any of the 16 individual incidents for a separate score out of 200. Playing a single incident keeps your mission checkpoint. Switching mid-incident discards unfinished work after you confirm.
 
 | Mission | What you’ll do |
@@ -27,7 +31,7 @@ The six markers follow the [August 2026 discussion on pgsql-hackers](https://www
 
 ## Night Express
 
-The first visit in a tab opens with a [54-second flight into the city](https://nikolays.github.io/PGSimCity-NightShift/?trailer). The game loads underneath. **Skip intro** or **Esc** takes you to the title, or to the loading screen if the city is still building. **Choose mission** lets you queue a shift immediately. The title screen has the full 1080p replay. To go directly to the title, [skip the trailer](https://nikolays.github.io/PGSimCity-NightShift/?play). Direct mission and destination links also skip it, as do reduced motion and browser-reported data saver mode.
+The first visit in a tab opens with a [54-second flight into the city](https://nikolays.github.io/PGSimCity-NightShift/?trailer). The game loads underneath. **Skip to game** or **Esc** takes you to the title, or to the loading screen if the city is still building. **Choose mission** lets you queue a shift immediately. The title screen has the full 1080p replay. To go directly to the title, [skip the trailer](https://nikolays.github.io/PGSimCity-NightShift/?play). Direct mission and destination links also skip it, as do reduced motion and browser-reported data saver mode.
 
 Sound starts enabled. If your browser blocks autoplay with sound, the speaker turns amber. Tap the picture, press **M** or click **Enable sound** to hear the trailer. The first ordinary interaction also unlocks the loading and title music. While sound is playing, the speaker or **M** mutes the whole game. Your mute carries into the shift until you turn sound back on. The piano, strings and station bell theme ends when the crew makes its first dispatch.
 
@@ -97,7 +101,7 @@ Read the green street signs at intersections or check the name under the minimap
 
 [Visit the north ramp](https://nikolays.github.io/PGSimCity-NightShift/?pool) to start a single incident next to the water without changing your mission checkpoint. From Backend Row, cross Query Lane and take the North Causeway. All four bridges have illuminated swimmer signs. Look for **Buffer Pool** in the centre of the map.
 
-Walk down a ramp to start swimming. Use **WASD** to steer and **Shift** for a faster stroke. Hold **C** to dive, let go to float or hold **Space** to rise quickly. On touchscreens, use the stick and hold **↓ Dive** or **↑**. Swim up a ramp under a gold exit sign, or hold **R** or **Hold to exit** to return to your mission.
+Walk down a ramp to start swimming. Use **WASD** to steer and **Shift** for a faster stroke. Hold **C** to dive, let go to float or hold **Space** to rise quickly. On touchscreens, use the stick and hold **↓ Dive** or **↑**. Swim up a ramp under a gold exit sign, or tap **Swim out** or hold **R** to return to your mission.
 
 The waterline tracks occupied frames in PGSimCity’s representative sample. It does not measure the cache hit ratio. The readout follows the tile beneath you. The simulation shows clean and dirty pages, pins and `usage_count`. Heights, swimming, and block labels are illustrative. Tiles outside the current sample have no page to inspect.
 
@@ -105,14 +109,15 @@ The waterline tracks occupied frames in PGSimCity’s representative sample. It 
 
 [The last swap](https://nikolays.github.io/PGSimCity-NightShift/?mission=5) and [Ghost passengers](https://nikolays.github.io/PGSimCity-NightShift/?recovery&mission=3) start with a trip 52 metres below Query Lane. The links open single incidents without spending a mission checkpoint. The first takes PGSimCity’s seven flights of stairs by default. The second takes Night Shift’s service lift. Both return to Backend Row.
 
-* Hold **R** or **Hold to follow** to take the marked route. **L** or the route button switches between the two approaches before boarding or entering the stairs.
+* Tap the gold destination button or hold **R** to take the marked route. **L** or the route button switches between the two approaches before boarding or entering the stairs.
 * On foot, look for the **Storage** signs along Query Lane. The stairs are east of the lift. Press **C** or tap the lift prompt at either end. The original I/O carriers still transport pages.
 * Use **Tab** for the storage plan and **Q** to inspect the nearest warehouse or the layer you’re passing. The readings come from PGSimCity’s live model. The quest console uses its own fixed evidence.
 
 ## Your shift
 
-* Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
-* Follow the gold arrows. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
+* Click the street to walk a short distance. Drag to look around. Click a nearby crew member to talk, or click the console to inspect it. The cursor stays free. For continuous mouse look, open **Pause** and choose **Resume with mouse lock**. Press **Esc** to release it.
+* Move with **WASD** and turn with the left and right arrow keys. Hold **Shift** to run. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
+* Click the gold diamond or the gold destination button to follow the route to the next stop. Use **Stop walking**, drag the view, or move manually to take over. You can also follow the gold arrows on foot. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
 * Walk around the crew. A direct approach stops at arm’s length. You can slide past a shoulder, and passing workers wait if you stand in their way. The guide takes you around patrol routes.
 * Press **P** for separate **Steps**, **Ambience** (local sounds) and **Voices** switches. The game remembers each choice. Listen for wet patches, loose stone, the ring of the footbridges and a change in echo halfway down the storage stairs. Crew members have their own footsteps. **V** silences speech alone. **M** mutes the entire game.
 * Listen for the train above Backend Row, typing at the Query Lab, water at the buffer pool, and gulls by Standby B. Sounds fade as you move away. The ticket printer samples commits in the street simulation, the archive printer follows archived WAL segments, and the maintenance motor waits for an active autovacuum worker. These cues illustrate activity. Use the mission consoles for diagnostic evidence.
@@ -121,9 +126,9 @@ The waterline tracks occupied frames in PGSimCity’s representative sample. It 
 * At either gold ladder on the front of the BACKEND ROW sign, press **C** or tap Climb. Walk to the cyan relay in the middle of the catwalk to cover one 25-point penalty. Move to either end and press **C** to descend, or hold **R** to return to the route.
 * Press **E** within three metres of a console. Click the controls or use Tab and Enter. In Original Shift, use **1**, **2** or **3** to choose an action. Sample again when prompted. In the Query Lab, click a budget to measure the effect before applying it.
 * **Q** or the Traffic button labels visible pods with their backend PIDs. Blue pods carry SQL requests. Green pods bring back results. Red pods hover at blocked backends. The simulation supplies query, result and buffer events. The game samples busy routes and uses illustrative flight times.
-* The six miniature drones above the active terminal illustrate mission traffic. Press **Q** on the street to see the current route and reading. Open **City traffic** in a console to compare the impact of different actions. On wide screens it opens alongside the controls. Queue lengths and delays come from the exercise. Each miniature drone represents part of the display and has no backend PID.
-* The upper-right counter shows the frame rate while the city is running. Press **G** or click the counter to cycle through **Auto**, **Fast** and **Ultra**. Your browser remembers the choice. Auto keeps HDR lighting, rain, bloom and street reflections, adjusts the 3D resolution under load and keeps the HUD at display resolution. Fast skips bloom and the reflected city. Ultra uses the full effects and up to 2× display scale.
-* **P** or the pause button pauses play. Escape releases the mouse or closes an open panel. Click the street to capture the mouse again. Sound defaults on after a browser gesture. The title-screen trailer plays with stereo sound and respects mute. **M** toggles sound and **F** toggles fullscreen. On touchscreens, use the left stick, swipe on the right and use the on-screen buttons.
+* Watch the kiosk and its six miniature drones while you work. The signal changes as you make decisions and the station stays green when you clear it. Larger screens show the street next to the controls. Tall phones keep a view above them. Press **Q** on the street to see the current route and reading. Open **City traffic** in a console to compare the impact of different actions. On wide screens it opens alongside the controls. Queue lengths and delays come from the exercise. Each miniature drone represents part of the display and has no backend PID.
+* The upper-right counter shows the frame rate while the city is running. The title screen idles at up to 30 FPS. Press **G** or click the counter to cycle through **Auto**, **Fast** and **Ultra**. Your browser remembers the choice. Auto keeps HDR lighting, rain, bloom and street reflections, adjusts the 3D resolution under load and keeps the HUD at display resolution. Fast skips bloom and the reflected city. Ultra uses the full effects and up to 2× display scale.
+* **P** or the pause button pauses play. Escape stops automatic walking or closes an open panel. Sound defaults on after a browser gesture. The title-screen trailer plays with stereo sound and respects mute. **M** toggles sound and **F** toggles fullscreen. On touchscreens, use the left stick, swipe on the right and use the on-screen buttons.
 
 ## PostgreSQL 19 field guide
 
@@ -183,9 +188,12 @@ To check extension retries, optionally set `PG_REPACK_BUILD` to the absolute pat
 
 Run `bash tools/verify-slots.sh` for the five Original Shift checks, including archive failure and replay lag. Run `bash tools/verify-rush.sh` for a small logical migration from PostgreSQL 17 to 18. Set `PG17_BIN` and `PG18_BIN` to point to their binary directories if needed. Like the main rehearsal, both scripts create only disposable socket-only servers. Run `node tools/check-reading.mjs` with an internet connection and curl to verify the reference URLs, documentation anchors and source line ranges.
 
+The launch check runs the opening upgrade with the keyboard, or with clicks when the URL includes `&click`. Use `&roam` at 1366 × 768 for the free-cursor check. It exercises the street, a crew member, dragging, stopping, the route marker, a kiosk, and resuming from Pause.
+
 With the game running on port 5173, run the following commands from this repository.
 
 ```sh
+CDP_PORT=9649 CDP_SEQUENCE=tools/launch.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19&click' /tmp/launch.png 3000 1366 768
 CDP_PORT=9650 CDP_SEQUENCE=tools/advanced.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19' /tmp/campaign.png 3000 1280 800
 CDP_PORT=9651 CDP_SEQUENCE=tools/life.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?film' /tmp/crew.png 4000 1280 800
 CDP_PORT=9652 CDP_SEQUENCE=tools/touch.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?play' /tmp/touch.png 3000 820 540
@@ -199,7 +207,7 @@ Serve the built `dist` directory with `npx vite preview`. Run `tools/opening.mjs
 
 Run `tools/loading.mjs` as the Chrome sequence to test the preloader. This check throttles a cold load, interrupts three requests in the isolated browser and verifies recovery, another visit and entry into play with reduced motion. The intentional interruptions produce network errors in the console.
 
-To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
+To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The default run uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. Use `?pg19&bench=laptop` for 1366 × 768 at scale 1 with 2× CPU slowdown or `?pg19&bench=phone` for 390 × 844 at scale 3 with touch and 4× CPU slowdown. Both profiles use the host GPU. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
 
 Use `?pg19&surge` to exercise both optional street challenges, including failures, retries, a pause, the handoff to the queue and the extra lab clue. Use `?tryLevels` with `tools/missions.mjs` for the preloader, Easy retries and Hard countdown. Use `?difficulty=hard` with `tools/advanced.mjs` and `tools/walk.mjs` for the extra decisions. The mission picker test deliberately loses at the second REPACK stop and checks retry and checkpoint isolation. Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
 

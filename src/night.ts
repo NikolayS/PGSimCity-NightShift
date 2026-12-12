@@ -3,6 +3,7 @@ import { bottom, shaft } from './descent'
 import { poolOptics } from './poolOptics'
 import { streetSigns } from './streetSigns'
 import { lampMist, reflectionLayer, type Lamp } from './streetLight'
+import { reflectionScale } from './performance'
 import type { Loader } from './boot'
 import { carriageX, railZ } from './rail'
 import { railX, deckZ, deckY } from './climb'
@@ -93,6 +94,8 @@ function detailMaterial(paving: T.Texture, light: T.Texture) {
         }
         float fog=1.-exp(-.000005*d*d);
         gl_FragColor=vec4(mix(c,vec3(.013,.039,.095),fog),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   })
 }
@@ -238,6 +241,10 @@ export async function nightlife(
   }
   scene.add(aprons)
   const reflect = street.onBeforeRender.bind(street)
+  const mirrorTarget = street.getRenderTarget()
+  const fullWidth = mirrorTarget.width,
+    fullHeight = mirrorTarget.height
+  const bufferSize = new T.Vector2()
   const fallback = (street.material as T.ShaderMaterial).uniforms.fallback
   // Street reflections are already distorted by the normal map. Keep their
   // world-space projection between samples and refresh early on a quick turn.
@@ -263,6 +270,17 @@ export async function nightlife(
       lastMirror = clock.value
       lastView.copy(eye.quaternion)
       lastEye.copy(eye.position)
+    }
+    // Resize only on a refresh, so a cached reflection is never cleared
+    // between draws. Follow the actual drawing buffer, including portrait.
+    if (full) mirrorTarget.setSize(fullWidth, fullHeight)
+    else {
+      args[0].getDrawingBufferSize(bufferSize)
+      const scale = reflectionScale(bufferSize.x, bufferSize.y)
+      mirrorTarget.setSize(
+        Math.max(1, Math.round(bufferSize.x * scale)),
+        Math.max(1, Math.round(bufferSize.y * scale)),
+      )
     }
     mirror.layers.set(full ? 0 : reflectionLayer)
     aprons.visible = false
@@ -327,6 +345,8 @@ export async function nightlife(
         v=v*spec.b*vec3(.76,.91,1.)+vec3(.001,.004,.009);
         v+=vec3(.022,.067,.116)*pow(1.-abs(dot(normalize(cross(dFdx(world),dFdy(world))),normalize(world-cameraPosition))),5.);
         gl_FragColor=vec4(mix(v,vec3(.013,.039,.095),1.-exp(-.000004*d*d)),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   })
   const towers = new T.InstancedMesh(glass, towerMat, 900)

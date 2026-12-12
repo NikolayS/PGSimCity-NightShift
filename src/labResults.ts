@@ -96,7 +96,14 @@ const evidence: Record<Campaign, readonly Observation[]> = {
   ],
 }
 
-export function labResult(route: Campaign, index: number) {
+const repo = 'https://github.com/NikolayS/PGSimCity-NightShift/blob/main/'
+export function labScript(route: Campaign, index: number) {
+  if (route === 'classic') return 'verify-slots.sh'
+  if (route === 'rush' && index === 2) return 'verify-rush.sh'
+  return 'rehearse.sh'
+}
+
+export function labResult(route: Campaign, index: number, incident?: string) {
   const [title, trace, reason] = evidence[route][index]
   const versions =
     route === 'pg19'
@@ -106,7 +113,13 @@ export function labResult(route: Campaign, index: number) {
       : route === 'rush'
         ? ['18.7', '19.0', '17.12 and 18.7'][index]
         : '18.7'
-  return `<details class="fieldNotes labResult"><summary>PostgreSQL lab · View results</summary>
+  const script = labScript(route, index)
+  const label = incident ? incident : 'PostgreSQL lab · View results'
+  return `<details class="fieldNotes labResult"${incident ? ' name="labRecord"' : ''}><summary><span>${label}</span><b>PG ${versions}</b></summary>
     <strong>${title}</strong><pre>${trace}</pre><p>${reason}</p>
-    <small>Disposable test clusters · PostgreSQL ${versions}</small></details>`
+    <small>Disposable test clusters · PostgreSQL ${versions}</small>
+    <nav class="labLinks" aria-label="Reproduce this test">
+    <a href="${repo}tools/${script}" target="_blank" rel="noopener noreferrer">Test script ↗</a>
+    <a href="${repo}POSTGRES-REVIEW.md#evidence-by-incident" target="_blank" rel="noopener noreferrer">Scope &amp; limits ↗</a>
+    </nav></details>`
 }

@@ -1,6 +1,6 @@
 import type { Flow } from './circuit'
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { CITY, CONDUIT, ROUTES, backendX, backendPid, rid, routeCurve } from '../upstream/src/world/layout'
 import { N_BACKEND_SLOTS, type FlowRequest, type SimState } from '../upstream/src/core/types'
@@ -30,7 +30,9 @@ function airframe() {
     z: number,
     tint: number,
   ) {
-    const geom = g.index ? g.toNonIndexed() : g
+    // Keep the fans and ducts indexed across the whole fleet. Only the
+    // rounded panels need indexing before these parts can be merged.
+    const geom = g.index ? g : mergeVertices(g)
     const c = new T.Color(tint),
       cols = new Float32Array(geom.attributes.position.count * 3)
     for (let i = 0; i < cols.length; i += 3) c.toArray(cols, i)
@@ -108,6 +110,7 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
       transparent: true,
       opacity: 0.34,
       side: T.DoubleSide,
+      forceSinglePass: true, // Flat fan discs have no second surface to sort.
       depthWrite: false,
     }),
     capacity + tokens,
@@ -117,13 +120,17 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   const shell = new T.InstancedMesh(
     new T.BoxGeometry(1.39, 0.85, 1.9),
     new T.MeshStandardMaterial({ color: 0x596e7f, metalness: 0.4, roughness: 0.42 }),
-    capacity,
+    capacity + tokens,
   )
   const runningLights: T.BufferGeometry[] = [new T.BoxGeometry(1.43, 0.16, 1.95)]
   for (const x of [-1.16, 1.16])
     for (const z of [-0.73, 0.73])
       runningLights.push(new T.CylinderGeometry(0.41, 0.41, 0.1, 7, 1, true).translate(x, 0.125, z))
-  const dots = new T.InstancedMesh(mergeGeometries(runningLights), new T.MeshBasicMaterial(), capacity)
+  const dots = new T.InstancedMesh(
+    mergeGeometries(runningLights),
+    new T.MeshBasicMaterial(),
+    capacity + tokens,
+  )
   const fleet = [body, lights, blades]
   const distant = [shell, dots]
   const parts = [...fleet, ...distant]
@@ -170,17 +177,19 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   let count = 0,
     close = 0,
     far = 0
-  function place(slot: number, label: string, tint: number, scale: number, speed = 0) {
-    pose.scale.setScalar(scale)
+  function instance(tint: number, range: number) {
     pose.updateMatrix()
-    const distance = eye ? eye.distanceToSquared(pose.position) : 0
-    if (distance > 46 * 46) {
+    if (eye && eye.distanceToSquared(pose.position) > range * range) {
       for (const m of distant) m.setMatrixAt(far, pose.matrix)
       dots.setColorAt(far++, color.setHex(tint).multiplyScalar(2.9))
     } else {
       for (const m of fleet) m.setMatrixAt(close, pose.matrix)
       lights.setColorAt(close++, color.setHex(tint).multiplyScalar(3.5))
     }
+  }
+  function place(slot: number, label: string, tint: number, scale: number, speed = 0) {
+    pose.scale.setScalar(scale)
+    instance(tint, 46)
     const p = locations[count++]
     p.label = label
     p.pid = backendPid(slot)
@@ -218,9 +227,9 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
       pose.position.applyMatrix4(zone.matrixWorld)
       pose.rotation.set(0, zone.rotation.y + Math.PI / 2, 0)
       pose.scale.setScalar(0.235 * (held ? 1 : retry ? 1 - release : Math.min(1, 12 * u, 12 * (1 - u))))
-      pose.updateMatrix()
-      for (const m of fleet) m.setMatrixAt(close, pose.matrix)
-      lights.setColorAt(close++, color.setHex(tint).multiplyScalar(3.5))
+      // These quarter-size craft keep their coloured beacons on approach.
+      // Only draw the full duct and fan assemblies near the console.
+      instance(tint, 18)
     }
   }
   function update(dt: number, s: SimState) {

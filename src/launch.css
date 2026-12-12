@@ -1,0 +1,596 @@
+/* Keep the approach readable while the first radio dispatch is playing. */
+#hud.openingWalk #go {
+  color: #ffd17e;
+  font-weight: 700;
+}
+#hud.openingWalk:not(:has(#map[aria-expanded='true'])) :is(#keys, #clock) {
+  display: none;
+}
+#hud.openingWalk #task {
+  background: linear-gradient(110deg, #071625ed, #081624bb);
+}
+#hud.openingWalk #task :is(#scope, #fieldAI) {
+  font-size: 11px;
+}
+#recovery button[data-op='select'] kbd {
+  margin-right: 5px;
+  color: #ffca69;
+  border-color: #ecb8596e;
+}
+#recovery button[data-op='select']:has(kbd) {
+  padding: 13px 4px;
+}
+#recovery button[data-op='select']:has(kbd) span {
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+#recovery button[data-op='select']:has(kbd):is(:hover, :focus-visible) {
+  background: #174059;
+}
+#panel .command {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#panel .labResult {
+  border-color: #74ecc0;
+  background: #0e2c32;
+}
+#panel .labResult summary {
+  color: #acffe2;
+}
+#panel .labResult summary b {
+  text-decoration: none;
+  color: #a8d7ca;
+  font-size: 11px;
+  margin-top: 2px;
+}
+#panel .labLinks {
+  display: flex;
+  gap: 10px 22px;
+  flex-wrap: wrap;
+  padding-bottom: 15px;
+}
+#panel .labLinks a {
+  font: 500 12px/1.6 var(--mono);
+  color: #97fddd;
+  text-underline-offset: 4px;
+}
+#panel .labResult pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[data-mode='lab'] #panel {
+  width: min(94vw, 660px);
+}
+[data-mode='lab'] #panel .labResult {
+  margin-bottom: 7px;
+  margin-top: 7px;
+}
+[data-mode='lab'] #panel .labResult summary {
+  padding: 13px 0;
+}
+[data-mode='lab'] #panel .labResult[open] {
+  background: #103942;
+}
+.labTabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 22px 0 15px;
+}
+.labTabs button {
+  padding: 12px 3px;
+  font: 800 17px var(--cond);
+  color: #b6d7ee;
+  text-transform: uppercase;
+  background: #071320;
+  border-bottom: 2px solid #415975;
+}
+.labTabs button[aria-pressed='true'] {
+  color: var(--amber);
+  border-color: currentColor;
+  background: #233144;
+}
+@media (max-width: 590px) {
+  .labTabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #panel .labResult summary b {
+    font-size: 10px;
+  }
+  #menu .routes {
+    gap: 9px 16px;
+  }
+  #recovery button[data-op='select'] kbd {
+    display: none;
+  }
+  #recovery .labGrid.three:has(kbd) {
+    gap: 5px;
+  }
+  #recovery button[data-op='select']:has(kbd) span {
+    font-size: 11px;
+  }
+}
+@media (pointer: coarse) {
+  #recovery button[data-op='select'] kbd {
+    display: none;
+  }
+}
+/* Station lights communicate the current check. A rejected preview can
+   leave real traffic flowing, so its rail retains the model's colour. */
+body[data-inspect] {
+  --signal: #66d9ff;
+}
+body:is([data-inspect='slow'], [data-inspect='retry']) {
+  --signal: var(--amber);
+}
+body:is([data-inspect='offline'], [data-inspect='wait'], [data-inspect='rejected']) {
+  --signal: #ff8860;
+}
+body:is([data-inspect='ready'], [data-inspect='verified']) {
+  --signal: #61ffc3;
+}
+body[data-inspect] #panel {
+  border-top-color: var(--signal);
+}
+body[data-inspect] #panel > small:first-of-type {
+  color: var(--signal);
+}
+#panel .telemetry .balance {
+  display: grid;
+  gap: 4px;
+  color: #e4f5ff;
+  padding: 6px 0;
+  font-size: 12px;
+}
+#panel .balance b {
+  color: var(--wave);
+}
+@media (min-width: 1000px) and (min-height: 600px) {
+  body[data-inspect] {
+    --pane: clamp(500px, 47vw, 660px);
+    --edge: 3vw;
+  }
+  body[data-inspect] #overlay {
+    justify-content: flex-start;
+    padding: 0 var(--edge);
+    background:
+      linear-gradient(90deg, #030c18d4, #030c1855 43%, transparent 66%),
+      linear-gradient(0deg, #061425ba, transparent 45%);
+    backdrop-filter: none;
+  }
+  body[data-inspect] #panel {
+    width: var(--pane);
+    max-height: 94dvh;
+    padding: clamp(18px, 2vw, 32px);
+  }
+  body[data-inspect] #panel .telemetry {
+    position: fixed;
+    top: auto;
+    transform: translate(-50%, 0);
+    left: calc(50vw + (var(--edge) + var(--pane)) / 2);
+    bottom: 3dvh;
+    margin: 0;
+    width: min(480px, 100vw - var(--pane) - 3 * var(--edge));
+    background: linear-gradient(110deg, #04101ef7, #0e2133f5);
+    border-color: #9ad9ff57;
+    border-left: 3px solid var(--wave);
+    box-shadow: 0 22px 50px #0009;
+    padding: 15px 19px;
+    max-height: 42dvh;
+    overflow: auto;
+  }
+  body[data-inspect] #panel .telemetry summary {
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  body[data-inspect] #panel .telemetry .traceBody {
+    padding: 0;
+    display: block;
+  }
+  body[data-inspect] #panel .telemetry .rails {
+    margin: 14px 3px 9px;
+  }
+  body[data-inspect] #panel .telemetry strong {
+    font-size: clamp(23px, 3.4vh, 32px);
+    margin: 7px 0 3px;
+  }
+  body[data-inspect] #panel .telemetry p {
+    font-size: 16px;
+    margin: 4px 0;
+  }
+  body[data-inspect] #panel .telemetry img {
+    margin-left: 0;
+  }
+}
+@media (max-width: 999px) and (min-height: 690px) and (orientation: portrait) {
+  body[data-inspect] #overlay {
+    align-items: flex-end;
+    padding: 0;
+    background: linear-gradient(180deg, transparent 14%, #030a1666 63%, #030a16 95%);
+    backdrop-filter: none;
+  }
+  body[data-inspect] #panel {
+    width: 100%;
+    max-height: calc(100dvh - min(21dvh, 198px));
+    padding: 16px max(16px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 30px #0006;
+  }
+  body[data-inspect] #panel h2 {
+    font-size: 34px;
+    margin: 5px 0 9px;
+  }
+  body[data-inspect] #panel .telemetry {
+    margin: 4px 0 10px;
+  }
+  body[data-inspect] #panel .telemetry summary {
+    padding: 6px 10px;
+  }
+  body[data-inspect] #panel .instrument {
+    padding: 11px;
+  }
+  body[data-inspect] #panel > .actions {
+    margin-top: 14px;
+  }
+  body[data-inspect] #panel .steps {
+    margin: 8px 0;
+  }
+}
+
+body[data-inspect] header {
+  visibility: hidden;
+}
+body[data-mode='menu'] #fps small::after {
+  content: ' idle';
+  text-transform: none;
+}
+body[data-mode='menu'] #fps {
+  width: 94px;
+}
+@media (max-width: 460px) {
+  #menu .routes {
+    font-size: 14px;
+  }
+  #menu .routes #fresh {
+    margin-left: 0;
+  }
+  body[data-inspect] #panel .labGrid button {
+    min-height: 48px;
+  }
+}
+
+.pocketValue {
+  display: none;
+}
+@media (max-width: 999px), (max-height: 599px) {
+  .telemetry:not([open]) .pocketValue {
+    display: inline-block;
+    color: #fff;
+    margin-left: 10px;
+    font-weight: 500;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  #panel .telemetry:not([open]) summary {
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px) {
+  #panel .telemetry:not([open]) summary {
+    font-size: 0;
+  }
+  #panel .telemetry:not([open]) summary:after {
+    content: ' +';
+    font-size: 14px;
+    float: right;
+  }
+  .telemetry:not([open]) .pocketValue {
+    margin-left: 2px;
+    color: var(--wave);
+    font-size: 13px;
+    max-width: 78%;
+    vertical-align: middle;
+  }
+}
+
+.labExit {
+  float: right;
+  font-size: 30px;
+  width: 42px;
+  height: 42px;
+  line-height: 1;
+  background: #163043;
+  border: 1px solid #75d4ef80;
+}
+.labExit:hover {
+  color: var(--amber);
+}
+
+/* Keep the first walk and the action it unlocks in the same place. */
+body[data-mode='play'] #world {
+  cursor: grab;
+}
+body[data-mode='play'] #world.aiming {
+  cursor: pointer;
+}
+body[data-mode='play'] #world.dragging {
+  cursor: grabbing;
+}
+#beacon {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#beacon:hover #meters {
+  background: var(--amber);
+  color: var(--ink);
+}
+#beacon:hover i {
+  background: white;
+}
+#walkPoint {
+  position: absolute;
+  width: 29px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  border: 3px solid #99fbff;
+  box-shadow:
+    0 0 12px 2px #28e6e5,
+    inset 0 0 9px #01e4ff;
+  border-radius: 50%;
+}
+#streetHelp {
+  position: absolute;
+  bottom: 2.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 6px 12px 7px;
+  background: #04111de8;
+  font:
+    500 15px Barlow,
+    sans-serif;
+  border: 1px solid #8ac9fb40;
+  color: #e5f3ff;
+}
+#streetHelp b {
+  font: 500 13px var(--mono);
+  color: #9ee5ff;
+}
+#hud #guide,
+#hud #use {
+  min-height: 48px;
+  padding: 12px 26px;
+  bottom: calc(2.5% + 41px);
+  font: 800 21px/1 var(--cond);
+  color: var(--ink);
+  background: var(--amber);
+  border: 1px solid #ffd07f;
+  box-shadow: 0 6px 30px #0008;
+  white-space: nowrap;
+}
+#hud #guide:not(.walking)::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border: 2px solid currentColor;
+  margin: 0 13px 1px 0;
+}
+#hud #guide.walking {
+  background: #091929ed;
+  color: var(--amber);
+}
+#hud :is(#guide, #use):hover {
+  background: #ffd488;
+  color: var(--ink);
+}
+#hud #guide.walking:hover {
+  background: #19344b;
+  color: #ffcc73;
+}
+#hud #brief:not([data-radio]) {
+  bottom: max(16%, calc(2.5% + 100px));
+}
+#hud:has(#map.wide) #beacon {
+  display: none;
+}
+@media (min-width: 761px) and (pointer: fine) {
+  #hud:not(.openingWalk) :is(#guide, #use) {
+    bottom: 4vh;
+  }
+  #hud:not(.openingWalk) #brief:not([data-radio]) {
+    bottom: max(14%, calc(4vh + 58px));
+  }
+  #keys {
+    max-width: 31vw;
+    line-height: 2.2;
+    padding: 6px 11px;
+    bottom: 3vh;
+  }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  #streetHelp {
+    display: none;
+  }
+  #hud #brief:not([data-radio]) {
+    bottom: auto;
+  }
+  #hud #guide,
+  #hud #use {
+    padding: 9px 11px;
+    min-height: 44px;
+    font-size: 16px;
+    gap: 5px;
+    letter-spacing: 0.25px;
+    bottom: 7%;
+  }
+  #hud #guide:not(.walking)::before {
+    display: none;
+  }
+  #interact #talk {
+    padding: 9px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 500px) {
+  #hud #pad {
+    width: clamp(76px, 24vw, 104px);
+    height: clamp(76px, 24vw, 104px);
+    bottom: 3.5%;
+    left: 4vw;
+  }
+  #hud #jump {
+    bottom: 3.5%;
+    right: 4vw;
+  }
+  #hud #dive {
+    bottom: calc(3.5% + 69px);
+  }
+}
+@media (min-width: 761px) and (pointer: fine) and (max-height: 550px) {
+  #streetHelp {
+    font-size: 13px;
+    padding: 3px 8px;
+  }
+  #hud #guide,
+  #hud #use {
+    bottom: calc(2% + 30px);
+    min-height: 38px;
+    padding: 8px 18px;
+  }
+  #hud #brief:not([data-radio]) {
+    font-size: 14px;
+    bottom: calc(2% + 76px);
+    padding: 9px 13px;
+  }
+}
+
+#keys span {
+  display: inline-block;
+  white-space: nowrap;
+  margin-inline: 4px;
+}
+#streetHelp span:not(:first-child),
+#hud:has(#use:not([hidden])) #streetHelp span:first-child {
+  display: none;
+}
+#hud:has(#use:not([hidden])) #streetHelp span:last-child {
+  display: inline;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  #hud #interact {
+    bottom: calc(24% + 121px);
+    right: 14px;
+  }
+  #hud:not(:has(#use:not([hidden]))) #streetHelp {
+    display: block;
+    bottom: 1vh;
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  #streetHelp span:first-child {
+    display: none;
+  }
+  #streetHelp span:nth-child(2) {
+    display: inline;
+  }
+}
+@media (max-width: 500px) and (min-height: 551px) {
+  #hud #guide,
+  #hud #use {
+    bottom: calc(1vh + 28px);
+    left: 53%;
+  }
+  #hud #talk {
+    font-size: 11px;
+    padding: 8px;
+  }
+}
+@media (max-width: 370px) {
+  #hud #task {
+    padding: 7px 9px;
+    max-width: 55vw;
+  }
+  #hud #number {
+    font-size: 8.5px;
+    letter-spacing: 0.5px;
+  }
+  #hud #mission {
+    font-size: 21px;
+  }
+  #hud #go {
+    font-size: 13px;
+  }
+  #hud #task :is(#scope, #fieldAI) {
+    font-size: 10px;
+  }
+  #hud #map:not(.wide) {
+    width: 85px;
+  }
+  #hud #interact {
+    bottom: calc(24% + 93px);
+  }
+  #hud #brief:not([data-radio]) {
+    padding: 9px 13px;
+    font-size: 14px;
+    top: 123px;
+  }
+  #hud #guide,
+  #hud #use {
+    font-size: 15px;
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 550px) and (pointer: coarse), (max-height: 550px) and (max-width: 760px) {
+  #hud #map:not(.wide) {
+    width: 76px;
+    bottom: 27%;
+    right: 15px;
+  }
+  #hud #interact {
+    bottom: calc(27% + 83px);
+  }
+  #hud #guide,
+  #hud #use {
+    bottom: 30px;
+  }
+  #hud #brief:not([data-radio]) {
+    bottom: auto;
+    top: 12px;
+    left: 46%;
+    width: calc(100% - 487px);
+    font-size: 13px;
+    line-height: 1.22;
+    padding: 9px 12px;
+  }
+  #hud #brief small {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+  }
+  #hud #task {
+    padding: 7px 10px;
+  }
+  #hud #talk {
+    padding: 8px 10px;
+  }
+}
+@media (max-width: 740px) and (max-height: 550px) {
+  #hud #brief:not([data-radio]) {
+    top: auto;
+    bottom: 82px;
+    left: 50%;
+    width: 51vw;
+    font-size: 12px;
+  }
+  #hud #brief small {
+    display: none;
+  }
+  #hud #task {
+    max-width: 32vw;
+  }
+}

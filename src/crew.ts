@@ -287,7 +287,14 @@ export function crew(
   }
   let previous = 0
   const steps: T.Vector3[] = []
-  function update(t: number, cam: T.Vector3, target: number, preview: boolean) {
+  function update(
+    t: number,
+    cam: T.Vector3,
+    target: number,
+    preview: boolean,
+    inspecting = false,
+    resolved = false,
+  ) {
     steps.length = 0
     const dt = Math.max(0, Math.min(0.12, t - previous))
     previous = t
@@ -337,12 +344,13 @@ export function crew(
     const q = sites[target]
     const baseY = q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45 ? (q.y ?? floor(q.x, q.z)) : 0
     for (const [j, b] of bugs.entries()) {
-      b.visible = !preview && !!q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45
+      b.visible = !preview && !resolved && !!q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45
       if (!b.visible) continue
       const angle = t * 1.48 + j * 1.57
       b.position.set(
         q.x + Math.sin(angle) * 1.05,
-        baseY + 1.2 + 0.56 * Math.sin(t * 3 + j),
+        // Circle the base while a player reads the display. Disperse on success.
+        baseY + (inspecting ? 0.4 + 0.16 * Math.sin(t * 3 + j) : 1.2 + 0.56 * Math.sin(t * 3 + j)),
         q.z + 0.94 * Math.cos(angle),
       )
       b.rotation.set(0.15, angle + Math.PI / 2, 0.35 * Math.sin(t * 4 + j))

@@ -8,6 +8,7 @@ function shouldPlay() {
   if (params.has('trailer')) return true
   const direct = [
     'play',
+    'lab',
     'mission',
     'missions',
     'pg19',

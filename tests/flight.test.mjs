@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene } from 'three'
+import { Group, Scene, Vector3 } from 'three'
 import { createTraffic, routeFor } from '../src/traffic.ts'
 import { createBus } from '../upstream/src/core/bus.ts'
 import { createSim } from '../upstream/src/sim/model.ts'
@@ -36,7 +36,9 @@ test('each hovering pod represents a blocked backend in the lock scenario', () =
       pods.update(1 / 15, sim.state)
       const active = pods.locations.slice(0, pods.count)
       const waiting = active.filter((q) => q.label === 'Lock wait').map((q) => q.pid)
-      const expected = sim.state.backends.filter((b) => b.state === 'blocked').map((b) => backendPid(b.slot))
+      const expected = sim.state.backends
+        .filter((b) => b.state === 'blocked')
+        .map((b) => backendPid(b.slot))
       assert.deepEqual(waiting, expected)
       sawWait ||= waiting.length > 0
       sawSQL ||= active.some((p) => p.label === 'SQL request')
@@ -70,6 +72,32 @@ test('distant and nearby pods carry the same request and PID', () => {
     assert.deepEqual(q.pos, pose)
     assert.equal(q.pid, backendPid(2))
     assert.equal(batchCount(), 3)
+  } finally {
+    delete globalThis.matchMedia
+  }
+})
+
+test('the console fleet keeps all six beacons while switching to simpler geometry at distance', () => {
+  globalThis.matchMedia = () => ({ matches: false })
+  try {
+    const scene = new Scene()
+    const eye = new Vector3()
+    const pods = createTraffic(scene, eye)
+    pods.mission(new Group(), 'wait')
+    function sample(z) {
+      eye.z = z
+      pods.update(0, { backends: [], t: 0 })
+      assert.equal(pods.count, 0)
+      const batches = scene.children.filter((m) => m.visible)
+      const beacons = batches.find((m) => m.instanceColor)
+      assert.equal(beacons.count, 6)
+      const [red, green, blue] = beacons.instanceColor.array
+      assert.ok(red > green && red > blue)
+      return batches.reduce((n, m) => n + m.geometry.index.count * m.count, 0)
+    }
+    const close = sample(4)
+    const far = sample(35)
+    assert.ok(far < close / 10)
   } finally {
     delete globalThis.matchMedia
   }

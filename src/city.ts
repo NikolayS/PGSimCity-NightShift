@@ -131,7 +131,8 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   }
   await artwork
   const stations = sites.map((q, i) => {
-    const { group, accent, housing, assign } = terminalHousing(i)
+    const station = terminalHousing(i)
+    const { group, housing } = station
     group.position.set(q.x, q.y ?? floor(q.x, q.z), q.z)
     group.rotation.y = (q.face * Math.PI) / 2
     const marker = new T.Mesh(
@@ -143,7 +144,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     scene.add(group)
     group.updateMatrixWorld(true)
     collision.addBox(new T.Box3().setFromObject(housing), 'metal')
-    return { group, marker, accent, assign }
+    return Object.assign(station, { marker })
   })
   const lamp = new T.PointLight(0xffae49, 16, 8, 2)
   const fill = new T.PointLight(0x84caff, 9, 9, 1.6)
@@ -197,7 +198,14 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   let last = 0,
     first = true,
     active = -1
-  function render(t: number, count = 0, target = count, preview = false, recovery = false) {
+  function render(
+    t: number,
+    count = 0,
+    target = count,
+    preview = false,
+    recovery = false,
+    inspection?: number,
+  ) {
     const dt = Math.min(0.1, Math.max(0.001, t - last))
     last = t
     // Ambient traffic runs at one fifth speed once a case opens. Terminal evidence
@@ -227,15 +235,23 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     for (let i = 0; i < stations.length; i++) {
       const s = stations[i]
       s.group.visible = i < 5 || i === storageSite || target === i || (!recovery && siteCase[i] < count)
-      s.marker.visible = i === target
+      s.marker.visible = i === target && inspection === undefined
       s.marker.position.y = 3.68 + 0.19 * Math.sin(t * 3)
       s.marker.rotation.y =
         Math.atan2(camera.position.x - s.group.position.x, camera.position.z - s.group.position.z) -
         s.group.rotation.y
+      const normal = recovery
+        ? i === target
+          ? 0xff9719
+          : 0x59daff
+        : siteCase[i] < count
+          ? 0x48ffaf
+          : 0xf0941e
       s.accent.color
-        .setHex(recovery ? (i === target ? 0xff9719 : 0x59daff) : siteCase[i] < count ? 0x48ffaf : 0xf0941e)
+        .setHex(i === target ? (inspection ?? normal) : s.resolved ? 0x48ffaf : normal)
         .multiplyScalar(i === target ? 1.27 : 1)
     }
+    lamp.color.setHex(inspection ?? 0xffae49)
     lamp.position.copy(stations[target]?.group.position ?? camera.position)
     lamp.position.y += 2.9
     fill.position.copy(camera.position)
@@ -243,7 +259,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     relay.rotation.y = t * 1.8
     relay.position.y = 9.68 + 0.16 * Math.sin(t * 2)
     garden.update(t, camera.position)
-    staff.update(t, camera.position, target, preview)
+    staff.update(t, camera.position, target, preview, inspection !== undefined, stations[target]?.resolved)
     if (!film) details()
     night(
       t,

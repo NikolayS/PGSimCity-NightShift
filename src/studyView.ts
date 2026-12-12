@@ -57,15 +57,21 @@ export function studyView(s: Study, job: number, phase: number) {
       if (!s.step) {
         const spare = selected ? s.targets[s.choice] : ''
         return (
-          handoff(0) +
+          (s.matchedSpare ? handoff(0) : '') +
           panel(
             'pg_createsubscriber · 45,000 orders/s',
-            'Blue · PG18 · ID 7D2 · wal_level = logical',
-            'Blue stays online. Find a stopped PG18 standby of Blue to convert to logical replication. Its 50 TiB are already there. IDs are abbreviated.',
+            'Blue · PG18 · ID 7D2',
+            s.matchedSpare
+              ? 'wal_level = logical · Stopped physical standby · 50 TiB in place'
+              : 'Keep Blue online. Which spare already has its 50 TiB?',
           ) +
-          prompt('Match the major version and system ID. Pick a spare to inspect it for free.') +
+          prompt(
+            'Match the major version and system ID on a physical standby. IDs are shortened. Inspection is free.',
+          ) +
           pick(
-            s.targets.map((x, i) => 'Spare ' + (i + 1) + '<span>' + x + '</span>'),
+            s.targets.map(
+              (x, i) => '<kbd>' + (i + 1) + '</kbd> Spare ' + (i + 1) + '<span>PG' + x + '</span>',
+            ),
             true,
           ) +
           (!selected
@@ -76,8 +82,8 @@ export function studyView(s: Study, job: number, phase: number) {
                   ? 'Empty cluster. A newer version cannot supply Blue’s missing rows.'
                   : 'Different system ID. This standby belongs to another cluster.') +
                 ' Try another spare.</p>'
-              : '<p class="reading">Same source. WAL retention, slots, senders and workers checked. Keep orders flowing but freeze schema changes. Logical replication won’t carry DDL.</p>' +
-                toggles(['Freeze DDL on Blue and keep Green in sync'])[0] +
+              : '<p class="reading">Source matched. WAL retention, slots, senders and workers checked. Keep orders flowing. Logical replication won’t copy schema changes.</p>' +
+                toggles(['Freeze schema changes (DDL) on Blue'])[0] +
                 (s.flags & 1
                   ? prompt(
                       'Preview on Green. Match the binary to both servers. Conversion ends physical replication on this spare.',
