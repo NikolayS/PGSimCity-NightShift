@@ -85,7 +85,7 @@ export function beginIntro(opening?: HTMLDialogElement) {
   }
   button.addEventListener('click', toggle, options)
   // If autoplay is suspended, retry on an ordinary interaction. The game
-  // takes over these gestures after loading. Mute must work even in silence.
+  // takes over after loading. An explicit mute survives ordinary gestures.
   function gesture(event: Event) {
     if (!loading() || !event.isTrusted || (event.target as Element)?.closest?.('#intro')) return
     if (event.type === 'pointerdown' && (event as PointerEvent).pointerType !== 'mouse') return

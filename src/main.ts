@@ -12,7 +12,7 @@ import { streetAt } from './streets'
 import type { Loader } from './boot'
 import { brief as agentBrief } from './consult'
 import { openDesk, deskOpen, resetDesk, consoleEvidence } from './desk'
-import { paintSpeaker } from './audioDevice'
+import { paintSpeaker, watchSpeaker } from './audioDevice'
 import { cast, conversation, greeting, linesFor, script, type Campaign, type Turn } from './dialogue'
 import { campaigns, checkpoint, saveKey, initialCampaign, linkedMission, makeRun } from './missions'
 import { labResult } from './labResults'
@@ -444,6 +444,9 @@ function setMode(next: string) {
     if (document.pointerLockElement) document.exitPointerLock()
   }
   if (mode === 'play') {
+    // A shift queued during loading can start without a title-screen click.
+    // Attach city audio to the unlocked device before the first dispatch.
+    if (!film) wakeAudio()
     if (attempt.run !== shift || attempt.index !== shift.index) {
       attempt = new Attempt(campaign, shift, difficulty)
       firstConsole = undefined
@@ -1280,7 +1283,8 @@ el('watch').onclick = () => {
 }
 function sound() {
   radioStation.off()
-  switchAudio()
+  const clip = panel.querySelector('video')
+  switchAudio(clip ? !clip.muted : undefined)
   theme?.update()
   paintSpeaker(el('sound'))
   const note = panel.querySelector<HTMLButtonElement>('.crewNote button')
@@ -1292,7 +1296,6 @@ function sound() {
       updateVoiceControls()
     }
   }
-  const clip = panel.querySelector('video')
   if (clip) {
     clip.muted = !audible
     trailerAudio(true)
@@ -2134,7 +2137,7 @@ export async function init(loader: Loader) {
     dock.append(b)
   }
   if (mode === 'loading') {
-    paintSpeaker(el('sound'))
+    watchSpeaker(el('sound'))
     setMode('menu')
     if (queued) startRun(queued.key, queued.index, true, queued.level)
     else if (search.has('missions')) chooseMission()

@@ -262,7 +262,11 @@
       #opening button:hover {background:#1a394e}
       #opening svg {width:21px;height:21px;fill:currentColor}
       #opening #filmAudio svg {fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-      #opening #filmAudio span {font:bold 12px Arial,sans-serif;text-transform:none;letter-spacing:0;color:var(--ice)}
+      #opening #filmAudio span {font:bold 13px Arial,sans-serif;text-transform:none;letter-spacing:0}
+      #opening #filmAudio.blocked, #intro.blocked, #sound.blocked {
+        background:#302312;color:#ffd691;border-color:#ffbc45;
+        box-shadow:0 0 16px #ffad321c;
+      }
       #opening #filmAudio:not(.blocked) span {display:none}
       #opening .filmBottom button {padding:0 clamp(15px,1.7vw,30px)}
       #opening #filmSkip {background:var(--gold);border-color:transparent;color:#0a141f}

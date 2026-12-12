@@ -5,14 +5,23 @@ export function audioDevice() {
   return device
 }
 export let audible = true
-export function toggleMaster() {
-  audible = !audible
+// The user can ask for sound while Chrome still holds the audio device.
+// In that state the first speaker press should unlock sound, never mute it.
+// Video supplies its own playback state independently of Web Audio.
+export function toggleMaster(playing = device?.state === 'running') {
+  audible = !(audible && playing)
 }
 
-// The speaker shows the player's master setting, independent of whether
-// the browser has allowed the audio context to run yet.
-export function paintSpeaker(button: HTMLElement, enabled = audible) {
-  const label = enabled ? 'Mute audio' : 'Turn on audio'
+export function watchSpeaker(button: HTMLElement) {
+  const refresh = () => paintSpeaker(button)
+  device?.addEventListener('statechange', refresh)
+  refresh()
+}
+
+export function paintSpeaker(button: HTMLElement, playing = device?.state === 'running') {
+  const enabled = audible && playing
+  const label = enabled ? 'Mute audio' : audible ? 'Enable sound' : 'Turn on audio'
+  button.classList.toggle('blocked', audible && !playing)
   button.setAttribute('aria-label', label)
   button.title = label + ' (M)'
   button

@@ -87,15 +87,12 @@ export async function runSequence({ send, output, logs }) {
         'intro.getBoundingClientRect().left>document.querySelector(".signature").getBoundingClientRect().right',
       ),
     )
-    assert.equal(await ev("intro.getAttribute('aria-label')"), 'Mute audio')
-    assert.ok(
-      await ev(
-        "intro.innerText.trim()===''&&intro.querySelector('svg').isEqualNode(sound.querySelector('svg'))",
-      ),
-    )
+    assert.equal(await ev("intro.getAttribute('aria-label')"), autoplay ? 'Mute audio' : 'Enable sound')
+    assert.ok(await ev("intro.innerText.trim()===''&&intro.querySelector('svg [data-wave]')!==null"))
     if (!autoplay) {
       await snap(phone ? 'phone' : 'suspended')
-      await click('arrival')
+      if (phone) await mute()
+      else await click('intro')
     }
     await until("device.state==='running' && rms()>.009")
     console.log('Audible at', await ev('[activity.textContent,device.currentTime,rms()]'))
@@ -156,12 +153,16 @@ export async function runSequence({ send, output, logs }) {
   await freshTitle()
   console.log('Quick load', await ev("[device.state, sound.getAttribute('aria-label'),rms()]"))
   await snap('title')
-  assert.equal(await ev("sound.getAttribute('aria-label')"), 'Mute audio')
+  const waiting = await ev("device.state !== 'running'")
+  assert.equal(await ev("sound.getAttribute('aria-label')"), waiting ? 'Enable sound' : 'Mute audio')
   assert.ok(
     await ev("sound.querySelector('svg').getBoundingClientRect().width>0 && sound.innerText.trim()===''"),
   )
-  // Even when sound has not yet been allowed, the first speaker press
-  // must mute, and the second must unmute.
+  if (waiting) {
+    await click('sound')
+    await until("sound.getAttribute('aria-label')==='Mute audio' && meters.some((_,i)=>rms(i)>.003)")
+    console.log('First speaker press enabled the suspended title score')
+  }
   await click('sound')
   await until("sound.getAttribute('aria-label')==='Turn on audio' && meters.every((_,i)=>rms(i)<.00001)")
   await snap('muted')

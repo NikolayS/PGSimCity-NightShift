@@ -72,13 +72,19 @@ export function startOpening(onExit: () => void) {
   // Policy muting is local to this video. A deliberate mute follows the
   // player all the way into the street.
   function speaker() {
-    sound.classList.toggle('blocked', movie.muted && audible)
     paintSpeaker(sound, !movie.muted)
   }
   function toggleSound() {
-    if (!(movie.muted && audible)) toggleMaster()
+    toggleMaster(!movie.muted)
     movie.muted = !audible
     speaker()
+  }
+  function unlock() {
+    if (!audible || !movie.muted) return false
+    movie.muted = false
+    speaker()
+    if (movie.paused && !userPaused && !resumeOnShow) void play()
+    return true
   }
   function buffering() {
     if (!timeout && !document.hidden && !userPaused) timeout = window.setTimeout(dismiss, 6000)
@@ -137,17 +143,22 @@ export function startOpening(onExit: () => void) {
     'keydown',
     (event) => {
       if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return
-      if (event.code === 'KeyM') toggleSound()
+      if (event.code === 'KeyM') return toggleSound()
+      if (event.target === sound && (event.key === 'Enter' || event.key === ' ')) return
+      if (event.isTrusted && event.key !== 'Escape') unlock()
     },
     options,
   )
   sound.addEventListener('click', toggleSound, options)
   pause.addEventListener('click', togglePlayback, options)
-  movie.addEventListener(
+  // The first interaction anywhere in the player can unlock autoplay.
+  // Let native buttons keep their own actions. A tap on the picture
+  // that enables sound must not also pause the movie.
+  dialog.addEventListener(
     'click',
-    () => {
-      if (movie.muted && audible) toggleSound()
-      else togglePlayback()
+    (event) => {
+      if (!event.isTrusted || sound.contains(event.target as Node)) return
+      if (!unlock() && event.target === movie) togglePlayback()
     },
     options,
   )

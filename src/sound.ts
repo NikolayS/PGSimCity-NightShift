@@ -49,8 +49,8 @@ export function wakeAudio() {
   mix()
   if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
 }
-export function switchAudio() {
-  toggleMaster()
+export function switchAudio(playing?: boolean) {
+  toggleMaster(playing)
   if (audible) wakeAudio()
   else stopVoice()
   if (!ctx) return

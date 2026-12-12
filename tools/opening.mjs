@@ -76,6 +76,7 @@ export async function runSequence({ send, logs, output, url }) {
   assert.ok(await ev(movie + '.paused'))
   await click('filmPause')
   await until('!' + movie + '.paused')
+  assert.equal(await ev(movie + '.muted'), true, 'Resume must preserve an explicit mute')
   await click('filmSkip')
   await until(title)
   assert.equal(await ev('sound.getAttribute("aria-label")'), 'Turn on audio')
@@ -83,8 +84,26 @@ export async function runSequence({ send, logs, output, url }) {
   await noMovie()
   console.log('Shared mute, skip and return visit passed')
 
+  const meter = await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `
+      const connect = AudioBufferSourceNode.prototype.connect
+      AudioBufferSourceNode.prototype.connect = function (target, ...args) {
+        if (target instanceof AnalyserNode) window.dispatchMeter = target
+        return connect.call(this, target, ...args)
+      }
+      window.dispatchAudio = () => {
+        if (!window.dispatchMeter || dispatchMeter.context.state !== 'running') return false
+        const samples = new Uint8Array(256)
+        dispatchMeter.getByteTimeDomainData(samples)
+        return samples.some(value => Math.abs(value-128) > 3)
+      }
+    `,
+  })
   await navigate('?trailer')
   await until(ready)
+  await until(movie + '?.currentTime>0')
+  await key('KeyA', 'a', 65)
+  assert.equal(await ev(movie + '.muted'), false, 'Ordinary key unlocks policy-muted trailer')
   await click('filmPick')
   await until('document.querySelector("#preboard[open] #playCampaign")')
   assert.equal(await ev('document.querySelectorAll("#preboard [data-campaign]").length'), 4)
@@ -92,7 +111,8 @@ export async function runSequence({ send, logs, output, url }) {
   await snap('choose')
   await click('playCampaign')
   await until('document.body.dataset.mode==="play"')
-  console.log('Dispatch after render passed')
+  await until('dispatchAudio()')
+  console.log('First dispatch audible after render')
 
   await navigate('?trailer')
   await until(ready)
@@ -112,6 +132,10 @@ export async function runSequence({ send, logs, output, url }) {
   await navigate('?trailer')
   await until(movie + '?.currentTime>0')
   await snap('building')
+  await click('filmPause')
+  await click('filmPause')
+  await until('!' + movie + '.paused')
+  assert.equal(await ev(movie + '.muted'), false, 'Resume restores autoplay sound')
   await key('Escape', 'Escape', 27)
   await until('!document.querySelector("#opening")')
   assert.equal(await ev('document.body.dataset.mode'), 'loading')
@@ -125,6 +149,8 @@ export async function runSequence({ send, logs, output, url }) {
   assert.equal(await ev('document.body.dataset.mode'), 'loading')
   await ev('release()')
   await until('document.body.dataset.mode==="play"')
+  await until('dispatchAudio()')
+  await send('Page.removeScriptToEvaluateOnNewDocument', meter)
   await send('Page.removeScriptToEvaluateOnNewDocument', hold)
   console.log('Escape and mission choice before render passed')
 

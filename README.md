@@ -29,7 +29,7 @@ The six markers follow the [August 2026 discussion on pgsql-hackers](https://www
 
 The first visit in a tab opens with a [54-second flight into the city](https://nikolays.github.io/PGSimCity-NightShift/?trailer). The game loads underneath. **Skip intro** or **Esc** takes you to the title, or to the loading screen if the city is still building. **Choose mission** lets you queue a shift immediately. The title screen has the full 1080p replay. To go directly to the title, [skip the trailer](https://nikolays.github.io/PGSimCity-NightShift/?play). Direct mission and destination links also skip it, as do reduced motion and browser-reported data saver mode.
 
-Sound starts enabled. If your browser blocks autoplay with sound, tap **Enable sound** or press **M** to hear the trailer. Use the speaker or **M** to mute the whole game. After the trailer, the piano, strings and station bell theme plays through loading, the title and mission picker once your browser allows audio. Starting a shift ends the theme.
+Sound starts enabled. If your browser blocks autoplay with sound, the speaker turns amber. Tap the picture, press **M** or click **Enable sound** to hear the trailer. The first ordinary interaction also unlocks the loading and title music. While sound is playing, the speaker or **M** mutes the whole game. Your mute carries into the shift until you turn sound back on. The piano, strings and station bell theme ends when the crew makes its first dispatch.
 
 ## AI desk
 

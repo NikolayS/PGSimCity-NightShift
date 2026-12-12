@@ -29,7 +29,10 @@ export async function runSequence({ send, logs, url }) {
   await send('Emulation.setTouchEmulationEnabled', { enabled: true })
   await send('Page.reload')
   await ready()
-  assert.equal(await ev("sound.getAttribute('aria-label')"), 'Mute audio')
+  assert.equal(
+    await ev("sound.getAttribute('aria-label')"),
+    url.includes('/street/') || (await ev("testSound.state==='running'")) ? 'Mute audio' : 'Enable sound',
+  )
   if (!url.includes('/street/')) {
     await touch('watch')
     for (let j = 0; j < 160 && !(await ev('document.querySelector("video")?.currentTime>.1')); j++)
