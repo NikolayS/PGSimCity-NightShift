@@ -1,3 +1,4 @@
+import { explainer, unlock, unlocked } from './explainers'
 import type { Campaign } from './dialogue'
 import { allowance } from './attempt'
 import { campaigns, checkpoint } from './missions'
@@ -26,6 +27,8 @@ export function missionBoard(
   function show(key: Campaign) {
     const group = campaigns[key]
     const saved = checkpoint(key)
+    // Import credit from checkpoints earned before the field guide was added.
+    if (saved) for (let i = 0; i < saved.index; i++) unlock(key, i)
     const live = paused === key
     tabs.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.campaign === key)))
     const label = live ? 'Resume shift' : saved ? 'Resume campaign' : 'Start campaign'
@@ -48,7 +51,8 @@ export function missionBoard(
         <span class="index">${pad(index + 1)}</span>
         <span><strong>${mission.name}</strong><span class="topic">${group.topics[index]}</span></span>
         <span class="risk">${allowance(key, index) ? allowance(key, index) + ' chances' : 'Guided'}</span><span aria-hidden="true">→</span>
-      </button>`,
+      </button>
+      ${unlocked(key, index) ? explainer(key, index, true) : ''}`,
         )
         .join('')}
     </div>`

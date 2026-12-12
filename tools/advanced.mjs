@@ -181,6 +181,16 @@ export async function runSequence({ send, logs, output, url }) {
     }
     if (stop % 2 === 1) {
       assert.match(await ev('heading.textContent'), /Drill passed/)
+      assert.equal(await ev("panel.querySelector('.explainer').open"), false)
+      await ev("panel.querySelector('.explainer summary').click()")
+      assert.ok(
+        await ev(
+          "panel.querySelectorAll('.caseLinks a').length>=4&&panel.scrollWidth<=panel.clientWidth+1",
+        ),
+      )
+      if (stop === 1 || stop === 9) await snap('explainer' + stop)
+      await ev("press('Escape')")
+      assert.equal(await ev("panel.querySelector('.explainer').open"), false)
       if (study) {
         await ev("panel.querySelector('.labResult summary').click()")
         assert.match(await ev("panel.querySelector('.labResult').innerText"), /18.7 and 19.0/)

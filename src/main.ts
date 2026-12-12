@@ -1,8 +1,9 @@
 import { streetAt } from './streets'
 import type { Loader } from './boot'
-import { cast, linesFor, script, type Campaign } from './dialogue'
+import { cast, conversation, greeting, linesFor, script, type Campaign, type Turn } from './dialogue'
 import { campaigns, checkpoint, initialCampaign, makeRun } from './missions'
 import { labResult } from './studyView'
+import { explainer, unlock } from './explainers'
 import { Attempt, advice, graded, guide } from './attempt'
 import { missionBoard } from './missionBoard'
 import '@fontsource/barlow-condensed/latin-800.css'
@@ -46,6 +47,16 @@ const el = (id: string) => document.getElementById(id)!
 const world = el('world') as HTMLDivElement
 let display: ReturnType<typeof graphics> | undefined
 const panel = el('panel')
+panel.addEventListener(
+  'toggle',
+  (event) => {
+    const item = event.target
+    if (item instanceof HTMLDetailsElement && item.open && item.matches('.explainer')) {
+      item.scrollIntoView({ block: 'start' })
+    }
+  },
+  true,
+)
 const pad = el('pad'),
   stick = pad.firstElementChild as HTMLElement
 const map = (el('map').firstElementChild as HTMLCanvasElement).getContext('2d')!
@@ -184,39 +195,52 @@ function leaveTalk() {
   brief = 0
 }
 const met = new Set<number>()
-let lines: string[] = []
+const heard = new Set<string>()
+let chat: ReturnType<typeof conversation>
 let playDialogue = () => {}
 let updateVoiceControls = () => {}
 let lastNearby = -1
-function talk(topic = 0) {
+function talk(turn?: Turn) {
   if (mode === 'play') {
     speaker = city.staff.nearest(player)
     if (speaker < 0 || climb.moving) return
     const id = city.staff.actors[speaker].id
-    lines = linesFor(id, campaign, shift.index, shift.phase, met.has(id))
+    chat = conversation(id, campaign, shift.index, shift.phase, met.has(id), heard)
     met.add(id)
     setMode('dialogue')
   }
   if (mode !== 'dialogue') return
   const id = city.staff.actors[speaker].id
-  const key = lines[topic],
-    { actor, text } = script[key]
-  const radio = id !== actor || topic === 3
-  const [name, role] = cast[actor],
-    expert = script[lines[1]].actor
-  const options = [
-    expert === id ? 'What do you see?' : 'Call ' + cast[expert][0] + ' for advice',
-    'Tell me about your shift.',
-    'Replay dispatch',
-  ]
-  modal(name, role + (radio ? ' · Radio' : ' · In person'), '<p aria-live="polite">“' + text + '”</p>', [
-    ...options.map((q, i): [string, () => void] => [q, () => talk(i + 1)]),
-    ['Leave  ·  T', leaveTalk],
-  ])
+  const { clip: key, prompt } = turn ?? chat.hello
+  const { actor, text } = script[key]
+  const radio = id !== actor || key === chat.dispatch.clip
+  const [name, role] = cast[actor]
+  const options = chat.choices(key)
+  modal(
+    name,
+    role + (radio ? ' · Radio' : ' · In person'),
+    (prompt ? '<div class="myLine">You &nbsp; / &nbsp; ' + prompt + '</div>' : '') +
+      '<p aria-live="polite">“' +
+      text +
+      '”</p>',
+    [
+      ...options.map((choice): [string, () => void] => [choice.prompt, () => talk(choice)]),
+      ['Leave  ·  T', leaveTalk],
+    ],
+  )
+  const actions = panel.querySelectorAll('.actions button')
+  options.forEach(({ clip, read }, i) => {
+    const target = script[clip].actor
+    const cue = document.createElement('span')
+    cue.textContent = (read ? '↻ ' : '') + cast[target][0] + (target === id ? '' : '  ↗')
+    cue.className = 'callSign'
+    actions[i].prepend(cue)
+  })
   panel.insertAdjacentHTML(
     'beforeend',
-    '<div id="comms"><span id="level" aria-hidden="true"></span><button id="replay">Replay</button><button id="spoken" title="Toggle spoken dialogue (V)"></button></div>',
+    '<div id="comms"><span id="level" aria-hidden="true"></span><button id="dispatch">Dispatch</button><button id="replay">Replay</button><button id="spoken" title="Toggle spoken dialogue (V)"></button></div>',
   )
+  el('dispatch').onclick = () => talk(chat.dispatch)
   const replay = el('replay') as HTMLButtonElement
   const toggle = el('spoken')
   updateVoiceControls = () => {
@@ -451,6 +475,8 @@ function help() {
     `
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Convert it, upgrade the subscriber, then learn what changes on 19 across five missions. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Choose mission on the title screen or press P during play. Start a full campaign or pick one mission for a separate score out of 200. Single missions leave your campaign checkpoint intact.</p>
+    <p>Press T near a crew member. Ask follow-up questions or reach a second voice by radio (↗). Each person has a story and remembers your reply this run. Dispatch replays the current assignment.</p>
+    <p>Read explainer opens a solved mission’s field notes and sources. Reopen them under Choose mission. Reading is optional and costs no points.</p>
     <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second mission, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
@@ -470,6 +496,7 @@ function startRun(key: Campaign, mission?: number, restore = true) {
   document.title = routeName + ' • PGSimCity Night Shift'
   for (const station of city.stations) station.assign('', '')
   met.clear()
+  heard.clear()
   broadcast = ''
   lastNearby = -1
   climb.reset()
@@ -637,78 +664,21 @@ ${runTotals()}</pre>`
     ],
   )
 }
-function debrief(r: Recovery) {
-  const docs = 'https://www.postgresql.org/docs/'
-  const fm = 'https://postgres.fm/episodes/'
-  const links = r.pg19
-    ? [
-        [
-          ['18/app-pgcreatesubscriber.html', 'pg_createsubscriber'],
-          ['19/pgupgrade.html', 'pg_upgrade'],
-          ['19/logical-replication-restrictions.html', 'Sequences'],
-        ],
-        [
-          ['19/monitoring-stats.html', 'Buffer waits'],
-          ['19/release-19.html', 'Changes in 19'],
-        ],
-        [
-          ['19/release-19.html', 'PostgreSQL 19 planner'],
-          ['19/functions-subquery.html', 'NULL semantics'],
-        ],
-        [
-          ['19/monitoring-stats.html#MONITORING-PG-STAT-AUTOVACUUM-SCORES-VIEW', 'Scores'],
-          ['19/runtime-config-vacuum.html', 'Worker limits'],
-        ],
-        [
-          ['19/sql-repack.html', 'REPACK'],
-          ['19/progress-reporting.html', 'Progress'],
-          [fm + 'postgres-19-repack-concurrently-rip-pg_repack/transcript', 'PostgresFM'],
-        ],
-      ]
-    : r.rush
-      ? [
-          [
-            [fm + 'locks', 'Locks'],
-            [fm + 'lwlocks', 'LWLocks'],
-          ],
-          [
-            ['18/routine-vacuuming.html', 'Vacuum'],
-            ['https://reorg.github.io/pg_repack/', 'pg_repack'],
-          ],
-          [['18/logical-replication-restrictions.html', 'Logical replication']],
-        ]
-      : [
-          [['18/app-pgverifybackup.html', 'Verifying backups']],
-          [['18/app-pgresetwal.html', 'pg_resetwal warnings']],
-          [['18/pgsurgery.html', 'pg_surgery warnings']],
-        ]
-  return (
-    (r.pg19 ? labResult(r.index) : '') +
-    '<div class="sources">' +
-    links[r.index]
-      .map(
-        ([url, label]) =>
-          '<a target="_blank" rel="noopener" href="' +
-          (url.startsWith('https') ? url : docs + url) +
-          '">' +
-          label +
-          ' ↗</a>',
-      )
-      .join('') +
-    '</div>'
-  )
+function debrief() {
+  unlock(campaign, shift.index)
+  return explainer(campaign, shift.index) + (pg19 ? labResult(shift.index) : '')
 }
 
 function recoveryTerminal(r: Recovery) {
   if (r.recovered) {
-    if (r.single) return singleReport(debrief(r))
+    if (r.single) return singleReport(debrief())
     modal(
       'Drill passed',
       r.alarm + ' &nbsp; / &nbsp; +125 points',
       '<p>' +
         r.outcome +
         '</p>' +
-        debrief(r) +
+        debrief() +
         '<div class="meta">' +
         routeName +
         ' · ' +
@@ -773,7 +743,9 @@ function terminal(reason = '', wrong = -1, protectedAttempt = false) {
   const c = shift.current
   if (shift.recovered) {
     if (shift.single)
-      return singleReport('<pre>' + shift.alarm + ' → ' + shift.restored[shift.index] + '</pre>')
+      return singleReport(
+        '<pre>' + shift.alarm + ' → ' + shift.restored[shift.index] + '</pre>' + debrief(),
+      )
     modal(
       'Service restored',
       shift.target.area + ' &nbsp; / &nbsp; +125 points',
@@ -783,7 +755,9 @@ function terminal(reason = '', wrong = -1, protectedAttempt = false) {
         shift.restored[shift.index] +
         '</pre><p>' +
         shift.outcome +
-        '</p><div class="meta">Simulated result · ' +
+        '</p>' +
+        debrief() +
+        '<div class="meta">Simulated result · ' +
         shift.score +
         ' points</div>',
       [
@@ -1021,7 +995,9 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'Tab' && !el('overlay').hidden) {
-    const buttons = panel.querySelectorAll<HTMLElement>('summary, button:enabled, a[href], video')
+    const buttons = [
+      ...panel.querySelectorAll<HTMLElement>('summary, button:enabled, a[href], video'),
+    ].filter((b) => b.getClientRects().length)
     if (e.shiftKey && document.activeElement === buttons[0]) {
       e.preventDefault()
       buttons[buttons.length - 1].focus()
@@ -1053,6 +1029,12 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'KeyP' || e.code === 'Escape') {
+    const open = panel.querySelector<HTMLDetailsElement>('.explainer[open]')
+    if (open && (mode === 'missions' || mode === 'terminal')) {
+      open.open = false
+      open.querySelector('summary')?.focus()
+      return
+    }
     if (mode === 'missions') {
       el('closeBoard').click()
       return
@@ -1236,7 +1218,7 @@ function hud() {
   t.hidden = actor < 0
   if (actor >= 0) {
     const id = city.staff.actors[actor].id
-    if (lastNearby !== actor) prepareVoice('crew-' + id + (met.has(id) ? '-2' : '-0'))
+    if (lastNearby !== actor) prepareVoice(greeting(id, met.has(id), heard))
     const msg = 'T · ' + cast[id][0]
     if (t.textContent !== msg) t.textContent = msg
   }

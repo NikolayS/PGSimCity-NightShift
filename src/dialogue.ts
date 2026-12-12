@@ -1,3 +1,4 @@
+import { callbacks, scenes, stories, streetTips } from './threads.ts'
 // One script for subtitles and the offline render. Cast order matches crew.ts.
 export const cast = [
   ['Mara', 'Night dispatcher'],
@@ -101,7 +102,7 @@ const routes = {
     ],
     [
       1,
-      'Leave room for the indexes and the changes coming in. Too many updates can sink the job, even with disk to spare.',
+      'Leave the partitioned parent alone. Check the key on the leaf. Too many updates can sink the job, even with disk to spare.',
       'We need that disk space back by morning. Plan a concurrent repack in the yard.',
     ],
     [
@@ -170,7 +171,7 @@ const routes = {
     ],
     [
       7,
-      'Count the names. Now check the numbers. Which booking didn’t make it out?',
+      'I’m reading from the original manifest. Cross off each number that made it into your export. Tell me what’s left.',
       'Bring the surviving rows to Backend Row. Rebuild the missing booking and check the new table.',
     ],
   ],
@@ -192,17 +193,17 @@ const routes = {
     ],
     [
       2,
-      'Try a few memory budgets. You want the smallest one that keeps the sort off disk.',
+      'It’s the working memory for each operation. Check what the sort needs and then look at the multiplier for the hash.',
       'A report is spilling to disk. Find the ground console under the Query Lab.',
     ],
     [
       3,
-      'Check where those files are going. Retrying won’t help if the archive won’t let you in.',
+      'Look at the archiver’s statistics. I want the failure count and the time of the last successful upload.',
       'The archive’s backing up. Find out why before the volume fills.',
     ],
     [
       6,
-      'Make sure the destination accepts the file. Then watch for the next successful upload.',
+      'Our archive account can’t write there. Restore its access. I want to see the next file arrive before we reopen.',
       'The failure’s at the other end. Restore access at the archive store.',
     ],
     [
@@ -227,8 +228,104 @@ for (const [route, stops] of Object.entries(routes)) {
     script[route + '-' + i + '-dispatch'] = { actor: 0, text: dispatch }
   })
 }
+// These Classic cases have two decisions at a single console. Keep the same
+// dispatch over the radio but give a different answer after diagnosis.
+const actions: Record<string, Line> = {
+  'classic-2': {
+    actor: 1,
+    text: 'Check that it really is the abandoned session, and get the owner’s approval. The transaction has to end before the horizon can move.',
+  },
+  'classic-3': {
+    actor: 2,
+    text: 'Test a few budgets, then pick the smallest one that stops the spills. Keep the change inside the report’s transaction.',
+  },
+  'classic-6': {
+    actor: 4,
+    text: 'The changes have already made it to disk here. Give replay more capacity, then check whether the gap is shrinking.',
+  },
+}
+for (const [stem, line] of Object.entries(actions)) script[stem + '-action'] = line
 export function linesFor(actor: number, route: Campaign, index: number, phase: number, again: boolean) {
   const stop = route === 'classic' ? [phase ? 1 : 0, 2, 3, phase ? 5 : 4, 6][index] : index * 2 + phase
   const stem = route + '-' + stop
-  return ['crew-' + actor + (again ? '-2' : '-0'), stem + '-hint', 'crew-' + actor + '-1', stem + '-dispatch']
+  return [
+    'crew-' + actor + (again ? '-2' : '-0'),
+    stem + (phase && actions[stem] ? '-action' : '-hint'),
+    'crew-' + actor + '-1',
+    stem + '-dispatch',
+  ]
+}
+
+function sceneKey(route: Campaign, index: number, phase: number) {
+  return route + '-scene-' + (index * 2 + phase)
+}
+for (const [actor, story] of stories.entries()) {
+  script['crew-' + actor + '-tip'] = { actor, text: streetTips[actor][1] }
+  script['crew-' + actor + '-after-warm'] = { actor, text: callbacks[actor][0] }
+  script['crew-' + actor + '-after-dry'] = { actor, text: callbacks[actor][1] }
+  script['crew-' + actor + '-warm'] = { actor, text: story[2] }
+  script['crew-' + actor + '-dry'] = { actor, text: story[4] }
+}
+for (const route of Object.keys(scenes) as Campaign[]) {
+  scenes[route].forEach((scene, i) => {
+    const index = Math.floor(i / 2),
+      phase = i % 2
+    const prefix = sceneKey(route, index, phase)
+    const hint = linesFor(0, route, index, phase, false)[1]
+    script[prefix + '-probe'] = { actor: script[hint].actor, text: scene[2] }
+    script[prefix + '-witness'] = { actor: scene[3], text: scene[5] }
+  })
+}
+
+export function greeting(id: number, again: boolean, heard: Set<string>) {
+  const prefix = 'crew-' + id + '-'
+  for (const ending of ['warm', 'dry']) {
+    const key = prefix + 'after-' + ending
+    if (heard.has(prefix + ending) && !heard.has(key)) return key
+  }
+  return prefix + (again ? '2' : '0')
+}
+
+export type Turn = { clip: string; prompt: string; read?: boolean }
+export function conversation(
+  id: number,
+  route: Campaign,
+  index: number,
+  phase: number,
+  again: boolean,
+  heard: Set<string>,
+) {
+  const [, hint, story, dispatch] = linesFor(id, route, index, phase, again)
+  const hello = greeting(id, again, heard)
+  const scene = scenes[route][2 * index + phase],
+    local = stories[id]
+  const base = sceneKey(route, index, phase)
+  const probe = base + '-probe',
+    witness = base + '-witness'
+  const warm = 'crew-' + id + '-warm',
+    dry = 'crew-' + id + '-dry'
+  function option(clip: string, prompt: string): Turn {
+    return { clip, prompt, read: heard.has(clip) }
+  }
+  function choices(current: string) {
+    heard.add(current)
+    // If both endings were explored before leaving, remember the last reply.
+    if (current === warm && heard.has(dry)) heard.add('crew-' + id + '-after-dry')
+    if (current === dry && heard.has(warm)) heard.add('crew-' + id + '-after-warm')
+    const lead = option(hint, scene[0]),
+      follow = option(probe, scene[1])
+    const job = heard.has(hint) && !heard.has(probe) ? follow : lead
+    const aside = option(witness, scene[4])
+    const replies = [option(warm, local[1]), option(dry, local[3])]
+    if (current === story) return [...replies, job]
+    const personal = { ...option(story, local[0]), read: heard.has(warm) || heard.has(dry) }
+    const tip = option('crew-' + id + '-tip', streetTips[id][0])
+    const options = [job, personal, aside, tip].filter((t) => t.clip !== current)
+    const fresh = options.filter((t) => !t.read)
+    if (fresh.length >= 2) return fresh.slice(0, 3)
+    // A second option keeps past clues available even on the last unheard line.
+    const recap = [lead, follow, personal, aside, tip].filter((t) => t.read && t.clip !== current)
+    return [...fresh, ...recap].slice(0, 3)
+  }
+  return { hello: { clip: hello, prompt: '' }, dispatch: { clip: dispatch, prompt: '' }, choices }
 }

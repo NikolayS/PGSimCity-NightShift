@@ -27,9 +27,9 @@ roles = [
     ('bf_emma', 'bf_isabella', .15, 1.04),  # Nia
     ('am_michael', 'am_fenrir', .31, 1.01), # Rook
     ('bm_george', 'bm_daniel', .20, .95),   # Ivo
-    ('af_bella', 'af_sarah', .22, .98),     # Uma
+    ('hf_alpha', 'hf_alpha', 0, 1.03),     # Uma · Indian English
     ('am_onyx', 'am_michael', .23, .98),    # Len
-    ('af_kore', 'af_heart', .14, .98),      # Sola
+    ('ff_siwis', 'ff_siwis', 0, 1.01),      # Sola · French-accented English
     ('am_puck', 'am_echo', .18, 1.045),     # Teo
 ]
 script=json.loads(subprocess.check_output(['node','--experimental-strip-types','--input-type=module','-e',
@@ -45,7 +45,9 @@ def pronounce(text):
 def render(key):
     line=script[key]
     main,second,ratio,pace=roles[line['actor']]
-    voice=engine.get_voice_style(main)*(1-ratio)+engine.get_voice_style(second)*ratio
+    voice=engine.get_voice_style(main)
+    if ratio:
+        voice=voice*(1-ratio)+engine.get_voice_style(second)*ratio
     lang='en-gb' if main.startswith('b') else 'en-us'
     speed=pace*(1.03 if key.endswith('-dispatch') else .97 if key.endswith('-1') else 1)
     samples,rate=engine.create(pronounce(line['text']), voice=voice, lang=lang, speed=speed,

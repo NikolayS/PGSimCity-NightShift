@@ -27,6 +27,16 @@ A **◆** marks a decision. A rejected decision costs one chance and 25 points. 
 
 Earn 75 points for the first stop and 125 for the second. A single mission scores up to 200. Your campaign saves when you advance after a completed mission. Street exercises, navigation time and boosts never reduce your score.
 
+## Read the case file
+
+Every solved mission has an optional **Read explainer** on the report. Each one unpacks the evidence, a tempting mistake and a way to check the result. Follow the links to the versioned PostgreSQL manual, articles, PostgresFM episodes and implementation code. The five PG19 cases also have **PostgreSQL lab · View results** with small, reproducible database observations.
+
+To read later, open **Choose mission** and select the campaign. Solved cases have a **Read explainer** row under the mission. Open it without starting another run. Escape closes the notes. Reading and opening sources leave scores and timers alone. The game remembers unlocks on this browser, independently of campaign checkpoints. If local storage is unavailable, they last for the current page visit. An existing checkpoint credits earlier missions in that campaign.
+
+## Talk to the crew
+
+Press **T** next to a crew member. At the start, ask Mara about the spare, ask about her family, or call Uma to ask about starting with an empty server. Ask a follow-up, then visit again. The crew remember your personal replies during the run. Each of the 32 mission stages has its own questions and second opinion. **↗** marks a radio call and **↻** marks a topic you’ve heard. **Dispatch** repeats the current assignment. Conversations pause the street exercise and never spend a chance.
+
 ## Catch the rush on the way to Standby B
 
 After upgrading the subscriber in **The crossing**, press **B** or tap **Live catch-up**. Hold **R** to follow the route while you watch the orange window. Press **B** once per wave as incoming changes start to outpace apply. A burst reserves I/O for 80 simulated seconds. Using it too early leaves the end of the wave exposed. Wait too long and the backlog grows more than 9 GiB above its lowest point.
@@ -51,7 +61,7 @@ Read the green street signs at intersections or check the name under the minimap
 * Press **P** for separate **Steps**, **Ambience** (local sounds) and **Voices** switches. The game remembers each choice. Walking and running use six [recorded footsteps](https://opengameart.org/content/footsteps-0) by GboxMikeFozzy (CC0). **V** silences speech alone. **M** mutes the entire game.
 * Listen for the train above Backend Row, typing at the Query Lab, water at the buffer pool, and gulls by Standby B. Sounds fade as you move away. The ticket printer samples commits in the street simulation, the archive printer follows archived WAL segments, and the maintenance motor waits for an active autovacuum worker. These cues illustrate activity. Use the mission consoles for diagnostic evidence.
 * Mara calls over the radio once at each new objective. **V** switches spoken dialogue on or off while running or talking. **P** shows the full dispatch.
-* Press **T** near the crew or tap their name. Ask about the evidence, the city or dispatch. End the conversation with **T** or Escape. Each of the eight characters has a pre-rendered synthetic voice. Every line has subtitles. Use **Replay** to hear the line again, or press **V** for text only. The game saves this preference separately from the city audio. Red mechanical mites mark a faulty terminal.
+* Press **T** near the crew or tap their name. Choose a question or a reply. Each one names the person who will answer. End the conversation with **T** or Escape. Each of the eight characters has a pre-rendered synthetic voice. Every line has subtitles. Use **Replay** to hear the line again, or press **V** for text only. The game saves this preference separately from the city audio. Red mechanical mites mark a faulty terminal.
 * At either gold ladder on the front of the BACKEND ROW sign, press **C** or tap Climb. Walk to the cyan relay in the middle of the catwalk to cover one 25-point penalty. Move to either end and press **C** to descend, or hold **R** to return to the route.
 * Press **E** within three metres of a console. Click the controls or use Tab and Enter. In Original Shift, use **1**, **2** or **3** to choose an action. Sample again when prompted. In the Query Lab, click a budget to measure the effect before applying it.
 * **Q** or the Traffic button labels visible pods with their backend PIDs. Blue pods carry SQL requests. Green pods bring back results. Red pods hover at blocked backends. The simulation supplies query, result and buffer events. The game samples busy routes and uses illustrative flight times.
@@ -135,7 +145,7 @@ The browser loads one compressed file in the background. Short recordings play o
 
 ### Crew voices
 
-The game fetches short MP3s as needed. The speech model runs only during production. The dialogue, subtitles and radio assignments live in `src/dialogue.ts`. After editing a line, regenerate its clip with Python 3.12, FFmpeg, Node.js and the [Kokoro ONNX model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). From the project root, the following commands regenerate Mara’s first greeting.
+The game fetches short MP3s as needed. The speech model runs only during production. The dialogue, subtitles and radio assignments live in `src/dialogue.ts` and `src/threads.ts`. Uma uses an Indian English voice and Sola speaks English with a French accent. The other six voices keep their original performances. After editing a line, regenerate its clip with Python 3.12, FFmpeg, Node.js and the [Kokoro ONNX model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). From the project root, the following commands regenerate Mara’s first greeting.
 
 ```sh
 lab=$(mktemp -d)

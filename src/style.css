@@ -1266,17 +1266,6 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
     margin: 10px 0;
   }
 }
-.sources {
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-}
-.sources a {
-  font: 500 13px var(--mono);
-  color: var(--aqua);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 .timeline {
   margin-top: 15px;
   font: 500 13px var(--mono);
@@ -1883,5 +1872,206 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
   }
   #map.wide::after {
     font-size: 10px;
+  }
+}
+/* Crew radio */
+#panel .myLine {
+  font:
+    500 15px/1.35 Barlow,
+    sans-serif;
+  color: #9cc7df;
+  border-left: 2px solid #518dad;
+  padding-left: 10px;
+}
+[data-mode='dialogue'] #panel .actions button {
+  text-align: left;
+  gap: 12px;
+  padding: 10px 14px;
+  line-height: 1.25;
+  min-height: 44px;
+}
+.callSign {
+  flex: 0 0 66px;
+  text-transform: uppercase;
+  font: 500 12px/1.2 var(--mono);
+  color: var(--aqua);
+}
+.primary .callSign {
+  color: #433013;
+}
+[data-mode='dialogue'] #panel .actions button:last-child {
+  justify-content: center;
+  border: 0;
+  color: #acbfd0;
+  background: transparent;
+  min-height: 36px;
+}
+[data-mode='dialogue'] #panel .actions button:last-child:hover {
+  color: white;
+}
+@media (max-width: 739px) {
+  [data-mode='dialogue'] #panel {
+    max-height: 78dvh;
+  }
+  [data-mode='dialogue'] #panel .actions {
+    margin-top: 12px;
+  }
+  [data-mode='dialogue'] #panel .actions button {
+    gap: 8px;
+    padding: 8px 10px;
+    font-size: 15px;
+  }
+  [data-mode='dialogue'] #panel .actions button:last-child {
+    min-height: 38px;
+  }
+  .callSign {
+    flex-basis: 56px;
+    font-size: 11px;
+  }
+  #comms {
+    gap: 10px;
+  }
+}
+/* Solved missions keep an optional case file. */
+.explainer {
+  margin: 16px 0;
+  border: 1px solid #6cd7ff50;
+  border-left: 3px solid var(--aqua);
+  background: linear-gradient(115deg, #103349, #0a1a2c);
+  scroll-margin: 10px;
+}
+.explainer summary {
+  cursor: pointer;
+}
+.explainer > summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  align-items: center;
+}
+.explainer > summary::-webkit-details-marker {
+  display: none;
+}
+.explainer > summary span,
+.explainer h4 {
+  font: 500 12px/1.3 var(--mono);
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--aqua);
+}
+.explainer > summary strong {
+  grid-column: 1;
+  color: #f1fbff;
+  font:
+    700 19px/1.25 Barlow,
+    sans-serif;
+}
+.explainer > summary::after {
+  content: '+';
+  color: var(--aqua);
+  grid-row: 1/3;
+  grid-column: 2;
+  font: 500 24px/1 var(--mono);
+}
+.explainer[open] > summary::after {
+  content: '−';
+}
+.explainer > summary:hover,
+.explainer > summary:focus-visible {
+  background: #55c8ff18;
+}
+.explainer article {
+  padding: 0 clamp(12px, 2vw, 18px) 15px;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.caseTrace {
+  font: 500 14px/1.5 var(--mono);
+  background: #010d1a;
+  color: #ffdb94;
+  padding: 12px;
+}
+#panel .explainer article p {
+  font:
+    500 17px/1.48 Barlow,
+    sans-serif;
+  margin: 6px 0 16px;
+  color: #e4f0fb;
+}
+.explainer h4 {
+  margin: 18px 0 6px;
+}
+.caseLinks a {
+  display: grid;
+  grid-template-columns: 91px 1fr 15px;
+  align-items: center;
+  gap: 6px;
+  font:
+    500 15px/1.3 Barlow,
+    sans-serif;
+  color: #d7efff;
+  min-height: 44px;
+  border-top: 1px solid #99c3e332;
+  padding: 7px 0;
+  text-decoration: none;
+}
+.caseLinks a span {
+  font: 500 12px var(--mono);
+  color: #83d9f7;
+}
+.caseLinks a i {
+  font-style: normal;
+  color: var(--amber);
+}
+.caseLinks a:hover,
+.caseLinks a:focus-visible {
+  color: white;
+  background: #21608260;
+  text-decoration: underline;
+}
+.incidentList .explainer {
+  margin: 0 0 7px 49px;
+}
+.incidentList .explainer > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  min-height: 42px;
+}
+.incidentList .explainer > summary::after {
+  font-size: 19px;
+}
+.incidentList .explainer > summary strong,
+.caseLinks a strong {
+  font:
+    700 15px/1.3 Barlow,
+    sans-serif;
+}
+.incidentList .explainer > summary span {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+@media (max-width: 560px) {
+  .incidentList .explainer {
+    margin-left: 0;
+  }
+  .incidentList .explainer > summary {
+    display: grid;
+    gap: 3px;
+  }
+  .caseLinks a {
+    grid-template-columns: minmax(0, 1fr) 15px;
+    gap: 3px;
+    padding: 10px 0;
+  }
+  .caseLinks a i {
+    grid-row: 1/3;
+    grid-column: 2;
+  }
+  .explainer .labResult pre {
+    padding: 8px;
+    font-size: 11px;
   }
 }

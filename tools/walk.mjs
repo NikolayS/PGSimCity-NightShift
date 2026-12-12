@@ -4,7 +4,8 @@ import { writeFileSync } from 'node:fs'
 export async function runSequence({ send, logs, output, url }) {
   const evaluate = async (expression) => {
     const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
+    if (r.exceptionDetails)
+      throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
     return r.result.value
   }
   const sleep = (t) => new Promise((r) => setTimeout(r, t))
@@ -84,6 +85,9 @@ export async function runSequence({ send, logs, output, url }) {
       continue
     }
     assert.match(await evaluate("document.querySelector('#heading').textContent"), /restored/)
+    await evaluate("document.querySelector('.explainer summary').click()")
+    assert.match(await evaluate("document.querySelector('.explainer').innerText"), /How to verify/i)
+    await evaluate("press('Escape')")
     await evaluate("document.querySelector('#panel .primary').click();tick(20)")
     if (i === 1) {
       const checkpoint = await evaluate("localStorage.getItem('nightshift.pg.v3')")
