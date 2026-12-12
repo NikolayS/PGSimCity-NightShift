@@ -19,11 +19,21 @@ Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/
 
 [The earlier street-grid edition](https://nikolays.github.io/PGSimCity-NightShift/street/) remains playable separately. Its [source](https://github.com/NikolayS/PGSimCity-NightShift/tree/ab1d9e9) and save slot are independent.
 
+## Can I fail a mission?
+
+**The crossing** in PG19 Study is guided. Inspect a spare, choose the wrong tool or overflow the test queue as often as you like. The console explains the result and you keep your points. On the next four missions you have **4, 3, 2 and 2 chances**, shared across both stops of each mission. All 16 missions have free hints. Open **Get a hint** above the evidence.
+
+A **◆** marks a decision. A rejected decision costs one chance and 25 points. A charged rooftop relay covers one rejection. At zero chances, **Mission failed** shows what happened and gives a clue. **Retry mission** reopens the first console with the same evidence and restores the score from the start of the mission. Elapsed time and the retry count carry over. A spent relay stays spent. The campaign checkpoint is safe.
+
+Earn 75 points for the first stop and 125 for the second. A single mission scores up to 200. Your campaign saves when you advance after a completed mission. Street exercises, navigation time and boosts never reduce your score.
+
 ## Catch the rush on the way to Standby B
 
 After upgrading the subscriber in **The crossing**, press **B** or tap **Live catch-up**. Hold **R** to follow the route while you watch the orange window. Press **B** once per wave as incoming changes start to outpace apply. A burst reserves I/O for 80 simulated seconds. Using it too early leaves the end of the wave exposed. Wait too long and the backlog grows more than 9 GiB above its lowest point.
 
 The rehearsal compresses ten minutes into 24 seconds. In this exercise the subscriber can apply 360 MiB/s, or 720 MiB/s with external I/O capacity reserved. Incoming changes vary from 90 to 660 MiB/s. These are scenario assumptions. Successful runs carry their measured tail to the queue and cutover checks. A missed wave costs no points. Retry on the street or run the steady workload at the terminal. Pausing or talking to the crew freezes the rehearsal.
+
+In **A silent pager**, press **B** or tap **Pager intercept** after submitting the new alarm rule. Press again for each buffer content wait. Let cleanup and mapping pass. Catch all three content modes to unlock a block-level clue from the lab replay. Each sample stays up for three seconds. A missed sample or false alarm gives a free retry. Opening the full map pauses both street exercises.
 
 ## Your shift
 
@@ -39,9 +49,10 @@ The rehearsal compresses ten minutes into 24 seconds. In this exercise the subsc
 * **Q** or the Traffic button labels visible pods with their backend PIDs. Blue pods carry SQL requests. Green pods bring back results. Red pods hover at blocked backends. The simulation supplies query, result and buffer events. The game samples busy routes and uses illustrative flight times.
 * The upper-right counter shows the frame rate while the city is running. Press **G** or click the counter to cycle through **Auto**, **Fast** and **Ultra**. Your browser remembers the choice. Auto keeps HDR lighting, rain, bloom and street reflections, adjusts the 3D resolution under load and keeps the HUD at display resolution. Fast skips bloom and the reflected city. Ultra uses the full effects and up to 2× display scale.
 * **P** or the pause button pauses play. Escape releases the mouse or closes an open panel. Click the street to capture the mouse again. Sound defaults on after a browser gesture. The title-screen trailer plays with stereo sound and respects mute. **M** toggles sound and **F** toggles fullscreen. On touchscreens, use the left stick, swipe on the right and use the on-screen buttons.
-* Earn 75 points for a diagnosis and 125 for verified recovery. Rejected actions cost 25. Navigation time and boosts are tracked separately. Moving to the next incident saves a local checkpoint.
 
 ## PostgreSQL 19 field guide
+
+Open **PostgreSQL lab · View results** after each PG19 mission to see observations from small reproducible databases. [The verification notes](#checking-the-lessons) link each case to PostgreSQL source and explain what the tests cover.
 
 The browser uses local simulations. It never runs your SQL, connects to a database or administers a server. Backlogs, identifiers, table priorities, evidence and maintenance windows vary with the run. The numbers in the capacity exercises illustrate trade-offs. No production benchmark or zero-downtime guarantee is implied.
 
@@ -71,13 +82,27 @@ No SQL executes. The examples use PostgreSQL 18 terminology. In particular, the 
 | WAL Archive | Spot failing archive attempts and verify recovery | [Archiver statistics](https://www.postgresql.org/docs/18/monitoring-stats.html#MONITORING-PG-STAT-ARCHIVER-VIEW) |
 | Standby B | Separate WAL receipt from replay | [Recovery control functions](https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-RECOVERY-CONTROL) |
 
+## Checking the lessons
+
+[The database rehearsal](tools/rehearse.sh) runs on disposable PostgreSQL 18.7 and 19.0 clusters. These are the source references and observed results behind the PG19 debriefs.
+
+| Mission | PostgreSQL implementation | What the small test checks |
+| --- | --- | --- |
+| The crossing | [18 conversion](https://github.com/postgres/postgres/blob/REL_18_7/src/bin/pg_basebackup/pg_createsubscriber.c), [19 upgrade checks](https://github.com/postgres/postgres/blob/REL_19_0/src/bin/pg_upgrade/check.c), [sequence refresh](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/commands/subscriptioncmds.c) | The upgraded subscriber receives 64 more rows. An unlogged table stays empty. Sequence refresh rejects the PG18 publisher. An insert collides until the test transfers the source sequence state. |
+| A silent pager | [Wait events](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/utils/activity/wait_event_names.txt) | The catalogs show the old PG18 event, three PG19 content lock modes, a pin cleanup wait and a separate mapping LWLock. The layout benchmarks in the game are synthetic. |
+| The empty train | [Planner](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/optimizer/plan/subselect.c) | The three passenger filters admit 0, 0 and 9,999 rows on both versions. The cleaned and constrained PG19 fixture gives a hash anti join. A different plan can be valid on other data. |
+| The night crew | [Scheduling](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/postmaster/autovacuum.c), [parallel index work](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/commands/vacuumparallel.c) | A table with routine autovacuum disabled scores 4.7 with both work flags false. The default parallel cap is zero. The crew exercise assumes equal index costs, leader participation and no cost delays. |
+| The last swap | [REPACK](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/commands/repack.c), [worker](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/commands/repack_worker.c) | PG19 rejects a partitioned parent, a transaction block and replica identity FULL. The test watches the final lock wait, timeout and successful retry. A snapshot taken before the rewrite first reads the leaf after commit and sees zero rows. A fresh snapshot sees all 10,000. |
+
+The PG18 checks also reproduce a reader queued behind waiting DDL and examine the idle holder’s snapshot. The recovery checks use a read-only pg_resetwal preview and exercise pg_surgery on a new six-row heap with no injected corruption. The rehearsal does not attempt a forced WAL reset, a production-sized load, a PG17 upgrade or an extension-based pg_repack. Treat capacity estimates, lock durations and traffic forecasts as game inputs.
+
 ## Develop
 
 Use Node.js 22.18 or newer. Clone with `--recurse-submodules` or run `git submodule update --init --depth 1` in this checkout. Run `npm ci`, then `npm run dev`. Run `npm test`, `npm run typecheck` and `npm run build` before publication. The static build uses relative URLs. GitHub Pages serves the build and the MP4 from the root of the separate **gh-pages** branch. Keep the MP4 and the street directory when refreshing the build.
 
 The initial HTML shows Backend Row before the main bundle loads. The five segments track engine startup, district geometry, texture downloads, lighting and the first render. They indicate stages, each of which can take a different amount of time. **Reload game** appears on failure or after 15 seconds of loading. The desktop and portrait covers are WebP captures of the game's title camera with the menu hidden.
 
-The browser checks use the gated Chrome driver in the original PGSimCity checkout. Set `CHROME_BIN` to the browser executable and `PGSIMCITY` to the absolute path of the upstream submodule. The optional integration check `bash tools/rehearse.sh` uses local PostgreSQL 18 and 19 binaries (set `PG18_BIN` and `PG19_BIN` outside Apple Silicon Homebrew). It creates its own temporary socket-only primary, derives a standby, converts it with 18, upgrades it with 19, checks apply and sequence drift, prints the two query plans and tests a blocked concurrent REPACK followed by a successful retry. The fixture has 10,000 initial rows. It uses no existing data directory and removes its own test clusters on exit.
+The browser checks use the gated Chrome driver in the original PGSimCity checkout. Set `CHROME_BIN` to the browser executable and `PGSIMCITY` to the absolute path of the upstream submodule. The optional integration check `bash tools/rehearse.sh` uses local PostgreSQL 18 and 19 binaries (set `PG18_BIN` and `PG19_BIN` outside Apple Silicon Homebrew). The PG18 installation must include the pg_surgery contrib extension. It creates its own temporary socket-only primary, derives a standby, converts it with 18, upgrades it with 19, checks apply and sequence drift, prints the two query plans and tests a blocked concurrent REPACK followed by a successful retry. The fixture has 10,000 initial rows. It uses no existing data directory and removes its own test clusters on exit.
 
 With the game running on port 5173, run the following commands from this repository.
 
@@ -94,7 +119,7 @@ To test the preloader, serve the built `dist` directory with `npx vite preview` 
 
 To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
 
-Use `?pg19&surge` to exercise the optional rehearsal, including a failed run, a retry, a pause and the handoff to the queue. Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
+Use `?pg19&surge` to exercise both optional street challenges, including failures, retries, a pause, the handoff to the queue and the extra lab clue. The mission picker test deliberately loses at the second REPACK stop and checks retry and checkpoint isolation. Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
 
 ### District sounds
 

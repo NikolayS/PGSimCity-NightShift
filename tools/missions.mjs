@@ -86,7 +86,27 @@ export async function runSequence({ send, logs, output, url }) {
   await ev("hit('select',2);hit('toggle',0);hit('toggle',1);hit('build')")
   await route()
   await ev(
-    "hit('select',read('select').findIndex(b=>b.innerText.includes('fresh snapshot')));hit('timeout',150);hit('toggle',1);hit('rehearse')",
+    "hit('select',read('select').findIndex(b=>b.innerText.includes('dump holds')));hit('timeout',30);hit('rehearse')",
+  )
+  assert.match(await ev('panel.innerText'), /Last chance/)
+  await ev("panel.querySelector('summary').click()")
+  await snap('hint')
+  await ev("hit('rehearse')")
+  assert.equal(await ev('document.body.dataset.mode'), 'failed')
+  assert.match(await ev('panel.innerText'), /lock_timeout expired/)
+  await snap('failed')
+  await panelAction('Retry mission')
+  assert.equal(await ev('document.body.dataset.mode'), 'terminal')
+  assert.match(await ev('panel.innerText'), /2 chances left/)
+  assert.equal(await ev("read('build').length"), 1)
+  await snap('retry')
+  assert.ok(await ev('localStorage.getItem(slot)===fixture'))
+  await panelAction('Back to street')
+  await route()
+  await ev("hit('select',2);hit('toggle',0);hit('toggle',1);hit('build')")
+  await route()
+  await ev(
+    "hit('select',read('select').findIndex(b=>b.innerText.includes('fresh snapshot')));hit('timeout',150);hit('toggle',1);hit('rehearse');hit('report',panel.innerText.includes('before the rewrite')?1:0)",
   )
   assert.match(await ev('panel.innerText'), /200 \/ 200/)
   await snap('report')
@@ -117,6 +137,6 @@ export async function runSequence({ send, logs, output, url }) {
   assert.match(await ev('panel.innerText'), /REPACK/)
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')), logs.join('\n'))
   console.log(
-    'PG19 default, 16 missions, paused switch, single REPACK, separate score, resume and all campaigns passed',
+    'PG19 default, 16 missions, paused switch, failure, retry, single REPACK, separate score, resume and all campaigns passed',
   )
 }

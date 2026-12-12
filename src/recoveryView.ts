@@ -96,7 +96,7 @@ function surgery(r: Recovery) {
     : 'Select a physical slot to inspect the evidence. A CTID identifies one row version and can change.'
   return `<div class="instrument"><small>pg_surgery &nbsp; / &nbsp; Isolated clone ${r.discarded + 1}</small>
  <b>public.passengers · block ${r.block}</b>
- No clean copy • writes fenced • original preserved
+ No clean copy • writes fenced • original preserved<br>Inspection finishes before surgery so the scan releases its buffer pins.
  </div>
  <p>Recover the committed row. Discard only the irretrievable tuple. Both operations act blindly and can cause further corruption.</p>
  <div class="labGrid three pageSlots">${r.page.map((p, i) => key('slot', tid(i) + '<span>' + (p.state !== 'used' ? p.state : p.damage === 'none' ? 'readable' : 'inspect') + '</span>', i, p.state === 'used' && !r.spoiled, r.selected === i)).join('')}</div>
@@ -120,9 +120,9 @@ export function recoveryView(r: Recovery) {
           ? wal(r)
           : surgery(r)
   return `<div id="recovery">
-  <div class="steps">${Array.from({ length: 2 * r.list.length }, (_, i) => '<i class="' + (i < r.index * 2 + r.phase ? 'clear' : i === r.index * 2 + r.phase ? 'active' : '') + '"></i>').join('')}</div>
+  <div class="steps">${Array.from({ length: r.single ? 2 : 2 * r.list.length }, (_, i) => '<i class="' + (i < (r.single ? 0 : r.index * 2) + r.phase ? 'clear' : i === (r.single ? 0 : r.index * 2) + r.phase ? 'active' : '') + '"></i>').join('')}</div>
   ${body}
-  ${r.error ? '<p class="note" role="alert">' + (r.shielded ? 'Relay used · ' : '−25 · ') + r.error + '</p>' : ''}
+  ${r.error ? '<p class="note" role="alert">' + (r.freePreview ? 'Free preview · ' : r.pg19 && r.index === 0 ? 'Try again · ' : r.shielded ? 'Relay used · ' : '−25 · ') + r.error + '</p>' : ''}
   <div class="meta">${r.pg19 ? 'PG19 simulation' : r.rush ? 'Workload model' : r.index === 0 ? 'PGSimCity restore drill' : 'PG18 simulation'} · No live database · ${r.score} pts</div>
  </div>`
 }
@@ -139,8 +139,9 @@ function rushView(r: Recovery) {
   if (r.index === 0) {
     const w = waits[m.round]
     return (
-      `<small>Pressure wave ${m.round + 1} / 5 &nbsp; · &nbsp; ${w.event}</small><pre>${w.trace}</pre><p>${w.clue}</p>` +
-      w.options.map((label, i) => key('respond', label, i)).join('')
+      `<small>PG18 · Pressure wave ${m.round + 1} / 5 &nbsp; · &nbsp; ${w.event}</small><pre>${w.trace}</pre><p>${w.clue}</p>` +
+      w.options.map((label, i) => key('respond', label, i)).join('') +
+      (m.round ? '<p class="hint">Last wave · ' + waits[m.round - 1].why + '</p>' : '')
     )
   }
   if (r.index === 1 && !r.phase) {
@@ -148,17 +149,17 @@ function rushView(r: Recovery) {
       instrument(
         'PG18 / orders · 100M rows',
         '5,000 dead versions per second',
-        'No pinned snapshots · autovacuum on',
+        'No pinned snapshots · autovacuum on · 60 s cleaning cycle',
       ) +
-      '<p>Choose a table-level scale factor. Aim for eligibility in 60–140 seconds from clean. Assume stable reltuples and no inserts.</p><pre>Trigger = 50 + scale factor × 100M\nVacuum cap = 100M · strict excess</pre>' +
+      '<p>Choose a table-level scale factor. Aim for eligibility in 60–140 seconds from clean. Assume stable reltuples and no inserts.</p><pre>Trigger = 50 + scale factor × 100M\nCap = 100M dead rows · must exceed threshold</pre>' +
       picks('factor', factors.map(String), m.factor) +
       '<p class="hint">' +
       (m.factor < 0
         ? 'Select a factor to preview the threshold.'
         : m.limit.toLocaleString('en-US') +
           ' rows · ' +
-          m.trigger.toFixed(2) +
-          ' s until eligible. Actual scheduling also depends on workers.') +
+          Math.ceil(m.trigger) +
+          ' s to eligibility (rounded up). Worker scheduling may be later.') +
       '</p>' +
       key('tune', 'Apply to orders and monitor', -1, m.factor >= 0)
     )
@@ -183,11 +184,11 @@ function rushView(r: Recovery) {
           key('vacuum', 'Use ordinary VACUUM instead'),
         '<p>Setup lock released. Writes continue while a trigger logs changes and the shadow table is built.</p>' +
           key('wait', 'Finish copying, rebuild indexes and catch up'),
-        '<p>A report holds AccessShareLock. The change log is almost empty. Pick the safe swap window.</p>' +
-          key('swap', 'Attempt the swap now') +
-          key('retry', 'Let the report finish and replay the tail'),
+        '<p>pg_repack is requesting its final lock. A report holds AccessShareLock for another 3 s. The no-kill wait budget is 10 s. Predict the outcome.</p>' +
+          key('swap', 'It swaps immediately') +
+          key('retry', 'It waits for the report, then replays the tail'),
         '<p>The report exited within the wait budget. The change log has drained.</p>' +
-          key('swap', 'Swap, clean up and verify the new table'),
+          key('swap', 'Verify the automatic swap, cleanup and row checks'),
       ][m.repack]
     )
   }
@@ -218,7 +219,10 @@ function rushView(r: Recovery) {
       '<p class="hint">' +
       (m.rate < 0
         ? 'Select measured throughput.'
-        : (m.copy.seconds / 3600).toFixed(2) + ' h copy · ' + m.copy.retained.toFixed(2) + ' TiB retained') +
+        : (m.copy.seconds / 3600).toFixed(2) +
+          ' h copy · ' +
+          m.copy.retained.toFixed(2) +
+          ' TiB retained') +
       '</p>' +
       key('copy', 'Seed green while blue serves orders', -1, m.rate >= 0)
     )
@@ -269,9 +273,13 @@ function rushView(r: Recovery) {
     instrument(
       'Cutover rehearsal · virtual time paused',
       'Blue fenced · last commit visible on green',
-      m.migration === 4 ? 'Order sequence · blue 94032 / green 120' : 'Sequence synced · data checks passed',
+      m.migration === 4
+        ? 'bigint · last_value · is_called true · CACHE 1<br>Blue ' +
+            m.blueSequence.toLocaleString('en-US') +
+            ' / green 5,000,000,000'
+        : 'Sequence synced · data checks passed',
     ) +
-    '<p>Order IDs use a sequence. The gateway can still abort to blue until green accepts writes.</p>' +
+    '<p>Order IDs use a sequence. Green apply is stopped after the marker. Blue can resume before Green accepts writes.</p>' +
     key('sync', 'Synchronize sequence state and verify green', -1, m.migration === 4) +
     key('switch', 'Execute rehearsed cutover and drain queue')
   )

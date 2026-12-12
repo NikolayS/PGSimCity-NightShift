@@ -102,7 +102,7 @@ export class Shift {
   get dispatch() {
     if (this.targetId === 5)
       return (
-        'pg_blocking_pids returned ' +
+        'The blocker PID maps to ' +
         this.target.area +
         '. Follow the signs to its original console. The owner has approved rollback.'
       )
@@ -136,6 +136,8 @@ export class Shift {
         'Oldest snapshot   ' +
         Math.round(s.oldestSnapshotAge) +
         ' model s\nCleanup horizon   ' +
+        s.xminHorizon +
+        '\nAfter SELECT      REPEATABLE READ\nbackend_xmin      ' +
         s.xminHorizon +
         '\nState             idle in transaction'
     } else
@@ -284,6 +286,8 @@ export class Shift {
               Math.round(s.oldestSnapshotAge) +
               ' model s\nCleanup horizon   ' +
               s.xminHorizon +
+              '\nAfter SELECT      REPEATABLE READ\nbackend_xmin      ' +
+              s.xminHorizon +
               '\nState             idle in transaction',
             options: [
               ['Run ANALYZE', 'Statistics collection cannot end another session’s transaction.'],
@@ -298,11 +302,11 @@ export class Shift {
         this.alarm = count(s.workMem.tempFiles) + ' temp files'
         this.steps = [
           {
-            prompt: 'Which resource limit causes both nodes to spill in this fixed plan?',
+            prompt: 'Which limit makes both nodes in the example plan spill?',
             evidence:
               'work_mem = ' +
               s.knobs.workMem +
-              'MB   /   hash_mem_multiplier = 2\nSort needs 3 MiB   /   HashAggregate needs 6 MiB\nTemporary writes so far   ' +
+              'MB   /   hash_mem_multiplier = 2\nExample · sort 3 MiB / hash 6 MiB\nMixed workload · total temporary writes   ' +
               mib(s.workMem.tempBytes),
             options: [
               [
@@ -317,7 +321,7 @@ export class Shift {
             prompt:
               'For the next run in an explicit transaction, test the smallest listed budget that avoids spills. Keep the change local to the transaction.',
             evidence:
-              'One sort   3 MiB   /   one hash   6 MiB\nEach hash can use 2 × work_mem\nConcurrent operations can multiply the total.',
+              'Example · sort 3 MiB / hash 6 MiB\nEach hash can use 2 × work_mem\nTrial totals include two-hash plans too.',
             options: [
               ["SET LOCAL work_mem = '4MB';"],
               [
@@ -483,11 +487,18 @@ export class Shift {
     }
     return true
   }
+  get labIssue() {
+    if (!this.inLab || !this.lab) return ''
+    if (this.lab.files) return 'The plan is still spilling. Test a higher budget.'
+    return this.lab.mb !== 4
+      ? 'That works, but a smaller budget avoids spills too. Try a lower setting.'
+      : ''
+  }
   respond(i: number) {
     const option = this.step?.options[i]
     if (!option || this.needSample) return false
-    if (this.inLab && i === 0 && (!this.lab || this.lab.mb !== 4 || this.lab.files !== 0)) return false
-    if (option[1]) {
+    if (this.inLab && i === 0 && !this.lab) return false
+    if (option[1] || (i === 0 && this.labIssue)) {
       this.misses++
       return false
     }

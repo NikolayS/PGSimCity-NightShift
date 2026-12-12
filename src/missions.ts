@@ -106,6 +106,7 @@ export function checkpoint(key: Campaign) {
       seed: number
       seconds: number
       pulses: number
+      retries: number
       misses: number
       discarded: number
       restored: string[]

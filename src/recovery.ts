@@ -110,6 +110,7 @@ export class Recovery {
   spoiled = false
   discarded = 0
   shielded = false
+  freePreview = false
   constructor(
     public index = 0,
     readonly seed = Math.floor(Math.random() * 65536),
@@ -216,6 +217,7 @@ export class Recovery {
   act(action: string, n = -1): boolean {
     if (this.done || this.recovered || !Number.isInteger(n)) return false
     this.error = ''
+    this.freePreview = false
     if (this.rush || this.pg19) {
       const engine = this.pg19 ? this.study : this.ops
       const result = engine.run(this.index, this.phase, action, n)
@@ -298,14 +300,13 @@ export class Recovery {
       const host = tools[this.host]
       if (!host) return false
       if (action === 'dry') {
-        if (!host.copy)
-          return this.fail(
-            'The original is sealed as evidence. Rehearse the entire procedure on an isolated copy.',
-          )
-        if (host.version !== 18)
-          return this.fail(
-            'pg_resetwal must match the cluster’s major version. This PG18 copy needs the PG18 utility.',
-          )
+        if (!host.copy || host.version !== 18) {
+          this.freePreview = true
+          this.error = !host.copy
+            ? 'The original is sealed as evidence. Rehearse the entire procedure on an isolated copy.'
+            : 'pg_resetwal must match the cluster’s major version. This PG18 copy needs the PG18 utility.'
+          return false
+        }
         this.reviewed = true
         return true
       }

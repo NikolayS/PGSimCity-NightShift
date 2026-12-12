@@ -4,7 +4,8 @@ import { writeFileSync } from 'node:fs'
 export async function runSequence({ send, logs, output, url }) {
   const ev = async (expression) => {
     const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+    if (r.exceptionDetails)
+      throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
     return r.result.value
   }
   const wait = (t) => new Promise((resolve) => setTimeout(resolve, t))
@@ -76,6 +77,25 @@ export async function runSequence({ send, logs, output, url }) {
       assert.equal(await ev('fieldRun.dataset.status'), 'won')
       await snap('won')
     }
+    if (field && stop === 3) {
+      assert.equal(await ev('fieldRun.hidden'), false)
+      await ev("press('KeyB');tick(40)")
+      await snap('scanner')
+      await ev('for(let i=0;i<110;i++)tick(100)')
+      assert.equal(await ev('fieldRun.dataset.status'), 'lost')
+      await ev('fieldRun.click();tick(20)')
+      for (let i = 0; i < 6; i++) {
+        const state = await ev(`(()=>{
+          if(/Buffer(ShareExclusive|Shared|Exclusive)/.test(fieldRun.innerText))press('KeyB')
+          for(let k=0;k<30;k++)tick(100)
+          return fieldRun.dataset.status
+        })()`)
+        if (state === 'won') break
+        assert.equal(state, 'running')
+      }
+      assert.equal(await ev('fieldRun.dataset.status'), 'won')
+      await snap('unlocked')
+    }
     let done = false
     for (let j = 0; j < 35 && !done; j++)
       done = await ev(`(()=>{for(let k=0;k<22&&document.querySelector('#use').hidden;k++){
@@ -96,16 +116,25 @@ export async function runSequence({ send, logs, output, url }) {
         "hit('select',read('select').findIndex(b=>b.innerText.includes('physical · 7D2')));hit('toggle',0);hit('convert',18);hit('toggle',1);hit('toggle',2);hit('upgrade')",
         "hit('rate',360);hit('apply');hit('queue',15000);hit('fence');hit('sync');hit('route')",
         "for(const i of [0,1,3])hit('toggle',i);hit('wire')",
-        "hit('select',read('select').findIndex(b=>/[56]\\d waits/.test(b.innerText)));hit('trace');hit('select',1);hit('test');hit('deploy')",
+        "hit('select',read('select').findIndex(b=>/[56]\\d waits/.test(b.innerText)));hit('trace');for(let i=0;i<3;i++){hit('select',i);hit('test')} hit('select',read('select').findIndex(b=>+b.innerText.match(/([0-9]+) ms/)[1]<=25 && +b.innerText.match(/([0-9.]+) WAL/)[1]<=0.4));hit('deploy')",
         "hit('query',0);hit('query',2);hit('release')",
         "hit('explain');hit('toggle',1);hit('explain');hit('plan')",
-        "for(const name of ['orders','passes']){hit('select',read('select').findIndex(b=>b.innerText.includes(name)));hit('dispatch')}",
+        "for(let i=0;i<2;i++){const scores=read('select').map(b=>b.disabled||b.innerText.includes('disabled')?0:+b.innerText.match(/· ([0-9.]+)/)[1]);hit('select',scores.indexOf(Math.max(...scores)));hit('dispatch')}",
         "hit('select',2);hit('bench');hit('allocate')",
         "hit('select',2);hit('toggle',0);hit('toggle',1);hit('build')",
-        "hit('select',read('select').findIndex(b=>b.innerText.includes('fresh snapshot')));hit('timeout',150);hit('toggle',1);hit('rehearse')",
+        "hit('select',read('select').findIndex(b=>b.innerText.includes('fresh snapshot')));hit('timeout',150);hit('toggle',1);hit('rehearse');hit('report',panel.innerText.includes('before the rewrite')?1:0)",
       ]
       if (field && stop === 1)
         steps[stop] = "hit('acceptRun');hit('queue',15000);hit('fence');hit('sync');hit('route')"
+      if (stop === 0) {
+        await ev(
+          "hit('select',read('select').findIndex(b=>b.innerText.includes('physical · 7D2')));hit('toggle',0);hit('convert',19)",
+        )
+        assert.match(await ev("panel.querySelector('.note').innerText"), /Try again/)
+        await snap('guidance')
+        await ev("hit('toggle',0)")
+      }
+      if (stop === 3 && field) assert.match(await ev('panel.innerText'), /Radio bonus/)
       await ev(steps[stop])
     } else if (rush) {
       const moves = [
@@ -152,6 +181,11 @@ export async function runSequence({ send, logs, output, url }) {
     }
     if (stop % 2 === 1) {
       assert.match(await ev('heading.textContent'), /Drill passed/)
+      if (study) {
+        await ev("panel.querySelector('.labResult summary').click()")
+        assert.match(await ev("panel.querySelector('.labResult').innerText"), /18.7 and 19.0/)
+        if (stop === 9) await snap('evidence')
+      }
       await ev("panel.querySelector('.primary').click();tick(16)")
       if (stop === 1) {
         await send('Page.reload')

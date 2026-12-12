@@ -1,6 +1,8 @@
 import type { Loader } from './boot'
 import { cast, linesFor, script, type Campaign } from './dialogue'
 import { campaigns, checkpoint, initialCampaign, makeRun } from './missions'
+import { labResult } from './studyView'
+import { Attempt, advice, graded, guide } from './attempt'
 import { missionBoard } from './missionBoard'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -61,6 +63,10 @@ function campaignSettings(campaign: Campaign) {
 }
 let { campaign, pg19, rush, advanced, saved, total, routeName } = campaignSettings(initialCampaign(search))
 let shift: Shift | Recovery = makeRun(campaign)
+let attempt = new Attempt(campaign, shift)
+let retries = 0
+let firstConsole: typeof player | undefined
+let failure = ''
 const climb = new Climb()
 document.title = routeName + ' • PGSimCity Night Shift'
 if (!pg19) {
@@ -104,25 +110,68 @@ let broadcast = ''
 const fieldButton = el('fieldRun') as HTMLButtonElement
 const field = fieldDisplay(fieldButton)
 function rehearsal() {
-  return shift instanceof Recovery && shift.pg19 && !shift.index && shift.phase === 1 && !shift.study.step
-    ? shift.study.surge
-    : undefined
+  if (!(shift instanceof Recovery) || !shift.pg19 || shift.phase !== 1 || shift.study.step) return
+  if (shift.index === 0) return shift.study.surge
+  if (shift.index === 1) return shift.study.scanner
 }
 function reserve() {
-  if (mode !== 'play' || !rehearsal()?.press()) return
+  if (mode !== 'play' || wide) return
+  const run = rehearsal()
+  if (!run?.press()) return
   brief = 0
   stopVoice()
-  chime([392, 587])
+  chime(run.state === 'lost' ? [233, 185] : run.state === 'won' ? [330, 495, 660, 831] : [392, 587])
 }
 fieldButton.onclick = reserve
 function saveAttempt(misses: number) {
-  if (relay === 1 && shift.misses > misses) {
-    shift.misses = misses
-    relay = 2
-    chime([880, 590])
-    return true
-  }
-  return false
+  if (!attempt.protect(misses, relay === 1)) return false
+  relay = 2
+  chime([880, 590])
+  return true
+}
+function endAttempt(reason: string) {
+  failure = reason
+  setMode('failed')
+  const tip = advice(campaign, shift.index, shift.phase)
+  modal(
+    'Mission failed',
+    routeName + ' / ' + shift.current.name,
+    '<div class="postmortem"><small>Last decision · ' +
+      shift.target.area +
+      '</small><p>' +
+      reason +
+      '</p></div>' +
+      '<p><strong>Next try</strong> · ' +
+      tip +
+      '</p><div class="meta">All ' +
+      attempt.limit +
+      ' chances used. Retry at the first console with the same evidence. Earlier missions and points stay safe.</div>',
+    [
+      ['Retry mission', retryMission],
+      ['Choose mission', chooseMission],
+    ],
+  )
+}
+function retryMission() {
+  retries++
+  shift = attempt.retry()
+  attempt = new Attempt(campaign, shift)
+  climb.reset()
+  Object.assign(player, firstConsole)
+  leg = routeId = -1
+  mapDirty = true
+  broadcast = ''
+  brief = 0
+  city.path.reset()
+  for (const station of city.stations) station.assign('', '')
+  if (advanced)
+    city.stations[shift.targetId].assign(
+      shift.current.name + ' / ' + shift.alarm,
+      zero(shift.index + 1) + 'A',
+    )
+  // Restore the opening console and its street position, even after failing at stop two.
+  Object.assign(departure, player)
+  terminal()
 }
 function leaveTalk() {
   stopVoice()
@@ -200,6 +249,7 @@ function save() {
         saved,
         JSON.stringify({
           index: shift.index,
+          retries,
           pulses,
           relay,
           misses: shift.misses,
@@ -217,6 +267,7 @@ function load() {
   try {
     const s = checkpoint(campaign)
     if (!s) return
+    retries = Number.isSafeInteger(s.retries) && s.retries >= 0 ? s.retries : 0
     relay = [1, 2].includes(s.relay) ? s.relay : 0
     pulses = Number.isInteger(s.pulses) ? s.pulses : 0
     if (advanced) {
@@ -257,6 +308,10 @@ function setMode(next: string) {
     if (document.pointerLockElement) document.exitPointerLock()
   }
   if (mode === 'play') {
+    if (attempt.run !== shift || attempt.index !== shift.index) {
+      attempt = new Attempt(campaign, shift)
+      firstConsole = undefined
+    }
     const clip = linesFor(0, campaign, shift.index, shift.phase, false)[3]
     const announce = clip !== broadcast
     if (announce) {
@@ -275,7 +330,7 @@ function setMode(next: string) {
       (pg19 ? 'PG19 ' : rush ? 'Rush Hour ' : advanced ? 'Recovery ' : 'Incident ') +
       zero(shift.index + 1) +
       (shift.single ? ' · Single' : ' / ' + zero(total))
-    el('go').textContent = 'Reach ' + shift.target.area
+    el('go').textContent = (attempt.guided && !mobile ? 'Hold R to reach ' : 'Reach ') + shift.target.area
     if (announce)
       el('brief').innerHTML =
         '<small>Mara &nbsp; // &nbsp; Dispatch &nbsp; · &nbsp; ' +
@@ -331,7 +386,9 @@ function pause() {
       '</p><p>' +
       (shift.single ? 'Single mission · ' : shift.count + ' of ' + total + ' incidents resolved · ') +
       shift.score +
-      ' points</p><div id="audioLayers" role="group" aria-label="Sound layers"></div>',
+      ' points · ' +
+      attempt.label +
+      '</p><div id="audioLayers" role="group" aria-label="Sound layers"></div>',
     [
       ['Resume', resume],
       ['Choose mission', () => chooseMission()],
@@ -395,10 +452,11 @@ function help() {
     <p>Choose mission on the title screen or press P during play. Start a full campaign or pick one mission for a separate score out of 200. Single missions leave your campaign checkpoint intact.</p>
     <p>Follow the gold route. Tap the map or press Tab for an overview. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
-    ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p>' : ''}
+    ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second mission, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
     <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
-    <p>Diagnose each incident, then restore service. Each recovery is worth 200 points. A rejected action costs 25. Campaign progress saves after each recovery.</p>
+    <p>The opening PG19 mission is free to retry. Elsewhere, ◆ marks a decision. A rejected decision costs one chance and 25 points. Both consoles share the mission budget. Hints, previews and optional street exercises are free. The rooftop relay protects one decision.</p>
+    <p>At zero chances the mission ends. Retry from its first console with the same evidence and your earlier score. Each mission earns up to 200 points. Campaign progress saves after each completed mission.</p>
     <div class="meta">PGSimCity · ${pg19 ? 'PostgreSQL 19 study' : 'PostgreSQL 18 model'} · No SQL execution</div>`,
     [['Got it', back]],
   )
@@ -422,6 +480,7 @@ function startRun(key: Campaign, mission?: number, restore = true) {
   leg = -1
   city.path.reset()
   pulses = 0
+  retries = 0
   returning = false
   Object.assign(player, { ...spawn, floor: 0, height: 0, velocity: 0, stride: 0 })
   player.floor = city.floor(player.x, player.z)
@@ -443,6 +502,7 @@ function chooseMission() {
   const live = paused && !shift.single ? campaign : undefined
   function back() {
     if (paused) pause()
+    else if (origin === 'failed') endAttempt(failure)
     else if (origin === 'complete') finish()
     else if (origin === 'terminal') terminal()
     else {
@@ -483,6 +543,16 @@ function chooseMission() {
   }
   show(campaign)
 }
+function tally(n: number, singular: string, plural = singular + 's') {
+  return n + ' ' + (n === 1 ? singular : plural)
+}
+function runTotals() {
+  return [
+    tally(shift.misses, 'penalty', 'penalties'),
+    tally(retries, 'retry', 'retries'),
+    tally(pulses, 'boost'),
+  ].join(' · ')
+}
 function singleReport(result: string) {
   modal(
     'Mission complete',
@@ -495,6 +565,8 @@ function singleReport(result: string) {
       result +
       '<div class="meta">Single mission · ' +
       timer() +
+      ' · ' +
+      tally(retries, 'retry', 'retries') +
       ' · Campaign unchanged</div>',
     [
       ['Choose mission', () => chooseMission()],
@@ -509,15 +581,13 @@ function finish() {
     modal(
       'City on 19',
       'PostgreSQL 19 &nbsp; / &nbsp; ' + timer(),
-      '<p>The first morning train has left. Green is serving the city, the pager sees every buffer mode, and the passenger audit is clean.</p><h3>' +
+      '<p>The first morning train has left. Green is serving the city, the pager tracks all three buffer content lock modes, and the passenger audit is clean.</p><h3>' +
         shift.score +
         ' / 1000 points</h3><pre>' +
         chapters.map((c) => '✓ ' + c.name + '   ·   ' + c.alarm).join('\n') +
         '</pre><p>' +
-        shift.misses +
-        ' rejected actions · ' +
-        pulses +
-        ' boosts</p>',
+        runTotals() +
+        '</p>',
       [
         ['Choose mission', () => chooseMission()],
         ['New run', fresh],
@@ -532,13 +602,13 @@ function finish() {
       (rush ? 'Rush Hour' : 'Recovery Lab') + ' &nbsp; / &nbsp; ' + timer(),
       rush
         ? `<p>Five contention waves cleared. Cleanup complete. The simulated 50 TiB upgrade reached PostgreSQL 18 with zero rejected requests.</p><h3>${shift.score} / 600 points</h3><pre>${shift.ops.pending} orders queued · ${Math.ceil(shift.ops.fence * 1000)} ms write fence
-${shift.misses} rejected actions · ${pulses} boosts</pre>`
+${runTotals()}</pre>`
         : `<p>All three drills passed. The evidence is sealed and both salvage clones are offline.</p>
     <h3>${shift.score} / 600 points</h3>
     <pre>✓ Backup    Corrupt copy isolated
 ✓ WAL       4 receipts reconciled
 ✓ Heap      6 unique bookings</pre>
-    <p>${shift.misses} rejected actions · ${shift.discarded} discarded clones · ${pulses} boosts</p>`,
+    <p>${runTotals()} · ${tally(shift.discarded, 'discarded clone')}</p>`,
       [
         ['Choose mission', () => chooseMission()],
         ['New evidence', fresh],
@@ -552,7 +622,7 @@ ${shift.misses} rejected actions · ${pulses} boosts</pre>`
     'City online',
     'Shift complete &nbsp; / &nbsp; ' + timer(),
     `<p>All five model checks passed. The last train is on the board.</p>
-  <h3>${shift.score} / 1000 points</h3><p>${shift.misses} rejected action${shift.misses === 1 ? '' : 's'} · ${pulses} boost${pulses === 1 ? '' : 's'}</p>
+  <h3>${shift.score} / 1000 points</h3><p>${runTotals()}</p>
   <pre>${cases.map((c, i) => '✓ ' + c.area.padEnd(18) + results[i]).join('\n')}</pre>`,
     [
       ['Choose mission', () => chooseMission()],
@@ -585,7 +655,7 @@ function debrief(r: Recovery) {
           ['19/functions-subquery.html', 'NULL semantics'],
         ],
         [
-          ['19/monitoring-stats.html#MONITORING-PG-STAT-AUTOVACUUM-SCORES', 'Scores'],
+          ['19/monitoring-stats.html#MONITORING-PG-STAT-AUTOVACUUM-SCORES-VIEW', 'Scores'],
           ['19/runtime-config-vacuum.html', 'Worker limits'],
         ],
         [
@@ -612,6 +682,7 @@ function debrief(r: Recovery) {
           [['18/pgsurgery.html', 'pg_surgery warnings']],
         ]
   return (
+    (r.pg19 ? labResult(r.index) : '') +
     '<div class="sources">' +
     links[r.index]
       .map(
@@ -659,7 +730,7 @@ function recoveryTerminal(r: Recovery) {
   modal(
     r.current.name,
     zero(r.index + 1) + ' &nbsp; / &nbsp; ' + r.target.area + ' &nbsp; / &nbsp; ' + r.alarm,
-    recoveryView(r),
+    guide(attempt, relay === 1) + recoveryView(r),
     [
       [
         'Back to street',
@@ -671,12 +742,14 @@ function recoveryTerminal(r: Recovery) {
     ],
   )
   panel.querySelectorAll<HTMLButtonElement>('[data-op]').forEach((btn) => {
+    if (graded(attempt, btn.dataset.op!)) btn.classList.add('decision')
     btn.onclick = () => {
       const before = r.targetId
       const misses = r.misses
       const ok = r.act(btn.dataset.op!, Number(btn.dataset.n))
       r.shielded = saveAttempt(misses)
       chime(!ok ? [196, 147] : r.recovered ? [330, 495, 660, 990] : [392, 523])
+      if (attempt.failed) return endAttempt(r.error)
       if (before !== r.targetId) resume()
       else {
         recoveryTerminal(r)
@@ -692,6 +765,8 @@ function recoveryTerminal(r: Recovery) {
   if (r.error) panel.querySelector('.note')?.scrollIntoView({ block: 'nearest' })
 }
 function terminal(reason = '', wrong = -1, protectedAttempt = false) {
+  if (attempt.failed) return endAttempt(reason)
+  if (!shift.phase && !firstConsole) firstConsole = { ...player }
   setMode('terminal')
   if (shift instanceof Recovery) return recoveryTerminal(shift)
   const c = shift.current
@@ -760,9 +835,9 @@ function terminal(reason = '', wrong = -1, protectedAttempt = false) {
       ' &nbsp; / &nbsp; ' +
       (shift.phase ? '02 Restore' : '01 Diagnose'),
     `
-    <pre>${step.evidence}</pre><p>${sample ? 'The first reading is in. Take a second sample to see which values moved.' : step.prompt}</p>
+    ${guide(attempt, relay === 1)}<pre>${step.evidence}</pre><p>${sample ? 'The first reading is in. Take a second sample to see which values moved.' : step.prompt}</p>
     ${controls}
-    ${sample ? '' : step.options.map(([name], i) => '<button class="option ' + (i === wrong ? 'rejected' : '') + '"><kbd>' + (i + 1) + '</kbd><span>' + (lab ? name.replace('4MB', (currentShift.lab?.mb ?? 1) + 'MB') : name) + '</span></button>').join('')}
+    ${sample ? '' : step.options.map(([name], i) => '<button class="option decision ' + (i === wrong ? 'rejected' : '') + '"><kbd>' + (i + 1) + '</kbd><span>' + (lab ? name.replace('4MB', (currentShift.lab?.mb ?? 1) + 'MB') : name) + '</span></button>').join('')}
     ${reason ? '<p class="note" role="alert">' + (protectedAttempt ? 'Relay used · ' : '−25 · ') + reason + '</p>' : ''}
     <div class="meta">PGSimCity model · ${shift.score} pts · ${shift.phase ? 'Diagnosis +75' : 'Select an action'}</div>`,
     [
@@ -798,23 +873,12 @@ function terminal(reason = '', wrong = -1, protectedAttempt = false) {
 function choose(i: number) {
   if (mode !== 'terminal' || shift.recovered || shift instanceof Recovery) return
   if (shift.needSample) return
-  if (shift.inLab && i === 0 && (!shift.lab || shift.lab.files || shift.lab.mb > 4)) {
-    if (!shift.lab) {
-      el('result').textContent = 'Choose a budget above to run a 12-second test first.'
-      return
-    }
-    const old = shift.misses++
-    terminal(
-      shift.lab.files
-        ? 'The plan is still spilling. Test a higher budget.'
-        : 'That works, but a smaller budget avoids spills too. Try a lower setting.',
-      0,
-      saveAttempt(old),
-    )
+  if (shift.inLab && i === 0 && !shift.lab) {
+    el('result').textContent = 'Choose a budget above to run a 12-second test first.'
     return
   }
   const oldTarget = shift.targetId
-  const reason = shift.step.options[i]?.[1]
+  const reason = (i === 0 && shift.labIssue) || shift.step.options[i]?.[1]
   const misses = shift.misses
   if (shift.respond(i)) {
     chime(shift.recovered ? [330, 495, 660, 990] : [392, 523])
@@ -935,7 +999,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'Tab' && !el('overlay').hidden) {
-    const buttons = panel.querySelectorAll<HTMLElement>('button:enabled, a[href], video')
+    const buttons = panel.querySelectorAll<HTMLElement>('summary, button:enabled, a[href], video')
     if (e.shiftKey && document.activeElement === buttons[0]) {
       e.preventDefault()
       buttons[buttons.length - 1].focus()
@@ -971,6 +1035,7 @@ addEventListener('keydown', (e) => {
       el('closeBoard').click()
       return
     }
+    if (mode === 'failed') return
     if (mode === 'switch') {
       panel.querySelector<HTMLButtonElement>('button:last-child')?.click()
       return
@@ -1073,7 +1138,7 @@ el('guide').onlostpointercapture = () => (steering = false)
 function simulate(dt: number) {
   const p = player
   shift.seconds += dt
-  rehearsal()?.advance(dt)
+  if (!wide) rehearsal()?.advance(dt)
   brief -= dt
   p.yaw += (down('ArrowLeft') - down('ArrowRight')) * dt * 2.1
   const dx = down('KeyD') - down('KeyA') + mx,

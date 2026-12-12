@@ -1,3 +1,4 @@
+import { Scanner } from './scanner'
 import type { Surge } from './surge'
 import { chime } from './sound'
 
@@ -11,10 +12,39 @@ export function fieldDisplay(button: HTMLButtonElement) {
   let high = false
   let outcome = ''
 
-  function update(run: Surge | undefined, hide: boolean) {
+  function update(run: Surge | Scanner | undefined, hide: boolean) {
     const hidden = hide || !run
     if (hidden !== button.hidden) button.hidden = hidden
     if (!run || hide) return
+    if (run instanceof Scanner) {
+      const active = run.state === 'running'
+      if (active) marker.style.left = (100 * run.elapsed) / run.interval + '%'
+      const key = ['radio', run.seed, run.state, run.position, run.marked].join('/')
+      if (last === key) return
+      last = key
+      track.hidden = !active
+      button.dataset.status = run.state
+      button.disabled = run.state === 'won' || (active && run.marked)
+      if (active) {
+        track.style.setProperty('--width', '0%')
+        readout.textContent = run.name
+        action.textContent = run.marked ? '✓ Tagged' : 'B · Tag'
+        note.textContent = run.tags + '/3 · Tag content waits. Skip cleanup and mapping.'
+      } else if (run.state === 'idle') {
+        readout.textContent = 'Pager intercept · Optional'
+        action.textContent = 'B · Listen'
+        note.textContent = 'Tag three content waits to unlock a debug trace.'
+      } else if (run.state === 'lost') {
+        readout.textContent = 'Signal lost · Free retry'
+        action.textContent = 'B · Retry'
+        note.textContent = run.reason
+      } else {
+        readout.textContent = 'Trace unlocked'
+        action.textContent = '✓ 3/3'
+        note.textContent = 'Lab replay links the writers to block ' + run.block + '.'
+      }
+      return
+    }
     const { state, elapsed, spent, wave, left } = run
     const key = [state, elapsed, spent].join('/')
     if (key === last) return

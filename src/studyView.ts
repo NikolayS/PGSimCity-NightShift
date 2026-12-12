@@ -1,4 +1,23 @@
-import { filters, windows, Study } from './study'
+import { filters } from './scanner'
+import { windows, Study } from './study'
+const fmt = (n: number) => n.toLocaleString('en-US')
+function handoff(step: number) {
+  return (
+    '<div class="handoff" aria-label="Upgrade progress">' +
+    ['Find spare', 'Upgrade', 'Catch up', 'Switch']
+      .map(
+        (name, i) =>
+          '<span class="' +
+          (i === step ? 'now' : i < step ? 'past' : '') +
+          '">' +
+          (i < step ? '✓ ' : String(i + 1) + ' · ') +
+          name +
+          '</span>',
+      )
+      .join('') +
+    '</div>'
+  )
+}
 function timeline(s: Study) {
   if (s.choice < 0 || !s.step || s.conflict === 0) return ''
   const wait = Math.min(s.lockWait, s.rate || Infinity),
@@ -35,36 +54,53 @@ export function studyView(s: Study, job: number, phase: number) {
   const selected = s.choice >= 0
   switch (job * 2 + phase) {
     case 0:
-      if (!s.step)
+      if (!s.step) {
+        const spare = selected ? s.targets[s.choice] : ''
         return (
+          handoff(0) +
           panel(
-            'Blue • 50 TiB / 45,000 TPS',
-            'PG18 · system ID 7D2 · wal_level logical',
-            '1 DB • slots, senders & workers checked • keys on all tables • no large objects',
+            'Blue · ticket sales open · 45,000 orders/s',
+            'PG18 · physical source · ID 7D2',
+            'Copying 50 TiB would miss the deadline. Find a stopped spare that already has Blue’s rows. IDs shown as short labels.',
           ) +
-          prompt(
-            'Keep blue serving. Choose a stopped spare and a pg_createsubscriber version. No time for a new copy.',
-          ) +
+          prompt('Match the major version and system ID. Pick a spare to inspect it for free.') +
           pick(
             s.targets.map((x, i) => 'Spare ' + (i + 1) + '<span>' + x + '</span>'),
             true,
           ) +
-          toggles(['Freeze DDL on both sides'])[0] +
-          row([18, 19].map((v) => key('convert', 'Convert with ' + v, v, selected)))
+          (!selected
+            ? ''
+            : !s.matchedSpare
+              ? '<p class="reading mismatch">' +
+                (spare.includes('empty')
+                  ? 'Empty cluster. A newer version cannot supply Blue’s missing rows.'
+                  : 'Different system ID. This standby belongs to another cluster.') +
+                ' Try another spare.</p>'
+              : '<p class="reading">Same source. Keep orders flowing but freeze schema changes. Logical replication won’t carry DDL.</p>' +
+                toggles(['Freeze DDL on Blue and keep Green in sync'])[0] +
+                (s.flags & 1
+                  ? prompt(
+                      'pg_createsubscriber converts the spare into a logical subscriber. Match the tool to both servers.',
+                    ) + row([18, 19].map((v) => key('convert', 'Convert with ' + v, v)))
+                  : ''))
         )
+      }
       return (
+        handoff(1) +
         panel(
-          'Green • logical subscriber',
-          'PG18 · all tables ready',
-          'No second table copy • blue still accepting orders',
+          'Green · PG18 subscriber · converted and stopped',
+          'Copied once · still taking orders on Blue',
+          'One database. All required tables logged, keyed, published and ready. No large objects. Logical WAL, slot retention, senders and workers checked.',
         ) +
-        prompt('Prepare green for pg_upgrade to 19. Choose what belongs in the change plan.') +
+        prompt(
+          'Prepare Green for pg_upgrade. Choose both checks. PG19 replaces io_workers with a dynamic worker pool.',
+        ) +
         toggles([
-          'Copy the old io_workers setting',
-          'Stage PostgreSQL 19 extension binaries',
-          'Check subscription state and origins',
+          'Carry over the old io_workers setting',
+          'Stage matching PG19 extension binaries',
+          'Verify table states and replication origin capacity',
         ]).join('') +
-        key('upgrade', 'Stop green only · run checked upgrade →')
+        key('upgrade', 'Run pg_upgrade --check, upgrade and start Green →', -1, !!s.flags)
       )
     case 1:
       if (!s.step && s.surge.state === 'won')
@@ -77,6 +113,7 @@ export function studyView(s: Study, job: number, phase: number) {
         )
       if (!s.step)
         return (
+          handoff(2) +
           panel(
             'Green • PostgreSQL 19',
             'Lag ' + s.lag + ' GiB · +180 MiB/s',
@@ -89,39 +126,70 @@ export function studyView(s: Study, job: number, phase: number) {
                   'Field rehearsal paused. Return to the street to finish or use the steady workload below.',
                 )
               : '') +
-          prompt('Allocate measured apply capacity. Changes keep coming while the subscriber catches up.') +
+          prompt(
+            'New writes add 180 MiB every second. Pick a replay speed and watch the estimate. Your target is ten minutes.',
+          ) +
           rates('rate', [160, 240, 360], 'MiB/s', s.rate) +
           (s.rate
             ? '<p class="reading">' +
-              (isFinite(s.seconds) ? s.seconds + ' s to target' : 'Backlog growing') +
+              (isFinite(s.seconds)
+                ? s.rate -
+                  180 +
+                  ' MiB/s net · ' +
+                  s.seconds +
+                  ' s to target · ' +
+                  (s.seconds <= 600 ? 'Inside window' : 'Too slow')
+                : 'Backlog grows by 20 MiB/s') +
               '</p>'
             : '') +
           key('apply', 'Run catch-up', -1, !!s.rate)
         )
       if (s.step === 1)
         return (
+          handoff(3) +
           panel(
             'Gateway • 45 orders/ms',
             'Fence estimate ' + s.fence + ' ms',
-            'Includes drain, marker, sequence handoff and routing. Readers stay online.',
+            '150 ms for drain, marker, ID handoff and routing + ' +
+              s.tail +
+              ' MiB at ' +
+              s.rate +
+              ' MiB/s. Readers stay online.',
           ) +
           prompt(
-            'Reserve a durable queue. Requests expire after 500 ms. Green has capacity to drain delayed work.',
+            'Sales cannot stop. Park incoming orders in a durable queue during the write pause. Requests expire in 500 ms. Green can drain the queue.',
           ) +
           rates('queue', [6000, 10000, 15000], 'slots', s.buffer) +
+          (s.buffer
+            ? '<div class="capacity">' +
+              scope(s.buffer, s.queued) +
+              fmt(s.queued) +
+              ' orders · ' +
+              fmt(s.buffer) +
+              ' places · ' +
+              (s.buffer < s.queued
+                ? fmt(s.queued - s.buffer) + ' would overflow'
+                : fmt(s.buffer - s.queued) + ' spare') +
+              '</div>'
+            : '') +
           key('fence', 'Fence writers · drain and verify last marker', -1, !!s.buffer)
         )
       return (
+        handoff(3) +
         panel(
-          'Rehearsal • clock held',
-          '18 fenced → 19 · ' + s.queued + ' orders waiting',
-          'Last marker visible • balances match • sequence last_value<br>18 / ' +
-            s.oldId +
-            ' &nbsp; 19 / ' +
-            (s.sync ? s.oldId : 120),
+          'One writer · clock held · ' + fmt(s.queued) + ' orders waiting',
+          'Next ticket on Green · ' + fmt((s.sync ? s.oldId : s.copiedId) + 1),
+          'Blue fenced. Final marker and balances verified. Subscription disabled.<br>bigint · increment 1 · CACHE 1 · is_called true on both<br>last_value &nbsp; Blue ' +
+            fmt(s.oldId) +
+            ' / Green ' +
+            fmt(s.sync ? s.oldId : s.copiedId),
         ) +
-        prompt('A sequence generates every new order ID. Keep the old writer fenced.') +
-        key('refresh', 'ALTER SUBSCRIPTION … REFRESH SEQUENCES') +
+        prompt(
+          s.sync
+            ? 'The next ID is clear. Switch once, then release queued orders.'
+            : 'Green has the new rows but its sequence is stale. Blue still runs PG18. How do you avoid a duplicate ticket?',
+        ) +
+        key('refresh', 'ALTER SUBSCRIPTION … REFRESH SEQUENCES', -1, !s.sync) +
         key('sync', 'Transfer source sequence state and verify on green', -1, !s.sync) +
         key('route', 'Switch traffic to green →')
       )
@@ -130,10 +198,16 @@ export function studyView(s: Study, job: number, phase: number) {
         panel(
           'pg_stat_activity • 120 s sample',
           'BufferContent · 0 hits',
-          'Content alarm coverage · ' + s.coverage + ' samples' + scope(130, s.coverage),
+          'Content matches ' +
+            s.coverage +
+            ' / ' +
+            s.totalContent +
+            ' · False positives ' +
+            s.unrelated +
+            scope(s.totalContent, s.coverage),
         ) +
         prompt(
-          'Build the new alarm. Select only the 19 replacements for the old LWLock / BufferContent event.',
+          'Rebuild the PG18 alarm for PG19. Capture every content lock sample and leave unrelated waits out. Test as many combinations as you like before submitting.',
         ) +
         row(
           toggles(
@@ -148,15 +222,19 @@ export function studyView(s: Study, job: number, phase: number) {
             ),
           ),
         ) +
-        key('wire', 'Test against captured waits')
+        key('wire', 'Submit alarm rule', -1, !!s.flags)
       )
     case 3:
       if (!s.step)
         return (
           panel(
             'Instrumented replay • counters',
-            'p99 82 ms · same workload',
-            'A separate debug trace maps events to blocks. Each gate writes its own counter.',
+            'p99 ' + s.layouts[0].ms + ' ms · counter writes',
+            s.scanner.state === 'won'
+              ? 'Radio bonus · The instrumented replay confirms repeated writes on block ' +
+                  s.scanner.block +
+                  '.'
+              : 'A separate debug trace maps events to blocks. Each gate writes its own counter.',
           ) +
           prompt('Which page is the write hotspot? Compare reads and exclusive buffer waits.') +
           pick(
@@ -167,8 +245,8 @@ export function studyView(s: Study, job: number, phase: number) {
                 '<span>' +
                 [600, 1400, 2100][i] +
                 ' reads<br>' +
-                (i === s.hot ? 58 + s.offset : i === (s.hot + 1) % 3 ? 2 : 1) +
-                ' waits</span>',
+                (i === s.hot ? 58 + s.offset + ' waits' : i === (s.hot + 1) % 3 ? '2 waits' : '1 wait') +
+                '</span>',
             ),
             true,
           ) +
@@ -177,76 +255,102 @@ export function studyView(s: Study, job: number, phase: number) {
       return (
         panel(
           'Layout replay • synthetic',
-          'p99 ≤ 25 ms · extra WAL ≤ 16 MiB/s',
-          'Keep exact totals with independent counter pages.',
+          'p99 ≤ 25 ms · extra WAL ≤ 0.40 MiB/s',
+          'Benchmark all three layouts. Choose the fewest pages to read per total that meet both budgets. Each replay measures extra WAL in MiB/s.',
         ) +
-        pick(['1 page', '4 pages', '16 pages'], true) +
+        pick(
+          s.layouts.map(
+            ({ pages, ms, wal }, i) =>
+              pages +
+              (i ? ' pages' : ' page') +
+              '<span>' +
+              (s.probes & (1 << i) ? ms + ' ms<br>+' + wal.toFixed(2) + ' WAL' : 'Untested') +
+              '</span>',
+          ),
+          true,
+        ) +
         cache +
         key('test', 'Benchmark layout', -1, selected) +
-        key('deploy', 'Roll out tested layout', -1, selected && !!(s.probes & (1 << s.choice)))
+        key('deploy', 'Roll out tested layout', -1, selected && s.probes === 7)
       )
     case 4:
       return (
         panel(
           'Gate • passenger audit',
-          'orders.id · 10 … 10009',
+          'orders.id · primary key · 10 … 10009',
           'blocked.id · ' + s.gate + ', NULL &nbsp; / &nbsp; Expected 9,999 passengers',
         ) +
         prompt(
-          'An unknown block entry carries no ban. Test a filter. Admit every valid ticket and keep the known ban.',
+          'An unknown ID carries no ban. Try the original filter first, then find a fix that keeps the known ban.',
         ) +
         [
           'id NOT IN (SELECT id FROM blocked)',
           'id NOT IN (SELECT id FROM blocked WHERE id IS NULL)',
           'id NOT IN (SELECT id FROM blocked WHERE id IS NOT NULL)',
         ]
-          .map((v, i) => key('query', v, i, true, i === s.choice))
+          .map((v, i) =>
+            key(
+              'query',
+              v +
+                '<span>' +
+                (s.probes & (1 << i)
+                  ? i === 2
+                    ? '9,999 admitted'
+                    : '0 admitted'
+                  : i
+                    ? 'Test filter'
+                    : 'Run original') +
+                '</span>',
+              i,
+              !i || !!(s.probes & 1),
+              i === s.choice,
+            ),
+          )
           .join('') +
         cache +
-        key('release', 'Open the gate', -1, selected)
+        key('release', 'Open the gate', -1, selected && !!(s.probes & 1))
       )
     case 5:
       return (
         panel(
           'Query Lab • PostgreSQL 19',
           'orders.id NOT IN (SELECT id FROM blocked)',
-          'orders.id is a primary key. Unknowns now go to quarantine. blocked.id still allows NULL.',
+          'orders.id is a primary key. The NULL row was quarantined. blocked.id still allows NULL. PG18 used a hashed subplan in both trials.',
         ) +
         prompt(
-          'Run the baseline first. Find the smallest schema change that gives a hash anti join on this fixture.',
+          'Run EXPLAIN with no changes first. Find the smallest schema change that gives a hash anti join on this fixture.',
         ) +
-        toggles([
-          'Add an ordinary btree index',
-          'Set blocked.id NOT NULL',
-          'Raise the statistics target',
-        ]).join('') +
+        (s.probes & 1
+          ? toggles([
+              'Add an ordinary btree index',
+              'Set blocked.id NOT NULL',
+              'Raise the statistics target',
+            ]).join('')
+          : '') +
         cache +
-        row([key('explain', 'EXPLAIN'), key('plan', 'Save plan', -1, s.choice === s.flags)])
+        row([
+          key('explain', 'EXPLAIN'),
+          key('plan', 'Save plan', -1, s.choice === s.flags && !!s.flags && !!(s.probes & 1)),
+        ])
       )
     case 6:
       return (
         panel(
           'pg_stat_autovacuum_scores',
           'Worker 01 / ' + (s.step ? 'second' : 'first') + ' eligible table',
-          'One database • no competing workers • stable snapshot',
+          'One database · frozen exercise snapshot · no wraparound. A real worker can see newer scores than this view.',
         ) +
         prompt('Select the next table. Each entry shows score, eligibility and size.') +
         row(
-          s.priority.map((score, i) => {
-            const id = (i + s.offset) % 4
-            return key(
+          s.priority.map(({ score, name, detail, index }) =>
+            key(
               'select',
-              ['fares', 'orders', 'passes', 'audit'][id] +
-                ' · ' +
-                score.toFixed(2) +
-                '<span>' +
-                ['vacuum · 2 TiB', 'analyze · 6 GiB', 'vacuum · 90 GiB', 'neither · disabled'][id] +
-                '</span>',
-              i,
-              !(s.step && id === 1),
-              s.choice === i,
-            )
-          }),
+              name + ' · ' + score.toFixed(2) + '<span>' + detail + '</span>',
+              index,
+              !(s.step && index === s.visits[0]),
+              s.choice === index,
+            ),
+          ),
         ) +
         key('dispatch', 'Predict next worker visit', -1, selected)
       )
@@ -254,11 +358,11 @@ export function studyView(s: Study, job: number, phase: number) {
       return (
         panel(
           'autovacuum_max_parallel_workers',
-          'Window 90 s · 2 workers available',
-          '4 large eligible indexes • heap scan 40 s • serial index phases 120 s',
+          'Window 90 s · cap policy ≤ 2',
+          '40 s serial heap scan · 3 eligible indexes at 40 s each. Leader joins the helpers. One index per process per round. No cost delays in this replay.',
         ) +
         prompt(
-          'Test the per-worker cap. Two additional slots are reserved for passenger queries. Keep within budget.',
+          'Test a cap per autovacuum worker. Four slots free. City policy reserves two for passenger queries. A cap cannot guarantee workers.',
         ) +
         pick(['0 · default', '1 worker', '2 workers', '4 workers']) +
         cache +
@@ -272,10 +376,10 @@ export function studyView(s: Study, job: number, phase: number) {
         panel(
           'Native REPACK (CONCURRENTLY)',
           '360 GiB heap + 120 GiB indexes',
-          '510 GiB available after WAL reserve • 1 free repack slot • change spool 512 B/update',
+          '510 GiB after WAL and decoding spill reserves · 512 B per update in this model. wal_level = replica. Worker and REPACK slot available.',
         ) +
         prompt(
-          'sales is partitioned. The logged leaf has a primary key and valid indexes. Select a 20 min window by update rate.',
+          'sales is partitioned. Its logged heap leaf uses a nondeferrable primary key as replica identity. All indexes valid. Choose 20 minutes of updates to distinct rows.',
         ) +
         pick(['110k/s', '80k/s', '26k/s'], true) +
         (selected
@@ -288,16 +392,32 @@ export function studyView(s: Study, job: number, phase: number) {
         toggles([
           'Target sales_dec instead of parent',
           'Run outside the transaction wrapper',
-          'USING INDEX with full sort',
+          'Order by index · planner chooses full sort',
         ]).join('') +
         key('build', 'Reserve a rewrite window →', -1, selected)
       )
     case 9:
+      if (s.step === 2)
+        return (
+          panel(
+            'Swap complete · independent incident replay',
+            'Did we lose the passengers?',
+            'Test leaf · 10,000 rows · no writes. A fresh check still sees 10,000. A REPEATABLE READ report took its snapshot ' +
+              (s.reportBeforeSwap ? 'before the rewrite' : 'after the swap') +
+              ' and first touches the leaf after the swap.',
+          ) +
+          prompt(
+            'The report never held a lock on the old file. What did its SELECT count(*) return in this PG19 test?',
+          ) +
+          key('report', '10,000 · the report sees the replacement rows', 0) +
+          key('report', '0 · the replacement rows are invisible to its snapshot', 1) +
+          key('report', 'No count · the earlier report must block the swap', 2)
+        )
       return (
         panel(
           'pg_stat_progress_repack • rehearsal',
           'Catch-up → ACCESS EXCLUSIVE',
-          'Wait + final replay and swap ≤ 250 ms. Choose a bounded lock_timeout. 45 arrivals/ms. DDL scheduled.',
+          'Wait + hold ≤ 250 ms. Set lock_timeout per acquisition. No old XIDs delay initialization. 45 arrivals/ms. DDL scheduled.',
         ) +
         row(
           s.schedule.map((k, i) =>
@@ -308,8 +428,8 @@ export function studyView(s: Study, job: number, phase: number) {
                 [
                   'wraparound vacuum at start',
                   'dump holds read lock 60 s',
-                  'old snapshot · lock 5 ms',
-                  'fresh snapshot · lock 45 ms',
+                  'old snapshot · wait 5 ms',
+                  'fresh snapshot · wait 45 ms',
                 ][k] +
                 '</span>',
               i,
@@ -327,4 +447,46 @@ export function studyView(s: Study, job: number, phase: number) {
     default:
       return ''
   }
+}
+
+// Small, reproducible database results. The much larger traffic scenarios
+// are intentionally separate from these observations in tools/rehearse.sh.
+const evidence = [
+  [
+    'A duplicate even after catch-up',
+    'PG18 publisher → PG19 subscriber\n10,000 initial rows + 64 new orders\nSubscriber count      10,064\nFirst local insert    duplicate key\nAfter sequence sync   next ID 10,074',
+    'The rows arrived with their IDs. The local sequence still pointed into that range.',
+  ],
+  [
+    'Where the old alarm went',
+    'PG18  LWLock  BufferContent\nPG19  Buffer  BufferShared\n      Buffer  BufferShareExclusive\n      Buffer  BufferExclusive\n\nSeparate waits\n      Buffer  BufferCleanup\n      LWLock  BufferMapping',
+    'These are catalog entries. Only the instrumented replay identified a hot block.',
+  ],
+  [
+    'Why the train was empty',
+    'Blocked IDs          32, NULL\nNOT IN               0 admitted\nOnly NULL            0 admitted\nExclude NULL         9,999 admitted\n\nAfter cleanup and NOT NULL on both keys\nPG18  hashed SubPlan\nPG19  Hash Anti Join',
+    'WHERE keeps true comparisons. A NULL makes the unmatched NOT IN result unknown. The execution plan can change with costs.',
+  ],
+  [
+    'A high score with no work',
+    'pg_stat_autovacuum_scores · audit\n470 inserts / analyze threshold 100\nscore            4.7\ndo_vacuum        false\ndo_analyze       false',
+    'Routine autovacuum was disabled on this table. No wraparound work was due. A score alone cannot tell you if a worker will act.',
+  ],
+  [
+    'An empty report after a successful swap',
+    'REPACK (CONCURRENTLY) sales_dec\nBefore rewrite          10,000 rows\nOld snapshot, first read     0 rows\nFresh snapshot          10,000 rows',
+    'The older transaction took a snapshot without reading the leaf. Its first read happened after the rewrite. The data was still there.',
+  ],
+] as const
+export function labResult(index: number) {
+  const [title, trace, reason] = evidence[index]
+  return (
+    '<details class="fieldNotes labResult"><summary>PostgreSQL lab · View results</summary><strong>' +
+    title +
+    '</strong><pre>' +
+    trace +
+    '</pre><p>' +
+    reason +
+    '</p><small>Disposable test clusters · PostgreSQL 18.7 and 19.0</small></details>'
+  )
 }

@@ -1,4 +1,5 @@
 import type { Campaign } from './dialogue'
+import { allowance } from './attempt'
 import { campaigns, checkpoint } from './missions'
 
 const keys = Object.keys(campaigns) as Campaign[]
@@ -46,7 +47,7 @@ export function missionBoard(
       <button data-mission="${index}">
         <span class="index">${pad(index + 1)}</span>
         <span><strong>${mission.name}</strong><span class="topic">${group.topics[index]}</span></span>
-        <span aria-hidden="true">→</span>
+        <span class="risk">${allowance(key, index) ? allowance(key, index) + ' chances' : 'Guided'}</span><span aria-hidden="true">→</span>
       </button>`,
         )
         .join('')}

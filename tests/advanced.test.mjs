@@ -53,6 +53,9 @@ test('native REPACK rejects excessive mutations, insufficient space, long waits,
       assert.match(r.error, [/wraparound/, /timeout/, /snapshot/][k])
     }
     replay(r, 'toggle:0', 'rehearse')
+    assert.equal(r.recovered, false)
+    assert.equal(r.act('report', 2), false)
+    replay(r, 'report:' + (seed % 2))
     assert.equal(r.recovered, true)
   }
 })
@@ -85,6 +88,8 @@ test('WAL salvage requires an offline matched clone, dry run and independent rec
   assert.equal(r.act('dry'), false)
   replay(r, 'host:1')
   assert.equal(r.act('dry'), false)
+  assert.equal(r.misses, 0)
+  assert.equal(r.freePreview, true)
   replay(r, 'host:2')
   assert.equal(r.act('reset'), false)
   replay(r, 'dry', 'reset')

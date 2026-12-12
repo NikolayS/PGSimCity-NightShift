@@ -95,7 +95,34 @@ export const waits = [
     why: 'Overflow pushes visibility checks toward pg_subtrans. Bound transactions and avoid needless writing subtransactions.',
   },
 ]
-export const factors = [0.001, 0.005, 0.02, 0.2]
+const pitfalls = [
+  [
+    'Canceling PID 94 leaves the waiting DDL in front of every new reader.',
+    '',
+    'max_locks_per_transaction sizes shared lock storage. It does not change who must wait.',
+  ],
+  [
+    '',
+    'An idle session has no running statement to cancel. Its transaction is still open.',
+    'The deadlock check cannot resolve a one-way wait. There is no cycle.',
+  ],
+  [
+    'An LWLock has no single SQL blocker for pg_blocking_pids to identify.',
+    'lock_timeout cannot reduce contention inside the lock manager.',
+    '',
+  ],
+  [
+    '',
+    'The DDL is unrelated. These writers contend on one cached page.',
+    'Caching a hot page does not let independent writers modify its contents simultaneously.',
+  ],
+  [
+    'More heavyweight lock slots cannot expand the per-backend subtransaction cache.',
+    '',
+    'Vacuum cannot remove nested savepoints from an active import.',
+  ],
+]
+export const factors = [0.001, 0.005, 0.02, 1.1]
 export const rates = [1, 2, 4]
 export const applies = [120, 240, 360]
 export const tps = 45000
@@ -136,6 +163,9 @@ export class Operations {
   get pending() {
     return Math.ceil(tps * this.fence)
   }
+  get blueSequence() {
+    return 5_000_000_000 + Math.ceil((this.copy.seconds + this.drain) * tps)
+  }
   get loss() {
     return Math.max(0, this.pending - this.queue)
   }
@@ -153,12 +183,12 @@ export class Operations {
     if (job === 0) {
       const w = waits[this.round]
       if (op !== 'respond' || !w || !w.options[i]) return 'skip'
-      if (w.answer !== i) return fail(w.why)
+      if (w.answer !== i) return fail(pitfalls[this.round][i])
       this.round++
       if (this.round === 2) return 'cross'
       if (this.round === waits.length)
         return pass(
-          'Two heavyweight queues cleared. Three LWLock pressure sources identified. Rook’s deploy will retry with a lock timeout and backoff.',
+          'Two heavyweight queues cleared. Three LWLock pressure sources identified. Limiting writing subtransactions reduces pg_subtrans lookups after cache overflow. Rook’s deploy will retry with a lock timeout and backoff.',
         )
       return 'ok'
     }
@@ -173,7 +203,11 @@ export class Operations {
           'This threshold fires before the previous 60-second cleaning cycle could finish. The yard cannot keep this cadence.',
         )
       if (this.trigger > 140)
-        return fail('The table would exceed the dead-row budget before it even became eligible.')
+        return fail(
+          this.limit === 100_000_000
+            ? 'The cap limits the threshold to 100 million. The estimate must exceed it, far too late for this table.'
+            : 'The table would exceed the dead-row budget before it even became eligible.',
+        )
       return 'cross'
     }
     if (job === 1) {
@@ -200,7 +234,7 @@ export class Operations {
       if (this.repack >= 2 && op === 'swap') {
         if (this.repack < 3)
           return fail(
-            'The report still holds AccessShareLock. This run refuses to kill it. Defer the swap until the report exits.',
+            'The report still holds AccessShareLock. With --no-kill-backend a timeout can skip this table. Let the report finish inside the wait budget or retry the job later.',
           )
         return pass(
           'The yard threshold is ' +
@@ -233,7 +267,9 @@ export class Operations {
           'Slot retention would exceed the 8 TiB reserve before the copy completes. Raise throughput within the I/O ceiling.',
         )
       if (rates[this.rate] > 2.5)
-        return fail('The source loses its latency budget above 2.5 GiB/s. Reserve capacity for live orders.')
+        return fail(
+          'The source loses its latency budget above 2.5 GiB/s. Reserve capacity for live orders.',
+        )
       this.migration = 2
       return 'cross'
     }
