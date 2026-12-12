@@ -1,3 +1,4 @@
+import type { Difficulty } from './difficulty'
 import type { Campaign } from './dialogue'
 import { chapters } from './study'
 import { rushJobs } from './operations'
@@ -88,10 +89,13 @@ export function makeRun(key: Campaign, mission?: number) {
     : new Recovery(index, undefined, key === 'rush', key === 'pg19', single)
 }
 
-export function checkpoint(key: Campaign) {
+export function saveKey(key: Campaign, level: Difficulty) {
+  return campaigns[key].saved + (level === 'medium' ? '' : '.' + level)
+}
+export function checkpoint(key: Campaign, level: Difficulty = 'medium') {
   try {
     const route = campaigns[key]
-    const s = JSON.parse(localStorage.getItem(route.saved) ?? 'null')
+    const s = JSON.parse(localStorage.getItem(saveKey(key, level)) ?? 'null')
     if (
       !s ||
       !Number.isInteger(s.index) ||

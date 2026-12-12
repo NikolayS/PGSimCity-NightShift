@@ -53,11 +53,74 @@ export async function runSequence({ send, logs, output, url }) {
     throw Error('Route blocked')
   }
   await send('Page.reload')
+  if (url.includes('tryLevels')) {
+    await wait(340)
+    for (
+      let i = 0;
+      i < 170 && !(await ev("document.querySelector('#arrival')?.dataset.started==='true'"));
+      i++
+    )
+      await wait(90)
+    await snap('arrival')
+    await ev('earlyPick.click()')
+    for (let i = 0; i < 160 && !(await ev("!!document.querySelector('#preboard [data-mission]')")); i++)
+      await wait(100)
+    await ev("preboard.querySelector('[data-level=easy]').click()")
+    await snap('early')
+    await ev("preboard.querySelectorAll('[data-mission]')[4].click()")
+    await ready('play')
+    assert.match(await ev('location.search'), /difficulty=easy/)
+    await route()
+    await ev("hit('select',2);for(let i=0;i<10;i++)hit('build');tick(400000)")
+    assert.equal(await ev('document.body.dataset.mode'), 'terminal')
+    assert.match(await ev('panel.innerText'), /Unlimited tries/)
+    assert.doesNotMatch(await ev('panel.innerText'), /−25/)
+    await snap('unlimited')
+    await ev("press('Escape');press('KeyP')")
+    await panelAction('Choose mission')
+    await ev(
+      "panel.querySelector('[data-level=hard]').click();panel.querySelector('[data-mission]').click()",
+    )
+    await panelAction('Switch mission')
+    await route()
+    await ev('tick(20);tick(19000)')
+    assert.equal(await ev("deadline.querySelector('b').innerText"), '3:41')
+    await ev("press('Escape');tick(300000);press('KeyE');tick(0)")
+    assert.equal(await ev("deadline.querySelector('b').innerText"), '3:41')
+    await ev(
+      "hit('select',read('select').findIndex(b=>b.innerText.includes('physical · 7D2')));hit('toggle',0)",
+    )
+    assert.match(await ev('panel.innerText'), /pg_createsubscriber -D/)
+    assert.ok(await ev('panel.scrollWidth<=panel.clientWidth+1'))
+    await ev("hit('preflight')")
+    assert.match(await ev('dryResult.innerText'), /Still a physical standby/)
+    assert.ok(await ev('panel.scrollWidth<=panel.clientWidth+1'))
+    await snap('convert')
+    await ev('tick(199000)')
+    assert.ok(await ev("deadline.classList.contains('urgent')"))
+    await ev('tick(23000)')
+    assert.match(await ev('panel.innerText'), /deadline passed/)
+    await snap('deadline')
+    await panelAction('Retry mission')
+    assert.equal(await ev("deadline.querySelector('b').innerText"), '4:00')
+    await ev(
+      "hit('select',read('select').findIndex(b=>b.innerText.includes('physical · 7D2')));hit('toggle',0);hit('convert',19);hit('convert',19)",
+    )
+    assert.equal(await ev('document.body.dataset.mode'), 'failed')
+    assert.ok(!logs.some((l) => l.includes('EXCEPTION') || l.startsWith('[error]')), logs.join('\n'))
+    console.log(
+      'Preloader selection, unlimited Easy retries, paused timer, expiration, reset and Hard chance limit passed',
+    )
+    return
+  }
   await ready()
   assert.match(await ev('start.innerText'), /Start PG19/i)
   await wait(350)
   await snap('title')
-  await ev('choose.click()')
+  assert.equal(await ev("document.querySelectorAll('#dispatchDock [data-route]').length"), 4)
+  await ev("document.querySelector('[data-route=rush]').click()")
+  assert.equal(await ev("panel.querySelector('[aria-pressed=true]').dataset.campaign"), 'rush')
+  await ev("press('Escape');choose.click()")
   assert.equal(await ev('panel.querySelector("[aria-pressed=true]").dataset.campaign'), 'pg19')
   await snap('picker')
   for (const [key, n] of Object.entries({ pg19: 5, rush: 3, recovery: 3, classic: 5 })) {

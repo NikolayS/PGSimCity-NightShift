@@ -9,7 +9,7 @@ export const chapters = [
     alarm: '18 → 19',
     route: [0, 4],
     messages: [
-      'The city runs on PostgreSQL 18. Turn a spare standby into a subscriber and upgrade it while 45,000 orders arrive every second.',
+      'The city runs on PostgreSQL 18. Use pg_createsubscriber on a matching physical standby before upgrading Green to 19. Blue keeps serving 45,000 orders/s.',
       'Standby B is running 19. Catch up and rehearse the switch. Watch the last order number.',
     ],
   },
@@ -54,6 +54,12 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 export const windows = ['00:00', '00:08', '00:16', '00:24']
 export const nodeTypes = ['18 · physical · 7D2', '19 · empty · 94B', '18 · physical · A12']
 export class Study {
+  dryRun = false
+  extensionSwap = false
+  finishExtensionSwap() {
+    this.extensionSwap = true
+    this.step = 2
+  }
   message = ''
   step = 0
   flags = 0
@@ -219,6 +225,8 @@ export class Study {
     this.choice = -1
     this.cache = ''
     this.sync = false
+    this.dryRun = false
+    this.extensionSwap = false
   }
   run(job: number, phase: number, op: string, n: number) {
     const fail = (msg: string) => {
@@ -248,11 +256,12 @@ export class Study {
             : 'The snapshot was taken after the swap. The fresh reader sees all 10,000 rows. A pre-rewrite snapshot could have seen none.',
         )
       return pass(
-        this.messageForSwap() +
+        (this.extensionSwap ? 'Extension swap completed in the simulated window.' : this.messageForSwap()) +
           ' In the separate test, a pre-rewrite snapshot could see an empty table. A fresh check found 10,000 rows.',
       )
     }
     if (op === 'select' && n >= 0 && n < [3, 0, 0, 3, 0, 0, 4, 4, 3, 4][at]) {
+      if (at === 0) this.dryRun = false
       this.choice = n
       return ok()
     }
@@ -262,6 +271,10 @@ export class Study {
     }
     switch (at) {
       case 0:
+        if (!this.step && op === 'preflight' && this.matchedSpare && this.flags & 1) {
+          this.dryRun = true
+          return ok()
+        }
         if (!this.step && op === 'convert' && this.choice >= 0 && [18, 19].includes(n)) {
           if (!this.matchedSpare)
             return fail(

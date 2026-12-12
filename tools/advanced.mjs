@@ -35,6 +35,7 @@ export async function runSequence({ send, logs, output, url }) {
   }
   const rush = url.includes('rush')
   const field = url.includes('surge')
+  const hard = url.includes('difficulty=hard')
   const study = !rush && !url.includes('recovery')
   await send('Page.navigate', { url: url + (url.includes('?') ? '&' : '?') + 'test=lab' })
   await ready()
@@ -110,6 +111,41 @@ export async function runSequence({ send, logs, output, url }) {
     }
     await ev("press('KeyE')")
     console.log('Stop', stop, await ev("panel.querySelector('h2').textContent"))
+    if (hard && stop % 2) {
+      const gates = study
+        ? [
+            ['Hold the rename'],
+            ['Trace holders'],
+            ['gate_nn NOT NULL id NOT VALID · COMMIT', 'Backfill from verified'],
+            ['Leader alone'],
+            ['Switch to pg_repack', '--wait-timeout=90'],
+          ]
+        : rush
+          ? [['Cancel the waiting'], ['Throttle the import'], ['Fence Green']]
+          : [['Fetch history'], ['Try normal recovery'], ['Re-identify']]
+      const preview = async (fragment) =>
+        ev(
+          `[...panel.querySelectorAll('[data-preview]')].find(b=>b.textContent.includes(${JSON.stringify(fragment)})).click()`,
+        )
+      for (const fragment of gates[(stop - 1) / 2]) {
+        await ev('tick(50);tick(2100)')
+        assert.ok(await ev('!!document.querySelector("#deadline")'))
+        if (fragment === 'Switch to pg_repack') {
+          await preview('200 ms')
+          assert.ok(await ev('commitPlan.disabled'))
+          assert.match(await ev('panel.innerText'), /copy lost/)
+          await preview('90 s')
+          assert.match(await ev('panel.innerText'), /2,704,050/)
+          await snap('outage')
+        }
+        await preview(fragment)
+        assert.equal(await ev('commitPlan.disabled'), false)
+        assert.ok(await ev('panel.scrollWidth<=panel.clientWidth+1'))
+        await snap('hard-' + stop + '-' + fragment.slice(0, 3))
+        await ev('commitPlan.click()')
+      }
+      assert.ok(await ev('!document.getElementById("commitPlan")'))
+    }
     if (study) {
       await snap('stop' + stop)
       const steps = [
@@ -126,7 +162,9 @@ export async function runSequence({ send, logs, output, url }) {
       ]
       if (field && stop === 1)
         steps[stop] = "hit('acceptRun');hit('queue',15000);hit('fence');hit('sync');hit('route')"
-      if (stop === 0) {
+      if (hard && stop === 9)
+        steps[stop] = "hit('report',panel.innerText.includes('before the rewrite')?1:0)"
+      if (stop === 0 && !hard) {
         await ev(
           "hit('select',read('select').findIndex(b=>b.innerText.includes('physical · 7D2')));hit('toggle',0);hit('convert',19)",
         )

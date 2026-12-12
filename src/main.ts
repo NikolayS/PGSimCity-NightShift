@@ -2,10 +2,11 @@ import { footing, type Surface } from './footing'
 import { streetAt } from './streets'
 import type { Loader } from './boot'
 import { cast, conversation, greeting, linesFor, script, type Campaign, type Turn } from './dialogue'
-import { campaigns, checkpoint, initialCampaign, linkedMission, makeRun } from './missions'
+import { campaigns, checkpoint, saveKey, initialCampaign, linkedMission, makeRun } from './missions'
 import { labResult } from './studyView'
 import { explainer, unlock } from './explainers'
-import { Attempt, advice, graded, guide } from './attempt'
+import { difficultyFrom, levelName, levelPicker, type Difficulty } from './difficulty'
+import { Attempt, advice, countdown, graded, guide } from './attempt'
 import { missionBoard } from './missionBoard'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -63,6 +64,7 @@ const pad = el('pad'),
   stick = pad.firstElementChild as HTMLElement
 const map = (el('map').firstElementChild as HTMLCanvasElement).getContext('2d')!
 const search = new URLSearchParams(location.search)
+let difficulty = difficultyFrom(search)
 function campaignSettings(campaign: Campaign) {
   const route = campaigns[campaign]
   return {
@@ -70,14 +72,14 @@ function campaignSettings(campaign: Campaign) {
     pg19: campaign === 'pg19',
     rush: campaign === 'rush',
     advanced: campaign !== 'classic',
-    saved: route.saved,
+    saved: saveKey(campaign, difficulty),
     total: route.list.length,
     routeName: route.title,
   }
 }
 let { campaign, pg19, rush, advanced, saved, total, routeName } = campaignSettings(initialCampaign(search))
 let shift: Shift | Recovery = makeRun(campaign, linkedMission(search, campaign))
-let attempt = new Attempt(campaign, shift)
+let attempt = new Attempt(campaign, shift, difficulty)
 let retries = 0
 let firstConsole: typeof player | undefined
 let failure = ''
@@ -159,30 +161,36 @@ function saveAttempt(misses: number) {
 function endAttempt(reason: string) {
   failure = reason
   setMode('failed')
-  const tip = advice(campaign, shift.index, shift.phase)
+  const tip = attempt.gate?.current.hint ?? advice(campaign, shift.index, shift.phase)
   modal(
     'Mission failed',
     routeName + ' / ' + shift.current.name,
-    '<div class="postmortem"><small>Last decision · ' +
+    '<div class="postmortem"><small>' +
+      (attempt.timedOut ? 'Time expired' : 'Last decision') +
+      ' · ' +
       shift.target.area +
       '</small><p>' +
       reason +
       '</p></div>' +
       '<p><strong>Next try</strong> · ' +
       tip +
-      '</p><div class="meta">All ' +
-      attempt.limit +
-      ' chances used. Retry at the first console with the same evidence. Earlier missions and points stay safe.</div>',
+      '</p><div class="meta">' +
+      (attempt.timedOut
+        ? 'Console time ran out.'
+        : attempt.limit === 1
+          ? 'Last chance used.'
+          : 'All ' + attempt.limit + ' chances used.') +
+      ' Retry at the first console with the same evidence. Earlier missions and points stay safe.</div>',
     [
       ['Retry mission', retryMission],
-      ['Choose mission', chooseMission],
+      ['Choose mission', () => chooseMission()],
     ],
   )
 }
 function retryMission() {
   retries++
   shift = attempt.retry()
-  attempt = new Attempt(campaign, shift)
+  attempt = new Attempt(campaign, shift, difficulty)
   climb.reset()
   lift.reset()
   liftChoice = undefined
@@ -307,7 +315,7 @@ function save() {
 }
 function load() {
   try {
-    const s = checkpoint(campaign)
+    const s = checkpoint(campaign, difficulty)
     if (!s) return
     retries = Number.isSafeInteger(s.retries) && s.retries >= 0 ? s.retries : 0
     relay = [1, 2].includes(s.relay) ? s.relay : 0
@@ -339,6 +347,7 @@ function resetInput() {
 function setMode(next: string) {
   display?.reset()
   const old = mode
+  if (next !== old) clockStart = undefined
   mode = document.body.dataset.mode = next
   resetInput()
   el('overlay').hidden = ['play', 'loading', 'menu', 'film'].includes(mode)
@@ -351,7 +360,7 @@ function setMode(next: string) {
   }
   if (mode === 'play') {
     if (attempt.run !== shift || attempt.index !== shift.index) {
-      attempt = new Attempt(campaign, shift)
+      attempt = new Attempt(campaign, shift, difficulty)
       firstConsole = undefined
     }
     const clip = linesFor(0, campaign, shift.index, shift.phase, false)[3]
@@ -371,7 +380,9 @@ function setMode(next: string) {
     el('number').textContent =
       (pg19 ? 'PG19 ' : rush ? 'Rush Hour ' : advanced ? 'Recovery ' : 'Incident ') +
       zero(shift.index + 1) +
-      (shift.single ? ' · Single' : ' / ' + zero(total))
+      (shift.single ? ' · Single' : ' / ' + zero(total)) +
+      ' · ' +
+      levelName(difficulty)
     el('go').textContent = (attempt.guided && !mobile ? 'Hold R to reach ' : 'Reach ') + shift.target.area
     if (announce)
       el('brief').innerHTML =
@@ -396,6 +407,14 @@ function modal(title: string, label: string, body: string, actions: [string, () 
     btn.onclick = run
     panel.lastElementChild!.append(btn)
   })
+  if (mode === 'terminal' && !shift.recovered && difficulty === 'hard') {
+    const clock = document.createElement('div')
+    clock.id = 'deadline'
+    clock.innerHTML =
+      '<strong>Hard</strong> · Console time left <b role="timer">' + countdown(attempt.remaining) + '</b>'
+    clock.classList.toggle('urgent', attempt.remaining <= 30)
+    panel.prepend(clock)
+  }
   panel.scrollTop = 0
   panel.querySelector('button')?.focus({ preventScroll: true })
 }
@@ -425,7 +444,7 @@ function pause() {
   setMode('pause')
   modal(
     'Shift paused',
-    'PGSimCity &nbsp; / &nbsp; ' + timer(),
+    'PGSimCity · ' + levelName(difficulty) + ' &nbsp; / &nbsp; ' + timer(),
     '<p>' +
       shift.dispatch +
       '</p><p>' +
@@ -493,7 +512,7 @@ function help() {
     'How to play',
     'Night Shift / ' + routeName,
     `
-    ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Convert it, upgrade the subscriber, then learn what changes on 19 across five missions. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
+    ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Use pg_createsubscriber on the matching PG18 standby, upgrade the subscriber, then learn what changes on 19 across five missions. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Choose mission on the title screen or press P during play. Start a full campaign or pick one mission for a separate score out of 200. Single missions leave your campaign checkpoint intact.</p>
     <p>Press T near a crew member. Ask follow-up questions or reach a second voice by radio (↗). Each person has a story and remembers your reply this run. Dispatch replays the current assignment.</p>
     <p>Read explainer opens a solved mission’s field notes and sources. Reopen them under Choose mission. Reading is optional and costs no points.</p>
@@ -503,7 +522,7 @@ function help() {
     ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second mission, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
     <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative. Underground, Q shows readings from PGSimCity’s model. Use the console for mission evidence.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
-    <p>The opening PG19 mission is free to retry. Elsewhere, ◆ marks a decision. A rejected decision costs one chance and 25 points. Both consoles share the mission budget. Hints, previews and optional street exercises are free. The rooftop relay protects one decision.</p>
+    <p>Easy allows unlimited tries without penalty. Medium gives you a guided PG19 opening and limited chances afterward. Hard adds live decisions and a shared countdown across both consoles. The timer stops when you leave the terminal. ◆ marks a decision. A rejected decision costs one chance and 25 points. Both consoles share the mission budget. Hints, previews and optional street exercises are free. The rooftop relay protects one decision.</p>
     <p>At zero chances the mission ends. Retry from its first console with the same evidence and your earlier score. Each mission earns up to 200 points. Campaign progress saves after each completed mission.</p>
     <div class="meta">PGSimCity · ${pg19 ? 'PostgreSQL 19 study' : 'PostgreSQL 18 model'} · No SQL execution</div>`,
     [['Got it', back]],
@@ -512,7 +531,8 @@ function help() {
 function fresh() {
   startRun(campaign, shift.single ? shift.index : undefined, false)
 }
-function startRun(key: Campaign, mission?: number, restore = true) {
+function startRun(key: Campaign, mission?: number, restore = true, level: Difficulty = difficulty) {
+  difficulty = level
   ;({ campaign, pg19, rush, advanced, saved, total, routeName } = campaignSettings(key))
   document.title = routeName + ' • PGSimCity Night Shift'
   for (const station of city.stations) station.assign('', '')
@@ -538,16 +558,38 @@ function startRun(key: Campaign, mission?: number, restore = true) {
   if (!shift.single) {
     if (restore) load()
     else save()
-    // A refresh should resume the selected campaign. A new visit to the root stays on PG19.
-    const url = new URL(location.href)
-    for (const id of [...Object.keys(campaigns), 'missions', 'mission']) url.searchParams.delete(id)
-    if (key !== 'pg19') url.searchParams.set(key, '')
-    history.replaceState(null, '', url)
   }
+  // Links retain the mission and difficulty, while the root always opens PG19.
+  const url = new URL(location.href)
+  for (const id of [...Object.keys(campaigns), 'missions', 'mission']) url.searchParams.delete(id)
+  if (key !== 'pg19') url.searchParams.set(key, '')
+  if (mission !== undefined) url.searchParams.set('mission', String(mission + 1))
+  if (level !== 'medium') url.searchParams.set('difficulty', level)
+  else url.searchParams.delete('difficulty')
+  history.replaceState(null, '', url)
   resume()
 }
 
-function chooseMission() {
+let queued: { key: Campaign; level: Difficulty; index?: number } | undefined
+export function earlyBoard(dialog: HTMLDialogElement) {
+  missionBoard(
+    dialog,
+    queued?.key ?? campaign,
+    undefined,
+    queued?.level ?? difficulty,
+    (key, level, index) => {
+      queued = { key, level, index }
+      el('earlyPick').textContent =
+        (index === undefined ? campaigns[key].title : campaigns[key].list[index].name) +
+        ' · ' +
+        levelName(level) +
+        ' ✓'
+      dialog.close()
+    },
+    () => dialog.close(),
+  )
+}
+function chooseMission(openAt: Campaign = campaign) {
   const origin = mode
   const paused = origin === 'pause'
   const live = paused && !shift.single ? campaign : undefined
@@ -567,12 +609,13 @@ function chooseMission() {
       panel,
       selected,
       live,
-      (key, index) => {
-        if (key === live && index === undefined) {
+      difficulty,
+      (key, level, index) => {
+        if (key === live && level === difficulty && index === undefined) {
           resume()
           return
         }
-        const launch = () => startRun(key, index)
+        const launch = () => startRun(key, index, true, level)
         if (!paused) {
           launch()
           return
@@ -592,7 +635,7 @@ function chooseMission() {
       back,
     )
   }
-  show(campaign)
+  show(openAt)
 }
 function tally(n: number, singular: string, plural = singular + 's') {
   return n + ' ' + (n === 1 ? singular : plural)
@@ -622,7 +665,7 @@ function singleReport(result: string) {
     [
       ['Choose mission', () => chooseMission()],
       ['Replay', fresh],
-      [checkpoint(campaign) ? 'Resume campaign' : 'Start campaign', () => startRun(campaign)],
+      [checkpoint(campaign, difficulty) ? 'Resume campaign' : 'Start campaign', () => startRun(campaign)],
     ],
   )
 }
@@ -689,7 +732,17 @@ ${runTotals()}</pre>`
 }
 function debrief() {
   unlock(campaign, shift.index)
-  return explainer(campaign, shift.index) + (pg19 ? labResult(shift.index) : '')
+  return (
+    (attempt.pressure
+      ? '<p class="hardResult"><strong>Hard · ' +
+        countdown(attempt.remaining) +
+        ' left</strong> ' +
+        attempt.pressure.result +
+        '</p>'
+      : '') +
+    explainer(campaign, shift.index) +
+    (pg19 ? labResult(shift.index) : '')
+  )
 }
 
 function recoveryTerminal(r: Recovery) {
@@ -724,7 +777,7 @@ function recoveryTerminal(r: Recovery) {
   modal(
     r.current.name,
     zero(r.index + 1) + ' &nbsp; / &nbsp; ' + r.target.area + ' &nbsp; / &nbsp; ' + r.alarm,
-    guide(attempt, relay === 1) + recoveryView(r),
+    guide(attempt, relay === 1) + recoveryView(r, attempt.guided),
     [
       [
         toStorage() ? 'Back to storage' : 'Back to street',
@@ -747,7 +800,19 @@ function recoveryTerminal(r: Recovery) {
       if (before !== r.targetId) resume()
       else {
         recoveryTerminal(r)
-        if (!r.error)
+        if (
+          !r.error &&
+          r.pg19 &&
+          !r.index &&
+          !r.phase &&
+          !r.study.step &&
+          r.study.matchedSpare &&
+          r.study.flags & 1
+        ) {
+          const next = panel.querySelector<HTMLButtonElement>('[data-op="preflight"],[data-op="convert"]')
+          next?.focus({ preventScroll: true })
+          panel.querySelector('[data-op="convert"]')?.scrollIntoView({ block: 'nearest' })
+        } else if (!r.error)
           panel
             .querySelector<HTMLButtonElement>(
               '[data-op="' + btn.dataset.op + '"][data-n="' + btn.dataset.n + '"]:enabled',
@@ -758,10 +823,51 @@ function recoveryTerminal(r: Recovery) {
   })
   if (r.error) panel.querySelector('.note')?.scrollIntoView({ block: 'nearest' })
 }
+function pressureTerminal() {
+  const gate = attempt.gate!
+  modal(
+    shift.current.name,
+    shift.target.area + ' / Escalation',
+    guide(attempt, relay === 1) +
+      gate.view() +
+      (gate.error ? '<p class="note" role="alert">' + gate.error + '</p>' : ''),
+    [[toStorage() ? 'Back to storage' : 'Back to street', resume]],
+  )
+  panel.querySelectorAll<HTMLButtonElement>('[data-preview]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        gate.select(Number(b.dataset.preview))
+        pressureTerminal()
+        panel
+          .querySelector<HTMLButtonElement>('[data-preview][aria-pressed=true]')
+          ?.focus({ preventScroll: true })
+        el('commitPlan').scrollIntoView({ block: 'nearest' })
+      }),
+  )
+  el('commitPlan').onclick = () => {
+    const status = gate.commit()
+    if (status === 'skip') return
+    if (status === 'fail') {
+      const before = shift.misses++
+      const shield = saveAttempt(before)
+      chime([196, 147])
+      if (attempt.failed) return endAttempt(gate.error)
+      gate.error = (shield ? 'Relay used · ' : '−25 · ') + gate.error
+      pressureTerminal()
+      panel.querySelector('.note')?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    chime([392, 523])
+    if (gate.done && shift instanceof Recovery && shift.pg19 && shift.index === 4)
+      shift.study.finishExtensionSwap()
+    terminal()
+  }
+}
 function terminal(reason = '', wrong = -1, protectedAttempt = false) {
   if (attempt.failed) return endAttempt(reason)
   if (!shift.phase && !firstConsole) firstConsole = { ...player }
   setMode('terminal')
+  if (attempt.gate) return pressureTerminal()
   if (shift instanceof Recovery) return recoveryTerminal(shift)
   const c = shift.current
   if (shift.recovered) {
@@ -836,7 +942,7 @@ function terminal(reason = '', wrong = -1, protectedAttempt = false) {
     ${guide(attempt, relay === 1)}<pre>${step.evidence}</pre><p>${sample ? 'The first reading is in. Take a second sample to see which values moved.' : step.prompt}</p>
     ${controls}
     ${sample ? '' : step.options.map(([name], i) => '<button class="option decision ' + (i === wrong ? 'rejected' : '') + '"><kbd>' + (i + 1) + '</kbd><span>' + (lab ? name.replace('4MB', (currentShift.lab?.mb ?? 1) + 'MB') : name) + '</span></button>').join('')}
-    ${reason ? '<p class="note" role="alert">' + (protectedAttempt ? 'Relay used · ' : '−25 · ') + reason + '</p>' : ''}
+    ${reason ? '<p class="note" role="alert">' + (protectedAttempt ? 'Relay used · ' : attempt.guided ? 'Try again · ' : '−25 · ') + reason + '</p>' : ''}
     <div class="meta">PGSimCity model · ${shift.score} pts · ${shift.phase ? 'Diagnosis +75' : 'Select an action'}</div>`,
     [
       [
@@ -870,7 +976,7 @@ function terminal(reason = '', wrong = -1, protectedAttempt = false) {
 }
 function choose(i: number) {
   if (mode !== 'terminal' || shift.recovered || shift instanceof Recovery) return
-  if (shift.needSample) return
+  if (attempt.gate || shift.needSample) return
   if (shift.inLab && i === 0 && !shift.lab) {
     el('result').textContent = 'Choose a budget above to run a 12-second test first.'
     return
@@ -995,7 +1101,7 @@ function full() {
 }
 if (!document.fullscreenEnabled) el('full').hidden = true
 el('start').onclick = () => {
-  if (returning) resume()
+  if (returning) startRun(campaign)
   else fresh()
 }
 el('choose').onclick = () => chooseMission()
@@ -1085,7 +1191,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyQ') scope.click()
     if (e.code === 'KeyE') use()
     if (e.code === 'Space') jump()
-  } else if (mode === 'terminal' && shift.needSample && e.code === 'KeyE') {
+  } else if (mode === 'terminal' && !attempt.gate && shift.needSample && e.code === 'KeyE') {
     el('observe').click()
   } else if (mode === 'terminal' && /^Digit[123]$/.test(e.code)) {
     choose(+e.code.slice(-1) - 1)
@@ -1507,8 +1613,30 @@ function draw() {
   }
   if (mode === 'play') flightLabels()
 }
+let clockStart: number | undefined
+document.addEventListener('visibilitychange', () => {
+  clockStart = undefined
+})
+function consoleClock(t: number) {
+  if (difficulty !== 'hard' || mode !== 'terminal' || shift.recovered || document.hidden) return
+  if (clockStart !== undefined) attempt.tick((t - clockStart) / 1000)
+  clockStart = t
+  if (attempt.timedOut) {
+    chime([196, 147])
+    return endAttempt(
+      'The incident deadline passed before you could verify the fix. Your retry starts with a fresh clock.',
+    )
+  }
+  const box = el('deadline')
+  if (!box) return
+  const label = box.querySelector('b')!
+  const next = countdown(attempt.remaining)
+  if (label.textContent !== next) label.textContent = next
+  box.classList.toggle('urgent', attempt.remaining <= 30)
+}
 let previous = 0
 function frame(t: number) {
+  consoleClock(t)
   const elapsed = (t - previous) * 0.001
   previous = t
   if (!document.hidden && (mode === 'play' || mode === 'menu' || mode === 'dialogue')) {
@@ -1587,27 +1715,63 @@ export async function init(loader: Loader) {
   now = 1.25
   draw()
   await new Promise(requestAnimationFrame)
+  const early = el('preboard') as HTMLDialogElement
+  if (early.open) await new Promise((resolve) => early.addEventListener('close', resolve, { once: true }))
   start.disabled = false
-  start.children[0].textContent = shift.single
-    ? 'Play mission ' + zero(shift.index + 1)
-    : advanced
-      ? returning
-        ? pg19
-          ? 'Resume PG19'
-          : 'Resume'
+  function titleButtons() {
+    const resumeSlot = !shift.single && checkpoint(campaign, difficulty)
+    returning = !!resumeSlot
+    el('menu').querySelector('p')!.textContent = shift.single
+      ? shift.current.name + ' · ' + campaigns[campaign].topics[shift.index]
+      : resumeSlot
+        ? 'Resume · ' + campaigns[campaign].list[resumeSlot.index].name
         : pg19
-          ? 'Start PG19'
-          : rush
-            ? 'Start rush'
-            : 'Start lab'
-      : returning
-        ? 'Resume shift'
-        : 'Start shift'
-  el('fresh').hidden = !returning
+          ? '50 TiB · PG18 → 19 with pg_createsubscriber'
+          : campaigns[campaign].intro
+    start.children[0].textContent = shift.single
+      ? 'Play mission ' + zero(shift.index + 1)
+      : advanced
+        ? returning
+          ? pg19
+            ? 'Resume PG19'
+            : 'Resume'
+          : pg19
+            ? 'Start PG19'
+            : rush
+              ? 'Start rush'
+              : 'Start lab'
+        : returning
+          ? 'Resume shift'
+          : 'Start shift'
+    el('fresh').hidden = !returning
+  }
+  levelPicker(el('titleLevel'), difficulty, (level) => {
+    difficulty = level
+    titleButtons()
+  })
+  titleButtons()
+  const dock = el('dispatchDock').querySelector('nav')!
+  for (const [i, key] of (Object.keys(campaigns) as Campaign[]).entries()) {
+    const b = document.createElement('button')
+    b.dataset.route = key
+    b.setAttribute('aria-haspopup', 'dialog')
+    b.setAttribute('aria-current', String(key === campaign))
+    b.innerHTML =
+      '<span>' +
+      zero(i + 1) +
+      '</span><strong>' +
+      campaigns[key].title +
+      '</strong><small>' +
+      campaigns[key].list.length +
+      ' missions</small><b>↗</b>'
+    b.onclick = () => chooseMission(key)
+    dock.append(b)
+  }
   if (mode === 'loading') {
     paintSound()
     setMode('menu')
-    if (search.has('missions')) chooseMission()
+    if (queued) startRun(queued.key, queued.index, true, queued.level)
+    else if (search.has('missions')) chooseMission()
   }
   previous = performance.now()
   requestAnimationFrame(frame)

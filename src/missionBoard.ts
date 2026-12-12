@@ -1,6 +1,7 @@
+import { levelPicker, type Difficulty } from './difficulty'
 import { explainer, unlock, unlocked } from './explainers'
 import type { Campaign } from './dialogue'
-import { allowance } from './attempt'
+import { allowance, deadline, countdown } from './attempt'
 import { campaigns, checkpoint } from './missions'
 
 const keys = Object.keys(campaigns) as Campaign[]
@@ -9,7 +10,8 @@ export function missionBoard(
   panel: HTMLElement,
   selected: Campaign,
   paused: Campaign | undefined,
-  choose: (key: Campaign, mission?: number) => void,
+  initial: Difficulty,
+  choose: (key: Campaign, level: Difficulty, mission?: number) => void,
   back: () => void,
 ) {
   panel.innerHTML = `
@@ -20,16 +22,33 @@ export function missionBoard(
   <div id="campaignList" role="group" aria-label="Campaigns">
     ${keys.map((k) => `<button data-campaign="${k}" aria-controls="details">${campaigns[k].title}</button>`).join('')}
   </div>
-  <div id="details"></div>`
+  <div class="levelPicker"></div><div id="details"></div>`
   const tabs = panel.querySelectorAll<HTMLButtonElement>('[data-campaign]')
   const details = panel.querySelector<HTMLElement>('#details')!
   panel.querySelector<HTMLButtonElement>('#closeBoard')!.onclick = back
+  let level = initial
+  let active = selected
+  levelPicker(panel.querySelector('.levelPicker')!, initial, (value) => {
+    level = value
+    show(active)
+  })
+  function risk(key: Campaign, index: number) {
+    const tries = allowance(key, index, level)
+    return !tries
+      ? level === 'easy'
+        ? 'Unlimited'
+        : 'Guided'
+      : tries +
+          (tries === 1 ? ' chance' : ' chances') +
+          (level === 'hard' ? ' · ' + countdown(deadline(key, index)) : '')
+  }
   function show(key: Campaign) {
+    active = key
     const group = campaigns[key]
-    const saved = checkpoint(key)
+    const saved = checkpoint(key, level)
     // Import credit from checkpoints earned before the field guide was added.
     if (saved) for (let i = 0; i < saved.index; i++) unlock(key, i)
-    const live = paused === key
+    const live = paused === key && level === initial
     tabs.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.campaign === key)))
     const label = live ? 'Resume shift' : saved ? 'Resume campaign' : 'Start campaign'
     const info = live
@@ -49,16 +68,16 @@ export function missionBoard(
           (mission, index) => `
       <button data-mission="${index}">
         <span class="index">${pad(index + 1)}</span>
-        <span><strong>${mission.name}</strong><span class="topic">${group.topics[index]}</span></span>
-        <span class="risk">${allowance(key, index) ? allowance(key, index) + ' chances' : 'Guided'}</span><span aria-hidden="true">→</span>
+        <span><strong>${mission.name}</strong><span class="topic">${level === 'hard' && key === 'pg19' && index === 4 ? 'REPACK vs pg_repack · 60 s reader' : level === 'hard' && key === 'pg19' && index === 2 ? 'NOT IN · Online NOT NULL on 2.4 TiB' : group.topics[index]}</span></span>
+        <span class="risk">${risk(key, index)}</span><span aria-hidden="true">→</span>
       </button>
       ${unlocked(key, index) ? explainer(key, index, true) : ''}`,
         )
         .join('')}
     </div>`
-    details.querySelector<HTMLButtonElement>('#playCampaign')!.onclick = () => choose(key)
+    details.querySelector<HTMLButtonElement>('#playCampaign')!.onclick = () => choose(key, level)
     details.querySelectorAll<HTMLButtonElement>('[data-mission]').forEach((b) => {
-      b.onclick = () => choose(key, Number(b.dataset.mission))
+      b.onclick = () => choose(key, level, Number(b.dataset.mission))
     })
     panel.scrollTop = 0
   }

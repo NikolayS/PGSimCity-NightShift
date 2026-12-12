@@ -62,8 +62,8 @@ const routes = {
   pg19: [
     [
       0,
-      'Check the system ID. You want a standby from this exact cluster. Convert it while both ends are still on eighteen.',
-      'We’re moving fifty tebibytes to Postgres nineteen. Forty-five thousand orders a second. Keep the old writer open.',
+      'Check the system ID. You want a standby from this exact cluster. Run pg_createsubscriber on the spare while both ends are still on eighteen.',
+      'Fifty tebibytes. No time for another copy. Use pg_createsubscriber on the spare. Keep Blue taking orders.',
     ],
     [
       4,

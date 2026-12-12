@@ -39,7 +39,7 @@ const pitr = docs(18, 'continuous-archiving', 'Continuous archiving and PITR')
 export const reading: Record<Campaign, Link[][]> = {
   pg19: [
     [
-      docs(18, 'app-pgcreatesubscriber', 'Convert a physical standby'),
+      docs(18, 'app-pgcreatesubscriber', 'pg_createsubscriber · Convert a physical standby'),
       docs(19, 'logical-replication-upgrade', 'Upgrade a subscriber'),
       docs(19, 'pgupgrade', 'pg_upgrade checks'),
       docs(19, 'logical-replication-restrictions', 'Sequence limitations'),
@@ -68,6 +68,9 @@ export const reading: Record<Campaign, Link[][]> = {
     [
       docs(19, 'functions-subquery#FUNCTIONS-SUBQUERY-NOTIN', 'NOT IN and NULL'),
       docs(19, 'release-19', 'Planner changes'),
+      docs(18, 'release-18', 'Named NOT NULL and NOT VALID'),
+      docs(19, 'sql-altertable', 'ADD and VALIDATE CONSTRAINT'),
+      code(19, 'backend/commands/tablecmds.c#L4753', 'ALTER TABLE lock selection'),
       post('postgrespro.com/blog/pgsql/5973412', 'Postgres Pro · PG19 planner changes'),
       episode('nulls-the-good-the-bad-the-ugly-and-the-unknown', 'NULLs and the unknown'),
       code(19, 'backend/optimizer/plan/subselect.c#L1376', 'Planner · subselect.c'),
@@ -88,7 +91,13 @@ export const reading: Record<Campaign, Link[][]> = {
       post('postgres.ai/blog/20261207-pg19-repack-concurrently', 'PostgresAI · 35 REPACK benchmarks'),
       post('www.enterprisedb.com/blog/squeezing-tables-postgres-19', 'EDB · Squeezing tables'),
       episode('postgres-19-repack-concurrently-rip-pg_repack', 'REPACK (CONCURRENTLY) · RIP pg_repack?'),
-      code(19, 'backend/commands/repack.c#L974', 'REPACK'),
+      code(19, 'backend/commands/repack.c#L3476', 'Native final swap lock'),
+      ['Extension', 'pg_repack · timeouts and no-kill policy', 'https://reorg.github.io/pg_repack/'],
+      [
+        'Source',
+        'pg_repack · lock retry loop',
+        'https://github.com/reorg/pg_repack/blob/bdf2ce2b53b7faa5963dc0c3d0b6405d98ff1c01/bin/pg_repack.c#L2044',
+      ],
       code(19, 'backend/commands/repack_worker.c#L225', 'Change capture worker'),
     ],
   ],

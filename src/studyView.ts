@@ -4,7 +4,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 function handoff(step: number) {
   return (
     '<div class="handoff" aria-label="Upgrade progress">' +
-    ['Find spare', 'Upgrade', 'Catch up', 'Switch']
+    ['Convert spare', 'Upgrade', 'Catch up', 'Switch']
       .map(
         (name, i) =>
           '<span class="' +
@@ -59,9 +59,9 @@ export function studyView(s: Study, job: number, phase: number) {
         return (
           handoff(0) +
           panel(
-            'Blue · ticket sales open · 45,000 orders/s',
+            'pg_createsubscriber · 45,000 orders/s',
             'PG18 · physical source · ID 7D2',
-            'Copying 50 TiB would miss the deadline. Find a stopped spare that already has Blue’s rows. IDs shown as short labels.',
+            'Blue stays online. Find a stopped PG18 standby of Blue to convert to logical replication. Its 50 TiB are already there. IDs are abbreviated.',
           ) +
           prompt('Match the major version and system ID. Pick a spare to inspect it for free.') +
           pick(
@@ -80,17 +80,22 @@ export function studyView(s: Study, job: number, phase: number) {
                 toggles(['Freeze DDL on Blue and keep Green in sync'])[0] +
                 (s.flags & 1
                   ? prompt(
-                      'pg_createsubscriber converts the spare into a logical subscriber. Match the tool to both servers.',
-                    ) + row([18, 19].map((v) => key('convert', 'Convert with ' + v, v)))
+                      'Run on Green. Match the binary to both servers. This converts the physical spare. It will stop following Blue’s physical WAL stream.',
+                    ) +
+                    '<pre class="command">pg_createsubscriber -D /data/green -p 5433 -P "host=blue dbname=tickets" -d tickets</pre>' +
+                    (s.dryRun
+                      ? '<p class="reading" id="dryResult">Dry run ✓ · Still a physical standby. The plan uses the existing rows, creates a publication and slot on Blue, and promotes Green to set up its subscription. Keep another standby for failover.</p>'
+                      : key('preflight', 'Preview pg_createsubscriber --dry-run · Free')) +
+                    row([18, 19].map((v) => key('convert', 'PG' + v + ' · pg_createsubscriber', v)))
                   : ''))
         )
       }
       return (
         handoff(1) +
         panel(
-          'Green · PG18 subscriber · converted and stopped',
-          'Copied once · still taking orders on Blue',
-          'One database. All required tables logged, keyed, published and ready. No large objects. Logical WAL, slot retention, senders and workers checked.',
+          'pg_createsubscriber ✓ · Green stopped',
+          'PG18 physical standby → PG18 logical subscriber',
+          'No initial table copy. One publication on Blue, one subscription on Green. All required tables logged, keyed and ready. No large objects. WAL and worker capacity checked.',
         ) +
         prompt(
           'Prepare Green for pg_upgrade. Choose both checks. PG19 replaces io_workers with a dynamic worker pool.',
@@ -323,7 +328,7 @@ export function studyView(s: Study, job: number, phase: number) {
         (s.probes & 1
           ? toggles([
               'Add an ordinary btree index',
-              'Set blocked.id NOT NULL',
+              'Test NOT NULL on blocked.id · lab copy',
               'Raise the statistics target',
             ]).join('')
           : '') +
@@ -400,7 +405,9 @@ export function studyView(s: Study, job: number, phase: number) {
       if (s.step === 2)
         return (
           panel(
-            'Swap complete · independent incident replay',
+            s.extensionSwap
+              ? 'pg_repack done · separate native REPACK test'
+              : 'Swap complete · independent incident replay',
             'Did we lose the passengers?',
             'Test leaf · 10,000 rows · no writes. A fresh check still sees 10,000. A REPEATABLE READ report took its snapshot ' +
               (s.reportBeforeSwap ? 'before the rewrite' : 'after the swap') +
@@ -454,7 +461,7 @@ export function studyView(s: Study, job: number, phase: number) {
 const evidence = [
   [
     'A duplicate even after catch-up',
-    'PG18 publisher → PG19 subscriber\n10,000 initial rows + 64 new orders\nSubscriber count      10,064\nFirst local insert    duplicate key\nAfter sequence sync   next ID 10,074',
+    'PG18 · pg_createsubscriber --dry-run\nStandby preserved · postmaster stopped\nConvert on 18 · pg_upgrade on Green\nPG18 publisher → PG19 subscriber\n10,000 initial rows + 64 new orders\nSubscriber count      10,064\nFirst local insert    duplicate key\nAfter sequence sync   next ID 10,074',
     'The rows arrived with their IDs. The local sequence still pointed into that range.',
   ],
   [
@@ -464,7 +471,7 @@ const evidence = [
   ],
   [
     'Why the train was empty',
-    'Blocked IDs          32, NULL\nNOT IN               0 admitted\nOnly NULL            0 admitted\nExclude NULL         9,999 admitted\n\nAfter cleanup and NOT NULL on both keys\nPG18  hashed SubPlan\nPG19  Hash Anti Join',
+    'Blocked IDs          32, NULL\nNOT IN               0 admitted\nOnly NULL            0 admitted\nExclude NULL         9,999 admitted\n\nAfter cleanup and NOT NULL on both keys\nPG18  hashed SubPlan\nPG19  Hash Anti Join\n\nStaged NOT NULL on 18 and 19\nADD … NOT VALID    AccessExclusiveLock\nNew NULL rejected · existing row retained\nAfter cleanup and a separate commit\nVALIDATE    ShareUpdateExclusiveLock',
     'WHERE keeps true comparisons. A NULL makes the unmatched NOT IN result unknown. The execution plan can change with costs.',
   ],
   [
@@ -474,7 +481,7 @@ const evidence = [
   ],
   [
     'An empty report after a successful swap',
-    'REPACK (CONCURRENTLY) sales_dec\nBefore rewrite          10,000 rows\nOld snapshot, first read     0 rows\nFresh snapshot          10,000 rows',
+    'REPACK (CONCURRENTLY) sales_dec\nBefore rewrite          10,000 rows\nOld snapshot, first read     0 rows\nFresh snapshot          10,000 rows\n\nNative final lock · timed out at 1.8 s\nSeparate pg_repack test · 600,000 rows\nSwap retries · 100 → 200 → 300 ms limits\nReader completed · heap replaced\nFinal count · 600,000 rows',
     'The older transaction took a snapshot without reading the leaf. Its first read happened after the rewrite. The data was still there.',
   ],
 ] as const

@@ -21,12 +21,12 @@ options.inter_op_num_threads = 1
 session = ort.InferenceSession(str(models / 'kokoro-v1.0.onnx'), options, providers=['CPUExecutionProvider'])
 engine = Kokoro.from_session(session, str(models / 'voices-v1.0.bin'))
 
-# Each role has its own delivery. Blend only voices from the same dialect.
+# Each role has its own delivery. Use the same voice for radio and street lines.
 roles = [
     ('af_heart', 'af_bella', .19, 1.01),     # Mara
     ('bf_emma', 'bf_isabella', .15, 1.04),  # Nia
-    ('am_michael', 'am_fenrir', .31, 1.01), # Rook
-    ('bm_george', 'bm_daniel', .20, .95),   # Ivo
+    ('hm_omega', 'hm_psi', .19, 1.01),     # Rook · Indian English
+    ('bm_george', 'im_nicola', .57, .985), # Ivo · Eastern European English
     ('hf_alpha', 'hf_alpha', 0, 1.03),     # Uma · Indian English
     ('am_onyx', 'am_michael', .23, .98),    # Len
     ('ff_siwis', 'ff_siwis', 0, 1.01),      # Sola · French-accented English
@@ -36,7 +36,7 @@ script=json.loads(subprocess.check_output(['node','--experimental-strip-types','
     "import {script} from './src/dialogue.ts';console.log(JSON.stringify(script))"], cwd=root))
 
 def pronounce(text):
-    for name, spoken in [('’',"'"), ('Postgres','Post-gres'), ('tebibytes','tebby bytes'),
+    for name, spoken in [('pg_createsubscriber','P G create subscriber'), ('’',"'"), ('Postgres','Post-gres'), ('tebibytes','tebby bytes'),
                          ('Backend Row','Back end Row'), ('autovacuum','auto vacuum'),
                          ('standby','stand-by'), ('repack','ree-pack'), ('system ID','system I D')]:
         text=text.replace(name,spoken)
@@ -50,7 +50,16 @@ def render(key):
         voice=voice*(1-ratio)+engine.get_voice_style(second)*ratio
     lang='en-gb' if main.startswith('b') else 'en-us'
     speed=pace*(1.03 if key.endswith('-dispatch') else .97 if key.endswith('-1') else 1)
-    samples,rate=engine.create(pronounce(line['text']), voice=voice, lang=lang, speed=speed,
+    text=pronounce(line['text'])
+    # Keep the script intact. Give Ivo a light tapped r, clearer unstressed
+    # syllables and shorter, steadier vowels in his English performance.
+    custom=line['actor']==3
+    if custom:
+        text=engine.tokenizer.phonemize(text, lang='en-us')
+        for sound, target in [('ɹ','r'),('ɚ','er'),('ɜː','ɛr'),('oʊ','oː'),('eɪ','eː'),
+                              ('æ','a'),('ɐ','a'),('ɑː','aː'),('ʌ','a'),('ʊ','u'),('ð','d')]:
+            text=text.replace(sound,target)
+    samples,rate=engine.create(text, voice=voice, lang=lang, speed=speed, is_phonemes=custom,
                                 sentence_pause=.19, clause_pause=.085)
     if not np.isfinite(samples).all() or np.max(abs(samples))<.02:
         raise ValueError(key)

@@ -109,7 +109,7 @@ function surgery(r: Recovery) {
  <div class="labGrid">${key('freeze', 'heap_force_freeze<span>Override visibility</span>', -1, !!t)}${key('kill', 'heap_force_kill<span>Mark pointer dead</span>', -1, !!t)}</div>`
  }`
 }
-export function recoveryView(r: Recovery) {
+export function recoveryView(r: Recovery, guided = r.pg19 && r.index === 0) {
   const body = r.pg19
     ? studyView(r.study, r.index, r.phase)
     : r.rush
@@ -122,7 +122,7 @@ export function recoveryView(r: Recovery) {
   return `<div id="recovery">
   <div class="steps">${Array.from({ length: r.single ? 2 : 2 * r.list.length }, (_, i) => '<i class="' + (i < (r.single ? 0 : r.index * 2) + r.phase ? 'clear' : i === (r.single ? 0 : r.index * 2) + r.phase ? 'active' : '') + '"></i>').join('')}</div>
   ${body}
-  ${r.error ? '<p class="note" role="alert">' + (r.freePreview ? 'Free preview · ' : r.pg19 && r.index === 0 ? 'Try again · ' : r.shielded ? 'Relay used · ' : '−25 · ') + r.error + '</p>' : ''}
+  ${r.error ? '<p class="note" role="alert">' + (r.freePreview ? 'Free preview · ' : guided ? 'Try again · ' : r.shielded ? 'Relay used · ' : '−25 · ') + r.error + '</p>' : ''}
   <div class="meta">${r.pg19 ? 'PG19 simulation' : r.rush ? 'Workload model' : r.index === 0 ? 'PGSimCity restore drill' : 'PG18 simulation'} · No live database · ${r.score} pts</div>
  </div>`
 }

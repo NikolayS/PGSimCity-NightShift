@@ -2102,3 +2102,522 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
     font-size: 11px;
   }
 }
+
+/* Line board on the title screen. */
+body:not([data-mode='menu']) #dispatchDock {
+  display: none;
+}
+#dispatchDock {
+  position: fixed;
+  right: 4.4vw;
+  top: 53%;
+  transform: translateY(-50%);
+  width: clamp(316px, 28vw, 460px);
+  background: linear-gradient(115deg, #0b1e31fa, #071524df);
+  backdrop-filter: blur(12px);
+  border: 1px solid #5595b680;
+  border-top: 3px solid var(--aqua);
+  box-shadow: 0 24px 58px #01091566;
+}
+#dispatchDock > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 17px 18px 15px;
+  background: #06101f9c;
+}
+#dispatchDock > div small {
+  color: var(--aqua);
+}
+#dispatchDock span,
+#dispatchDock button small {
+  color: #a6c5d7;
+  font: 500 12px var(--mono);
+  letter-spacing: 0.15px;
+}
+#dispatchDock button {
+  --line: #f8bb54;
+  display: grid;
+  grid-template-columns: 26px 1fr auto 18px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid #8acbf426;
+  padding: clamp(14px, 2.5vh, 28px) 16px;
+}
+#dispatchDock [data-route='rush'] {
+  --line: #83efdc;
+}
+#dispatchDock [data-route='recovery'] {
+  --line: #ffa898;
+}
+#dispatchDock [data-route='classic'] {
+  --line: #97bcff;
+}
+#dispatchDock strong {
+  font: 800 clamp(20px, 1.62vw, 29px)/1 var(--cond);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+#dispatchDock button span {
+  border-bottom: 3px solid var(--line);
+  padding-bottom: 4px;
+  text-align: center;
+  color: var(--line);
+}
+#dispatchDock b {
+  color: var(--line);
+  font-size: 17px;
+}
+#dispatchDock button[aria-current='true'] {
+  background: #11334e;
+}
+#dispatchDock button:is(:hover, :focus-visible) {
+  background: #224967;
+  color: var(--line);
+}
+#menu {
+  max-width: min(54vw, 790px);
+}
+#menu h1 {
+  font-size: min(15vw, 17vh, 228px);
+  margin-top: 2.3vh;
+}
+#menu p {
+  margin: 2.3vh 0;
+  font-size: clamp(17px, 2.4vh, 28px);
+}
+#menu .routes {
+  margin-top: 1.7vh;
+}
+#choose {
+  border: 1px solid #7fe2f6;
+  color: #c2f5ff;
+  gap: 14px;
+}
+#choose b {
+  font: 500 13px var(--mono);
+  background: #94e9ff;
+  color: #061523;
+  padding: 3px 6px;
+}
+.levelPicker {
+  display: flex;
+  align-items: center;
+  gap: 8px 17px;
+  flex-wrap: wrap;
+  margin: 0 0 15px;
+}
+.levelPicker > div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.levelPicker small {
+  color: #cfdeec;
+  margin-right: 8px;
+  font-size: 11px;
+}
+.levelPicker button {
+  background: #081625e6;
+  border: 1px solid #9ad1f054;
+  color: #dfeffe;
+  min-height: 36px;
+  font: 800 17px var(--cond);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 5px 15px;
+}
+.levelPicker button:hover {
+  background: #204461;
+}
+.levelPicker button[aria-pressed='true'] {
+  background: #f8c06722;
+  border-color: var(--amber);
+  color: #ffd586;
+  box-shadow: inset 0 -2px var(--amber);
+}
+.levelPicker button[data-level='hard'][aria-pressed='true'] {
+  color: #ffbba7;
+  border-color: #ff8c70;
+  box-shadow: inset 0 -2px #ff8c70;
+  background: #401620;
+}
+.levelPicker > span {
+  font:
+    500 14px/1.25 Barlow,
+    sans-serif;
+  color: #cbe4f4;
+}
+#titleLevel {
+  flex-direction: column;
+  align-items: start;
+  margin-bottom: 2.4vh;
+  gap: 6px;
+}
+#titleLevel > span {
+  text-shadow: 0 1px 4px #030a13;
+}
+#preboard[open] {
+  width: min(740px, 94vw);
+  padding: clamp(16px, 2.5vh, 28px);
+  font:
+    500 17px/1.42 Barlow,
+    sans-serif;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#preboard #playCampaign {
+  flex: none;
+  font-size: 17px;
+  padding-inline: 15px;
+  min-height: 46px;
+}
+#deadline {
+  position: sticky;
+  top: -1px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  padding: 7px 12px;
+  background: #132d43;
+  box-shadow: 0 2px 14px #04121e;
+  color: #badeee;
+  font: 500 13px var(--mono);
+}
+#deadline strong {
+  color: #ffbf7b;
+  text-transform: uppercase;
+}
+#deadline b {
+  margin-left: auto;
+  font-size: 19px;
+  color: #fff0bd;
+}
+#deadline.urgent {
+  background: #632f28;
+}
+#deadline.urgent b {
+  color: #ffdad2;
+}
+#panel:has(#deadline) {
+  padding-top: 12px;
+}
+#panel:has(#deadline) h2 {
+  font-size: clamp(30px, 4.6vh, 46px);
+  margin: 5px 0 10px;
+}
+#panel:has(#deadline) p {
+  margin-block: 9px;
+}
+#panel .command {
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+  color: #9fe6ff;
+}
+#panel .pressure .instrument b {
+  white-space: pre-line;
+  color: #d8f4ff;
+  font: 500 14px/1.55 var(--mono);
+  margin-top: 6px;
+}
+#panel #commitPlan:enabled {
+  background: var(--amber);
+  color: #061523;
+  border-color: var(--amber);
+  font-weight: 700;
+}
+#panel #commitPlan:enabled::before {
+  color: #061523;
+}
+.swapTrace {
+  background: #081629;
+  padding: 11px 14px;
+  color: #bee2f3;
+  font-size: 15px;
+}
+.swapTrace small {
+  display: block;
+  font-size: 10px;
+  color: #c3d2e4;
+  letter-spacing: 0.6px;
+  margin-top: 4px;
+}
+.lockstrip {
+  display: flex;
+  gap: 2px;
+  background: #112d3b;
+  margin: 7px 0;
+  height: 10px;
+}
+.lockstrip i {
+  background: #ffae61;
+}
+#panel p.hardResult {
+  background: #13344a;
+  border-left: 3px solid #93f7dc;
+  padding: 12px 15px;
+  color: #cde5ee;
+}
+.hardResult strong {
+  display: block;
+  color: #93f7dc;
+  margin-bottom: 5px;
+}
+@media (max-width: 990px) {
+  #menu .actions button {
+    min-height: 46px;
+    padding-inline: 14px;
+    gap: 10px;
+    font-size: 17px;
+  }
+  #menu p {
+    font-size: 17px;
+  }
+  #dispatchDock {
+    right: 3vw;
+    width: 295px;
+  }
+  #dispatchDock button {
+    gap: 7px;
+    padding-inline: 12px;
+  }
+  #dispatchDock > div {
+    padding: 13px 11px;
+  }
+  .levelPicker button {
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 760px) and (min-height: 551px), (max-aspect-ratio: 4/5) {
+  #menu {
+    left: 6vw;
+    right: 6vw;
+    bottom: calc(9vh + 143px);
+    top: auto;
+    transform: none;
+    max-width: 88vw;
+  }
+  #menu .eyebrow {
+    font-size: 10px;
+  }
+  #menu h1 {
+    font-size: min(26vw, 12.6vh);
+    margin-top: 2vh;
+  }
+  #menu p {
+    margin: 1.8vh 0;
+    font-size: clamp(15px, 4vw, 20px);
+    max-width: 88vw;
+  }
+  #titleLevel {
+    margin-bottom: 1.7vh;
+  }
+  #menu .routes {
+    font-size: 15px;
+    margin-top: 1vh;
+  }
+  #menu .actions {
+    gap: 8px;
+  }
+  #menu .actions button {
+    padding-inline: clamp(8px, 2.9vw, 17px);
+    gap: 8px;
+    font-size: clamp(15px, 4.3vw, 18px);
+  }
+  #dispatchDock {
+    width: 88vw;
+    left: 6vw;
+    top: auto;
+    bottom: 9vh;
+    transform: none;
+  }
+  #dispatchDock > div {
+    padding: 8px 10px;
+  }
+  #dispatchDock > div small,
+  #dispatchDock > div span {
+    font-size: 10px;
+  }
+  #dispatchDock nav {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #dispatchDock button {
+    padding: 11px 9px;
+    gap: 6px;
+    grid-template-columns: 18px 1fr auto;
+  }
+  #dispatchDock button:nth-child(even) {
+    border-left: 1px solid #89c4ce4a;
+  }
+  #dispatchDock strong {
+    font-size: clamp(15px, 4.2vw, 20px);
+  }
+  #dispatchDock button small {
+    display: none;
+  }
+  #dispatchDock button span {
+    font-size: 10px;
+    padding-bottom: 2px;
+  }
+  #dispatchDock b {
+    font-size: 14px;
+  }
+  footer {
+    bottom: 2.5vh;
+  }
+}
+@media (max-height: 720px) and (max-width: 760px) and (orientation: portrait) {
+  #menu h1 {
+    font-size: 10.6vh;
+    margin-top: 9px;
+  }
+  #menu p {
+    margin: 10px 0;
+  }
+  #menu {
+    bottom: calc(7vh + 128px);
+  }
+  #dispatchDock {
+    bottom: 7vh;
+  }
+  #dispatchDock button {
+    padding-block: 9px;
+  }
+  #menu .eyebrow {
+    display: none;
+  }
+}
+@media (max-height: 610px) and (orientation: landscape) {
+  #menu {
+    top: 55%;
+    left: 4vw;
+    max-width: 51vw;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+  #menu h1 {
+    font-size: min(12vw, 14vh);
+    margin: 0;
+  }
+  #menu h1 span {
+    display: inline;
+  }
+  #menu h1 span + span {
+    margin-left: 0.14em;
+  }
+  #menu .eyebrow {
+    display: none;
+  }
+  #menu p {
+    margin: 9px 0;
+    font-size: 15px;
+  }
+  #menu .routes {
+    font-size: 14px;
+    gap: 14px;
+    margin-top: 4px;
+  }
+  #titleLevel {
+    margin-bottom: 10px;
+  }
+  #menu .actions button {
+    font-size: 15px;
+    min-height: 39px;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  #dispatchDock {
+    width: 39vw;
+    top: 56%;
+  }
+  #dispatchDock button {
+    padding: 10px 9px;
+    grid-template-columns: 22px 1fr 16px;
+  }
+  #dispatchDock > div span,
+  #dispatchDock button small {
+    display: none;
+  }
+  #dispatchDock strong {
+    font-size: 17px;
+  }
+  #dispatchDock > div {
+    padding: 8px 11px;
+  }
+}
+@media (max-width: 590px), (max-height: 500px) {
+  .levelPicker small {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    margin-right: 4px;
+  }
+  .levelPicker button {
+    padding-inline: 10px;
+    font-size: 16px;
+  }
+  .levelPicker > span {
+    font-size: 13px;
+  }
+  #preboard #playCampaign {
+    width: 100%;
+    margin-top: 9px;
+  }
+  #panel .pressure .instrument b {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px), (max-width: 680px) and (max-height: 550px) {
+  .levelPicker button {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+  #choose b {
+    display: none;
+  }
+  #menu .actions button {
+    font-size: 14px;
+    gap: 5px;
+  }
+}
+
+#panel:has(.pressure) {
+  width: min(710px, 95vw);
+}
+#panel:has(.pressure) .instrument {
+  padding: 10px 14px;
+}
+#panel:has(.pressure) .fieldNotes {
+  margin-bottom: 6px;
+}
+#panel:has(.pressure) .stakes {
+  margin-bottom: 8px;
+}
+#panel #recovery [data-op='convert'] {
+  overflow-wrap: anywhere;
+}
+#recovery.pressure #commitPlan {
+  scroll-margin-bottom: 8px;
+}
+#recovery.pressure .swapTrace {
+  overflow-wrap: anywhere;
+}
+#panel:has(#deadline) :is(button, summary) {
+  scroll-margin-top: 60px;
+}
+#preboard .index {
+  display: block;
+}
+@media (max-width: 400px) {
+  #panel .command {
+    font-size: 11px;
+  }
+  #panel #recovery [data-op='convert'] {
+    font-size: 13px;
+  }
+}

@@ -25,7 +25,7 @@ export const lessons: Record<Campaign, Lesson[]> = {
       '7 NOT IN (32, NULL)  →  unknown',
       'Seven differs from 32. Whether it differs from an unknown number is itself unknown. WHERE keeps only true results. The banned passenger fails outright and everyone else gets unknown.',
       'Removing the entire list would also admit the real ban. The station policy says an unknown ID cannot identify a banned passenger. That policy is why we can quarantine just the unknown entry.',
-      'Check the actual admitted IDs first. Both integer keys in this lab are then constrained NOT NULL. PG19 can turn this eligible NOT IN into an anti join. An ordinary index or a clean sample cannot guarantee future values, and costs still affect the plan.',
+      'Check the actual admitted IDs first. Both integer keys in this lab are then constrained NOT NULL. PG19 can turn this eligible NOT IN into an anti join. For a large live table, PG18+ supports ADD CONSTRAINT gate_nn NOT NULL id NOT VALID. Bound the brief exclusive lock wait and commit promptly. Repair old violations, then VALIDATE CONSTRAINT gate_nn separately under SHARE UPDATE EXCLUSIVE. An ordinary index proves no such guarantee. Check the actual plan.',
     ],
     [
       'Why did the highest score lose?',
@@ -39,7 +39,7 @@ export const lessons: Record<Campaign, Lesson[]> = {
       'copy → catch up → exclusive swap',
       'The native PG19 concurrent rewrite let sales continue for most of the copy. It still needed ACCESS EXCLUSIVE to finish. A dump with a read lock could delay that request, and later readers could queue behind it before the swap even started.',
       'A lock timeout limits waiting for a lock. It does not cap time holding it. Timing out at the end can waste the entire rewrite. There is also a visibility risk. An old snapshot that first reads this table after the swap can see zero rows.',
-      'Check the target leaf and its replica identity, budget for indexes and captured changes, and defer competing DDL. Rehearse the final wait under load. Compare that old report with a fresh transaction before declaring data loss.',
+      'Check the target leaf and its replica identity, budget for indexes and captured changes, and defer competing DDL. Rehearse the final wait under load. When long readers routinely defeat the native swap, compare pg_repack. Its trigger log costs writes and space. It retries exclusive lock acquisition, but still needs exclusive windows at setup and swap. Protect readers with --no-kill-backend and rehearse the wait budget. No tool guarantees zero stalls.',
     ],
   ],
   rush: [

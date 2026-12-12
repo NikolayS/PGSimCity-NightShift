@@ -1,3 +1,5 @@
+import { Pressure } from './pressure'
+import type { Difficulty } from './difficulty'
 import type { Campaign } from './dialogue'
 import { Recovery } from './recovery'
 import { Shift } from './shift'
@@ -11,32 +13,55 @@ const budgets = {
   classic: [4, 4, 3, 3, 2],
 } satisfies Record<Campaign, number[]>
 
-export function allowance(key: Campaign, index: number) {
+export function allowance(key: Campaign, index: number, level: Difficulty = 'medium') {
+  if (level === 'easy') return 0
+  if (level === 'hard') return budgets[key][index] === 2 ? 1 : 2
   return budgets[key][index]
 }
+export const deadline = (key: Campaign, index: number) =>
+  key === 'pg19' ? [240, 180, 180, 150, 180][index] : key === 'classic' ? 105 : 180
+export const countdown = (seconds: number) =>
+  Math.floor(Math.ceil(seconds) / 60) + ':' + String(Math.ceil(seconds) % 60).padStart(2, '0')
 export class Attempt {
+  readonly pressure?: Pressure
+  remaining = Infinity
+  get gate() {
+    if (this.run.phase === 1 && !this.run.recovered && this.pressure && !this.pressure.done)
+      return this.pressure
+  }
+  get timedOut() {
+    return this.remaining <= 0
+  }
+  tick(seconds: number) {
+    if (!this.run.recovered && seconds > 0) this.remaining = Math.max(0, this.remaining - seconds)
+  }
   readonly index: number
   readonly baseline: number
   readonly limit: number
   constructor(
     readonly key: Campaign,
     readonly run: Run,
+    readonly level: Difficulty = 'medium',
   ) {
     this.index = run.index
     this.baseline = run.misses
-    this.limit = allowance(key, this.index)
+    this.limit = allowance(key, this.index, level)
+    if (level === 'hard') {
+      this.remaining = deadline(key, this.index)
+      this.pressure = new Pressure(key, this.index, run instanceof Recovery ? run.seed : this.index + 1)
+    }
   }
   get left() {
     return this.limit - (this.run.misses - this.baseline)
   }
   get failed() {
-    return this.limit > 0 && this.left <= 0
+    return this.timedOut || (this.limit > 0 && this.left <= 0)
   }
   get guided() {
     return this.limit === 0
   }
   get label() {
-    if (this.guided) return 'Guided · Free retries'
+    if (this.guided) return this.level === 'easy' ? 'Easy · Unlimited tries' : 'Guided · Free retries'
     return this.left === 1 ? 'Last chance' : this.left + ' chances left'
   }
   // Previewing evidence never increments misses. A relay covers one rejection.
@@ -141,6 +166,10 @@ export function advice(key: Campaign, index: number, phase: number) {
 
 // Mark both safe and unsafe answers in a decision, without revealing the result.
 const decisions = new Set([
+  'refresh',
+  'route',
+  'apply',
+  'convert',
   'wire',
   'trace',
   'deploy',
@@ -181,12 +210,12 @@ export function graded(a: Attempt, op: string) {
   return !a.guided && decisions.has(op)
 }
 export function guide(a: Attempt, relay: boolean) {
-  const label = a.guided ? 'Guided · No penalty' : a.label + (relay ? ' · Relay ready' : '')
+  const label = a.guided ? a.label : a.label + (relay ? ' · Relay ready' : '')
   return (
     `<details class="fieldNotes">
   <summary><span>${label}</span><b>Get a hint</b></summary>
-  <p>${advice(a.key, a.index, a.run.phase)}</p>
-  <small>${a.guided ? 'Experiment freely. Your first mission has unlimited retries.' : 'A rejected decision costs 25 points and one chance. At zero, retry this mission. Hints and previews are free.'}</small>
+  <p>${a.gate?.current.hint ?? advice(a.key, a.index, a.run.phase)}</p>
+  <small>${a.guided ? 'Experiment freely. Unlimited tries here. Mistakes cost no points.' : 'A rejected decision costs 25 points and one chance. At zero, retry this mission. Hints and previews are free.'}</small>
   </details>` +
     (a.guided
       ? ''

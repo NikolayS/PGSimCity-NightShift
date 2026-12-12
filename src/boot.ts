@@ -36,7 +36,14 @@ export type Loader = { stage: typeof stage; report: typeof report }
 const endIntro = beginIntro()
 
 async function boot() {
-  const game = await import('./main')
+  const module = import('./main')
+  const dialog = document.querySelector<HTMLDialogElement>('#preboard')!
+  document.getElementById('earlyPick')!.onclick = async () => {
+    dialog.showModal()
+    const game = await module
+    if (dialog.open) game.earlyBoard(dialog)
+  }
+  const game = await module
   await game.init({ stage, report })
   endIntro?.(document.body.dataset.mode === 'menu')
   cover.inert = true
@@ -54,6 +61,7 @@ async function boot() {
 }
 
 boot().catch((error) => {
+  document.querySelector<HTMLDialogElement>('#preboard')?.close()
   endIntro?.(false)
   console.error(error)
   document.body.dataset.mode = 'error'

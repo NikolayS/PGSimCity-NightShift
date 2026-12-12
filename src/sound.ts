@@ -142,7 +142,7 @@ function mix() {
 function readClip(key: string) {
   const cached = decoded.get(key)
   if (cached) return cached
-  const req = fetch('./voices/' + key + '.mp3?v=storage')
+  const req = fetch('./voices/' + key + '.mp3?v=dispatch2')
     .then((response) => {
       if (!response.ok) throw Error('Voice unavailable')
       return response.arrayBuffer()

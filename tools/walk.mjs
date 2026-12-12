@@ -37,6 +37,8 @@ export async function runSequence({ send, logs, output, url }) {
   )
   assert.equal(await evaluate('document.body.dataset.mode'), 'pause')
   await evaluate("press('KeyP');tick(16)")
+  const hard = url.includes('difficulty=hard')
+  const saveKey = 'nightshift.pg.v3' + (hard ? '.hard' : '')
   const answers = [[2], [3], [1, 2], [3, 1], [2], [3], [1, 2]]
   let boosts = 0
   for (const [i, choices] of answers.entries()) {
@@ -68,6 +70,20 @@ export async function runSequence({ send, logs, output, url }) {
       assert.match(await evaluate("document.querySelector('#panel pre').textContent"), /\+5 s/)
     }
     for (const a of choices) {
+      if (hard && (await evaluate("!!document.getElementById('commitPlan')"))) {
+        const answer = [
+          'Match pg_prepared',
+          'Identify the consumer',
+          '1 GiB',
+          'Return failure',
+          'No byte gap',
+        ][[1, 2, 3, 5, 6].indexOf(i)]
+        assert.ok(answer)
+        await evaluate(
+          `press('Digit1');[...document.querySelectorAll('[data-preview]')].find(b=>b.textContent.startsWith(${JSON.stringify(answer)})).click();commitPlan.click()`,
+        )
+        assert.ok(await evaluate("!document.getElementById('commitPlan')"))
+      }
       assert.equal(await evaluate('document.body.dataset.mode'), 'terminal')
       if (i === 3 && a === 1) {
         await evaluate("document.querySelectorAll('[data-budget]')[1].click()")
@@ -90,7 +106,7 @@ export async function runSequence({ send, logs, output, url }) {
     await evaluate("press('Escape')")
     await evaluate("document.querySelector('#panel .primary').click();tick(20)")
     if (i === 1) {
-      const checkpoint = await evaluate("localStorage.getItem('nightshift.pg.v3')")
+      const checkpoint = await evaluate(`localStorage.getItem('${saveKey}')`)
       assert.equal(JSON.parse(checkpoint).index, 1)
       await send('Page.reload')
       await sleep(400)
@@ -103,7 +119,7 @@ export async function runSequence({ send, logs, output, url }) {
   assert.ok(boosts > 0)
   assert.equal(await evaluate('document.body.dataset.mode'), 'complete')
   assert.match(await evaluate('document.querySelector("#panel h3").textContent'), /975/)
-  assert.equal(await evaluate("localStorage.getItem('nightshift.pg.v3')"), null)
+  assert.equal(await evaluate(`localStorage.getItem('${saveKey}')`), null)
   await screenshot('complete')
   assert.ok(!logs.some((l) => l.includes('EXCEPTION') || l.startsWith('[error]')), logs.join('\n'))
 }
