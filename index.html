@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Night Shift • PGSimCity</title>
+    <meta
+      name="description"
+      content="Run a rain-soaked city as the PostgreSQL DBA on call. Investigate five incidents and bring the city back online."
+    />
+    <meta name="theme-color" content="#071522" />
+    <link rel="icon" href="./icon.svg" />
+    <script type="module" crossorigin src="./assets/index-CnsPeVwE.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BSRAjNnd.css">
+  </head>
+  <body data-mode="loading">
+    <canvas id="world" aria-label="A first-person view of the city"></canvas>
+    <div id="shade"></div>
+    <header>
+      <div class="brand"><img src="./icon.svg" alt="" />PGSimCity</div>
+      <div class="settings">
+        <button id="sound" aria-label="Turn on audio" title="Sound (M)">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-4v14l-5-4H3z" />
+            <path id="wave" d="m16 10 5 5m0-5-5 5" />
+          </svg>
+        </button>
+        <button id="full" aria-label="Toggle fullscreen" title="Fullscreen (F)">
+          <svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5" /></svg>
+        </button>
+        <button id="pause" aria-label="Pause" title="Pause (P)">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14m8 0v14" stroke-width="4" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="menu">
+      <div class="eyebrow"><i></i> POSTGRESQL &nbsp; / &nbsp; FIRST-PERSON QUEST</div>
+      <h1><span>NIGHT</span><span>SHIFT</span></h1>
+      <p>Five incidents. One DBA on call.</p>
+      <div class="actions">
+        <button id="start" class="primary" disabled><span>Loading city</span> <b>❯❯</b></button>
+        <button id="help" class="secondary">How to play</button>
+      </div>
+      <button id="fresh" hidden>Start a new shift</button>
+    </main>
+    <footer>
+      <span><strong>●</strong> &nbsp; 00:00 &nbsp; / &nbsp; BACKEND ROW</span>
+      <a href="https://nikolays.github.io/PGSimCity/" target="_blank" rel="noopener">Explore PGSimCity ↗</a>
+    </footer>
+    <section id="hud" hidden>
+      <div id="task">
+        <small id="number"></small>
+        <h3 id="mission"></h3>
+        <div id="go"></div>
+      </div>
+      <div id="clock"></div>
+      <div id="reticle"></div>
+      <div id="beacon">
+        <div id="meters"></div>
+        <i></i>
+      </div>
+      <div id="brief"></div>
+      <div id="map"><canvas width="372" height="372"></canvas><span>N</span></div>
+      <div id="keys">
+        <kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>E</kbd> Use &nbsp; <kbd>P</kbd> Pause
+      </div>
+      <div id="touch">
+        <div id="pad"><i></i></div>
+        <button id="jump">↑</button>
+      </div>
+      <button id="use" class="primary" hidden>Open terminal <kbd>E</kbd></button>
+    </section>
+    <div id="overlay" hidden>
+      <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading"></section>
+    </div>
+  </body>
+</html>
