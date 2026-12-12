@@ -1,0 +1,26 @@
+{
+  "name": "pgsimcity-night-shift",
+  "description": "A first-person PostgreSQL incident game for the browser",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "build": "vite build --base ./"
+  },
+  "dependencies": {
+    "three": "0.185.0"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.2.0",
+    "@fontsource/barlow-condensed": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.2.0",
+    "@types/three": "^0.185.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.5"
+  }
+}
