@@ -2071,6 +2071,7 @@ export async function init(loader: Loader) {
   now = 1.25
   draw()
   await new Promise(requestAnimationFrame)
+  await loader.ready()
   const early = el('preboard') as HTMLDialogElement
   if (early.open) await new Promise((resolve) => early.addEventListener('close', resolve, { once: true }))
   start.disabled = false

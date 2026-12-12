@@ -2,7 +2,7 @@ import { audible, audioDevice, paintSpeaker, toggleMaster } from './audioDevice'
 import { introScore } from './introScore'
 
 // One performance spans loading, the title and the first mission picker.
-export function beginIntro() {
+export function beginIntro(opening?: HTMLDialogElement) {
   const button = document.querySelector<HTMLButtonElement>('#intro')!
   if (typeof AudioContext === 'undefined' || new URLSearchParams(location.search).has('film')) return
   let ctx: AudioContext
@@ -22,7 +22,11 @@ export function beginIntro() {
     timer = 0
   const loading = () => document.body.dataset.mode === 'loading'
   const playing = () =>
-    audible && !document.hidden && ctx.state === 'running' && document.body.dataset.mode !== 'trailer'
+    audible &&
+    !opening?.open &&
+    !document.hidden &&
+    ctx.state === 'running' &&
+    document.body.dataset.mode !== 'trailer'
 
   function release() {
     score?.stop()
@@ -92,7 +96,7 @@ export function beginIntro() {
     'keydown',
     (event) => {
       if (!loading() || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return
-      if (event.code === 'KeyM') toggle()
+      if (event.code === 'KeyM' && !opening?.open) toggle()
       else gesture(event)
     },
     options,

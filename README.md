@@ -10,7 +10,7 @@ The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a sp
 
 | Mission | What you’ll do |
 | --- | --- |
-| [PostgreSQL 19](https://nikolays.github.io/PGSimCity-NightShift/) | Upgrade the subscriber, rebuild a broken alert, debug a passenger query, schedule autovacuum, and survive the last lock of native REPACK (CONCURRENTLY). |
+| [PostgreSQL 19](https://nikolays.github.io/PGSimCity-NightShift/?pg19) | Upgrade the subscriber, rebuild a broken alert, debug a passenger query, schedule autovacuum, and survive the last lock of native REPACK (CONCURRENTLY). |
 | [Original Shift](https://nikolays.github.io/PGSimCity-NightShift/?classic) | Solve five incidents using PGSimCity’s model. Existing checkpoints still work. |
 | [Rush Hour](https://nikolays.github.io/PGSimCity-NightShift/?rush) | Work through five contention waves, tune autovacuum, run the pg_repack extension and budget an earlier 17 → 18 migration using an initial copy. |
 | [Recovery Lab](https://nikolays.github.io/PGSimCity-NightShift/?recovery) | Verify a backup that passed a misleading spot check, salvage an unstartable cluster, and reconstruct a passenger manifest. |
@@ -27,7 +27,9 @@ The six markers follow the [August 2026 discussion on pgsql-hackers](https://www
 
 ## Night Express
 
-Sound starts enabled. The piano, strings and station bell theme plays during loading and loops through the title and mission picker. If the browser holds audio until you interact, your first ordinary click, tap or keypress unlocks it. Use the speaker icon or **M** to mute or unmute the whole game. Starting a shift ends the theme. The trailer plays its own soundtrack.
+The first visit in a tab opens with a [54-second flight into the city](https://nikolays.github.io/PGSimCity-NightShift/?trailer). The game loads underneath. **Skip intro** or **Esc** takes you to the title, or to the loading screen if the city is still building. **Choose mission** lets you queue a shift immediately. The title screen has the full 1080p replay. To go directly to the title, [skip the trailer](https://nikolays.github.io/PGSimCity-NightShift/?play). Direct mission and destination links also skip it, as do reduced motion and browser-reported data saver mode.
+
+Sound starts enabled. If your browser blocks autoplay with sound, tap **Enable sound** or press **M** to hear the trailer. Use the speaker or **M** to mute the whole game. After the trailer, the piano, strings and station bell theme plays through loading, the title and mission picker once your browser allows audio. Starting a shift ends the theme.
 
 ## AI desk
 
@@ -173,7 +175,7 @@ The PG18 checks also reproduce a reader queued behind waiting DDL and examine th
 
 Use Node.js 22.18 or newer. Clone with `--recurse-submodules` or run `git submodule update --init --depth 1` in this checkout. Run `npm ci`, then `npm run dev`. Run `npm test`, `npm run typecheck` and `npm run build` before publication. The static build uses relative URLs. GitHub Pages serves the build and the MP4 from the root of the separate **gh-pages** branch. Keep the MP4 and the street directory when refreshing the build.
 
-The Night Express loading screen shows the [original game illustration](public/night-express.webp) with a small inline preview while the full artwork downloads. The illustration was made with OpenAI image generation. Its [prompt](tools/night-express.txt) is included for reference. The five stops track engine startup, district geometry, texture downloads, lighting and first render. No timer delays entry. Reduced motion turns off the rain, pulse and crossfade. **Reload game** appears on failure or after 15 seconds of loading. Include `dist/night-express.webp` when publishing the site.
+The Night Express loading screen shows the [original game illustration](public/night-express.webp) with a small inline preview while the full artwork downloads. The illustration was made with OpenAI image generation. Its [prompt](tools/night-express.txt) is included for reference. The five stops track engine startup, district geometry, texture downloads, lighting and first render. No timer delays entry. Reduced motion turns off the rain, pulse and crossfade. **Reload game** appears on failure or after 15 seconds of loading. Publish `dist/night-express.webp` and `dist/night-shift-intro.mp4` with the build. The 720p opening and the 1080p replay use the same cut. The opening streams only when shown. On a failed video request or six seconds of buffering, the game continues on the loading screen or title.
 
 The browser checks use the gated Chrome driver in the original PGSimCity checkout. Set `CHROME_BIN` to the browser executable and `PGSIMCITY` to the absolute path of the upstream submodule. The optional integration check `bash tools/rehearse.sh` uses local PostgreSQL 18 and 19 binaries (set `PG18_BIN` and `PG19_BIN` outside Apple Silicon Homebrew). The PG18 installation must include the pg_surgery contrib extension. It creates its own temporary socket-only primary, derives a standby, converts it with 18, upgrades it with 19, checks apply and sequence drift, prints the two query plans and tests a blocked concurrent REPACK followed by a successful retry. The fixture has 10,000 initial rows. The test also checks the locks for staged NOT NULL on both versions. It uses no existing data directory and removes its own test clusters on exit.
 
@@ -186,14 +188,16 @@ With the game running on port 5173, run the following commands from this reposit
 ```sh
 CDP_PORT=9650 CDP_SEQUENCE=tools/advanced.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19' /tmp/campaign.png 3000 1280 800
 CDP_PORT=9651 CDP_SEQUENCE=tools/life.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?film' /tmp/crew.png 4000 1280 800
-CDP_PORT=9652 CDP_SEQUENCE=tools/touch.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/touch.png 3000 820 540
-CDP_PORT=9653 CDP_SEQUENCE=tools/focus.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/focus.png 3000 960 640
-CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/walk.png 3000 960 640
-CDP_PORT=9655 CDP_SEQUENCE=tools/missions.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/missions.png 3000 390 844
+CDP_PORT=9652 CDP_SEQUENCE=tools/touch.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?play' /tmp/touch.png 3000 820 540
+CDP_PORT=9653 CDP_SEQUENCE=tools/focus.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?play' /tmp/focus.png 3000 960 640
+CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?play' /tmp/walk.png 3000 960 640
+CDP_PORT=9655 CDP_SEQUENCE=tools/missions.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?play' /tmp/missions.png 3000 390 844
 CDP_PORT=9656 CDP_SEQUENCE=tools/desk.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?difficulty=hard' /tmp/desk.png 3000 1280 800
 ```
 
-To test the preloader, serve the built `dist` directory with `npx vite preview` and run `tools/loading.mjs` as the Chrome sequence against its URL. This check throttles a cold load, interrupts three requests in the isolated browser and verifies recovery, another visit and entry into play with reduced motion. The intentional interruptions produce network errors in the console.
+Serve the built `dist` directory with `npx vite preview`. Run `tools/opening.mjs` against the root URL in a fresh Chrome driver profile to check opening playback, sound, skipping, mission selection, direct visits and video failure. For the following game and audio checks use `?play` to bypass the trailer.
+
+Run `tools/loading.mjs` as the Chrome sequence to test the preloader. This check throttles a cold load, interrupts three requests in the isolated browser and verifies recovery, another visit and entry into play with reduced motion. The intentional interruptions produce network errors in the console.
 
 To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
 
@@ -236,6 +240,9 @@ mkdir -p frames/feature
 CDP_PORT=9655 CDP_SEQUENCE=tools/trailer.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?film&pg19' frames/feature/trailer.png 5000 1920 1080
 python3 tools/score.py frames/score.wav frames/descent/descent.mp3
 ffmpeg -framerate 24 -i 'frames/feature/%04d.jpg' -i frames/score.wav -vf 'scale=1920:1080:flags=lanczos:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p' -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -crf 16 -maxrate 11500k -bufsize 18M -c:a aac -b:a 192k -movflags +faststart night-shift.mp4
+color='flags=lanczos:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p'
+ffmpeg -framerate 24 -i 'frames/feature/%04d.jpg' -vf "scale=1280:720:$color" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -preset slow -b:v 1240k -passlogfile frames/intro -pass 1 -an -f null /dev/null
+ffmpeg -framerate 24 -i 'frames/feature/%04d.jpg' -i frames/score.wav -vf "scale=1280:720:$color" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -preset slow -b:v 1240k -passlogfile frames/intro -pass 2 -c:a aac -b:a 150k -movflags +faststart public/night-shift-intro.mp4
 ```
 
 ## Credits

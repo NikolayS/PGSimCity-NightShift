@@ -231,6 +231,82 @@
         #arrival .rain,#boarding li[aria-current]::after{display:none}
         #boarding ol::after{transition:none}
       }
+      /* Leave the captions and in-game HUD clear, including on short landscape screens. */
+      #opening {
+        --rail:clamp(58px, 8.8dvh, 88px);
+        --side:clamp(14px, 3vw, 56px);
+        position:fixed;inset:0;margin:0;padding:0;border:0;overflow:hidden;
+        width:100%;height:100%;max-width:none;max-height:none;color:#fff;background:#020609;
+        font:16px/1.2 Arial,sans-serif;
+      }
+      #opening::backdrop {background:#020609}
+      #opening video {
+        position:absolute;inset:0;margin:auto;width:100%;object-fit:contain;
+        height:min(100%, (100% - 2 * var(--rail) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / .89);
+        top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);
+      }
+      #opening .filmTop,#opening .filmBottom {
+        position:absolute;left:max(var(--side),env(safe-area-inset-left));right:max(var(--side),env(safe-area-inset-right));
+        display:flex;align-items:center;gap:10px;height:var(--rail);
+      }
+      #opening .filmTop {top:env(safe-area-inset-top)}
+      #opening .filmBottom {bottom:env(safe-area-inset-bottom)}
+      #opening .filmBrand {margin-right:auto;display:flex;align-items:center;gap:9px;font-weight:bold;font-size:19px;letter-spacing:-.05em}
+      #opening .filmBrand img {width:33px;height:33px}
+      #opening button {
+        color:#fff;background:#0a1926;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;
+        border:1px solid #304656;border-radius:4px;height:44px;min-width:44px;padding:0 10px;
+        font:800 clamp(16px,1.45vw,21px)/1 Arrival,Impact,sans-serif;text-transform:uppercase;letter-spacing:.025em;
+      }
+      #opening button:focus-visible {outline:2px solid white;outline-offset:3px}
+      #opening button:hover {background:#1a394e}
+      #opening svg {width:21px;height:21px;fill:currentColor}
+      #opening #filmAudio svg {fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+      #opening #filmAudio span {font:bold 12px Arial,sans-serif;text-transform:none;letter-spacing:0;color:var(--ice)}
+      #opening #filmAudio:not(.blocked) span {display:none}
+      #opening .filmBottom button {padding:0 clamp(15px,1.7vw,30px)}
+      #opening #filmSkip {background:var(--gold);border-color:transparent;color:#0a141f}
+      #opening #filmSkip:hover {background:#ffd488}
+      #opening .filmStatus {
+        margin-right:auto;display:flex;align-items:center;gap:14px;
+        font:bold clamp(11px,1vw,14px) var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--ice);
+      }
+      #opening .filmStatus div {display:flex;gap:4px;transform:skew(-18deg)}
+      #opening i {width:clamp(8px,1vw,18px);height:13px;background:#2d424d}
+      #opening i.passed {background:var(--ice);box-shadow:0 0 9px #67dbff33}
+      #opening i.current {background:var(--gold)}
+      @media(max-width:720px) {
+        #opening .filmStatus {flex-direction:column;align-items:flex-start;gap:4px;font-size:10px;letter-spacing:0}
+        #opening .filmStatus i {height:6px}
+        #opening .filmBrand {font-size:16px;gap:6px}
+        #opening .filmBrand img {width:28px;height:28px}
+        #opening .filmTop,#opening .filmBottom {gap:6px}
+        #opening .filmBottom button {padding:0 10px}
+      }
+      @media(max-width:560px) and (max-aspect-ratio:1/1) {
+        #opening {background:linear-gradient(#051829,#020609 36% 62%,#041523)}
+        #opening .filmBottom {height:auto;bottom:max(6dvh,env(safe-area-inset-bottom));flex-wrap:wrap;gap:12px}
+        #opening .filmBottom button {flex:1;height:50px;font-size:18px}
+        #opening .filmStatus {width:100%;flex-direction:row;align-items:center;justify-content:center;gap:12px;font-size:12px}
+        #opening .filmStatus i {height:11px}
+      }
+      #opening .filmTitle {display:none}
+      @media(max-aspect-ratio:4/5) and (min-height:600px) {
+        #opening {background:linear-gradient(#04142299,#020609 42% 58%,#020b15e8),url('/night-express.webp') 65% center/cover}
+        #opening .filmTitle {
+          position:absolute;top:calc(25% - 14vw + var(--rail)/2);left:0;right:0;
+          display:block;transform:translateY(-50%) skew(-6deg);text-align:center;
+          font:800 min(15vw,9dvh)/1 Arrival,Impact,sans-serif;letter-spacing:-.025em;text-shadow:0 4px 16px #020609;
+        }
+        #opening .filmTitle span {color:var(--gold)}
+        #opening .filmTitle small {
+          display:block;font:bold clamp(10px,2.8vw,14px)/1.25 var(--mono);color:var(--ice);
+          margin-bottom:6px;letter-spacing:.22em;
+        }
+      }
+      @media(max-width:355px) {#opening .filmBrand {font-size:0}}
+      @media(max-height:440px) {#opening {--rail:50px} #opening button {height:40px}}
+      #arrival:has(#opening[open]) .rain {display:none}
     </style>
   </head>
   <body data-mode="loading">
@@ -267,6 +343,25 @@
           <noscript>Enable JavaScript to play Night Shift.</noscript>
         </div>
       </div>
+      <dialog id="opening" aria-label="Night Shift opening trailer">
+        <div class="filmTitle" aria-hidden="true"><small>POSTGRESQL · ON CALL</small>NIGHT <span>SHIFT</span></div>
+        <video playsinline preload="none" aria-label="Night Shift trailer"></video>
+        <div class="filmTop">
+          <span class="filmBrand"><img src="./icon.svg" alt="" />PGSimCity</span>
+          <button id="filmAudio" aria-keyshortcuts="M"><span>Enable sound</span></button>
+          <button id="filmPause" title="Pause trailer" aria-label="Pause trailer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+          </button>
+        </div>
+        <div class="filmBottom">
+          <div class="filmStatus" role="status">
+            <div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <span>Loading city · Engine</span>
+          </div>
+          <button id="filmPick" aria-haspopup="dialog">Choose mission</button>
+          <button id="filmSkip" aria-keyshortcuts="Escape" autofocus>Skip intro <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l10 7-10 7zM16 5h3v14h-3z"/></svg></button>
+        </div>
+      </dialog>
       <dialog id="preboard" aria-label="Choose mission"><div>Opening dispatch…</div></dialog>
       <button id="intro" type="button" hidden aria-keyshortcuts="M" aria-label="Mute audio"></button>
     </section>
@@ -370,7 +465,7 @@
         const retry = cover.querySelector('.retry')
         retry.onclick = () => location.reload()
         setTimeout(() => {
-          if (cover.isConnected) retry.hidden = false
+          if (cover.isConnected && !cover.dataset.ready) retry.hidden = false
         }, 15000)
         window.addEventListener('load', () => {
           if (cover.dataset.started) return

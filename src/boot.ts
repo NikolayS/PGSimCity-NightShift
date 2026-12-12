@@ -1,4 +1,5 @@
 import { beginIntro } from './intro'
+import { startOpening } from './opening'
 
 // Keep this entry tiny. In particular, the game stylesheet shouldn't hold up first paint.
 const cover = document.getElementById('arrival')!
@@ -18,6 +19,7 @@ function report(message: string) {
 async function stage(name: keyof typeof stageNumbers, message: string) {
   current = name
   const n = stageNumbers[name]
+  opening?.stage(n, steps[n].textContent!)
   cover.style.setProperty('--done', String(n / (steps.length - 1)))
   steps.forEach((step, i) => {
     step.classList.toggle('passed', i < n)
@@ -31,9 +33,25 @@ async function stage(name: keyof typeof stageNumbers, message: string) {
     await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 }
 
-export type Loader = { stage: typeof stage; report: typeof report; theme: ReturnType<typeof beginIntro> }
+export type Loader = {
+  stage: typeof stage
+  report: typeof report
+  theme: ReturnType<typeof beginIntro>
+  ready: typeof ready
+}
 
-const theme = beginIntro()
+const opening = startOpening(() => theme?.update())
+const theme = beginIntro(opening?.dialog)
+let fromMovie = false
+
+function ready() {
+  cover.dataset.ready = 'true'
+  retry.hidden = true
+  if (opening?.dialog.open) {
+    fromMovie = true
+    return opening.ready()
+  }
+}
 
 async function boot() {
   const module = import('./main')
@@ -44,9 +62,13 @@ async function boot() {
     if (dialog.open) game.earlyBoard(dialog)
   }
   const game = await module
-  await game.init({ stage, report, theme })
+  await game.init({ stage, report, theme, ready })
   cover.inert = true
-  if (document.body.dataset.mode === 'menu' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (
+    !fromMovie &&
+    document.body.dataset.mode === 'menu' &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
     steps.at(-1)!.classList.add('passed')
     steps.at(-1)!.removeAttribute('aria-current')
     // Crossfade the street, but don't stack the two sets of title lettering.
@@ -62,6 +84,7 @@ async function boot() {
 boot().catch((error) => {
   document.querySelector<HTMLDialogElement>('#preboard')?.close()
   theme?.end()
+  opening?.dismiss()
   console.error(error)
   document.body.dataset.mode = 'error'
   cover.classList.add('failed')
