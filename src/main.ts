@@ -27,7 +27,9 @@ import {
   audible,
   switchAudio,
   wakeAudio,
-  railSound,
+  hearCity,
+  quietCity,
+  loadCityAudio,
   voice,
   stopVoice,
   trailerAudio,
@@ -249,7 +251,7 @@ function setMode(next: string) {
   el('overlay').hidden = ['play', 'loading', 'menu', 'film'].includes(mode)
   el('hud').hidden = mode !== 'play'
   if (mode !== 'play') {
-    if (mode !== 'menu' && mode !== 'dialogue') railSound()
+    if (mode !== 'menu' && mode !== 'dialogue') quietCity()
     if (old === 'play') stopVoice()
     city?.path.clear()
     if (document.pointerLockElement) document.exitPointerLock()
@@ -997,7 +999,7 @@ addEventListener('keyup', (e) => keys.delete(e.code))
 // Pointer capture is optional. Browser UI, notifications and Esc can all take it away.
 addEventListener('blur', resetInput)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) railSound()
+  if (document.hidden) quietCity()
   display?.reset()
   resetInput()
   previous = performance.now()
@@ -1314,7 +1316,7 @@ function draw() {
   }
   city.render(now, shift.index, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
   if (!film && mode !== 'loading') {
-    railSound(now, city.camera.position)
+    hearCity(now, city.camera.position, city.sim.state)
     for (const step of city.staff.steps) passingStep(step, city.camera.position)
   }
   if (mode === 'play') flightLabels()
@@ -1341,6 +1343,7 @@ function frame(t: number) {
   requestAnimationFrame(frame)
 }
 export async function init(loader: Loader) {
+  if (!film) loadCityAudio()
   loader.report('Loading typefaces')
   await Promise.all([
     document.fonts.load('800 80px "Barlow Condensed"'),

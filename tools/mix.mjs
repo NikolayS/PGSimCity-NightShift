@@ -13,6 +13,12 @@ export async function runSequence({ send, logs }) {
     const connect=AudioNode.prototype.connect
     window.taps=[]
     window.stereoDelta=-150
+    window.events=[]
+    const playSample=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      events.push({time:this.context.currentTime,loop:this.loop,length:this.buffer?.duration,offset:args[1]})
+      return playSample.apply(this,args)
+    }
     AudioNode.prototype.connect=function(...args){
       if(args[0]===this.context.destination){
         const meter=this.context.createAnalyser()
@@ -56,7 +62,7 @@ export async function runSequence({ send, logs }) {
         await new Promise(r=>setTimeout(r,17))
       }while(performance.now()<end)
       city.sort((a,b)=>a-b)
-      return {bed:city[city.length>>1],effect:Math.max(...city),voice:Math.max(...speech)}
+      return {median:city[city.length>>1],effect:Math.max(...city),voice:Math.max(...speech)}
     }
   `,
   })
@@ -108,15 +114,15 @@ export async function runSequence({ send, logs }) {
   await wait(600)
   const resumed = await ev('measure(600)')
   console.table({ idle, running, noVoice, alert, silent, resumed })
-  assert.ok(idle.bed > -60 && running.voice > -37, 'Rain and dispatch must play together')
+  assert.ok(running.voice > -37, 'Dispatch must play while running')
   assert.ok(
-    running.effect > -34 && running.effect < -21 && running.effect > idle.bed + 4,
+    running.effect > -34 && running.effect < -21 && running.effect > idle.median + 4,
     'Audible steps during speech',
   )
-  assert.ok(noVoice.bed > -60 && noVoice.voice < -72, 'Text-only keeps city audio')
+  assert.ok(noVoice.voice < -72, 'Text-only silences dispatch')
   assert.ok(alert.effect > -30, 'Traffic scope chime')
   assert.ok(silent.effect < -72 && silent.voice < -72, 'Master mute')
-  assert.ok(resumed.bed > -60, 'City audio returns')
+  assert.ok(await ev('events.some(e=>e.length>90 && e.offset>0)'), 'No location cues played')
   await tap('p')
   await ev('audioLayers.children[0].click(); audioLayers.children[1].click()')
   await tap('p')
@@ -136,5 +142,26 @@ export async function runSequence({ send, logs }) {
   console.log('L minus R, maximum RMS dBFS', difference)
   assert.ok(difference < -95, 'Game audio must stay centred during play')
   assert.ok(stepsOnly.effect > -34 && stepsOnly.effect < -21, 'Soft steps with ambience disabled')
+  await tap('p')
+  await ev('audioLayers.children[0].click(); audioLayers.children[1].click()')
+  await tap('p')
+  const isolated = await ev(`(async()=>{
+    let peak=-150, quiet=0, longest=0
+    const end=performance.now()+24000
+    while(performance.now()<end && (peak < -53 || longest<5)){
+      const {effect}=await measure(160)
+      if(effect < -90)quiet++
+      else quiet=0
+      longest=Math.max(quiet,longest)
+      peak=Math.max(peak,effect)
+    }
+    return {peak,longest,locations:events.filter(e=>e.length>90).map(e=>e.offset)}
+  })()`)
+  console.log('Isolated locations', isolated)
+  assert.ok(isolated.peak > -53 && isolated.longest >= 5, 'Expect both local sound and real gaps')
+  assert.ok(await ev('events.every(e=>!e.loop) && stereoDelta < -95'), 'No loops or panning')
+  await tap('p')
+  await wait(450)
+  assert.ok((await ev('measure(500)')).effect < -90, 'Pause silences district effects')
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')))
 }

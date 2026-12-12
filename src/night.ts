@@ -1,6 +1,6 @@
 import { lampMist, reflectionLayer, type Lamp } from './streetLight'
 import type { Loader } from './boot'
-import { carriageX } from './rail'
+import { carriageX, railZ } from './rail'
 import { railX, deckZ, deckY } from './climb'
 import * as T from 'three'
 import { makeStreet, elephant, offices, sign, texture, surface, random as rand } from './materials'
@@ -611,7 +611,7 @@ export async function nightlife(
   }
   // Overhead rail and utility lines leave the crossings clear at street level.
   b.frame()
-  for (const z of [-159]) {
+  for (const z of [railZ]) {
     box(0, 9.56, z, 245, 0.48, 4.58, concrete)
     for (const s of [-1, 1]) {
       box(0, 9.56, z + s * 2.34, 245, 0.87, 0.16, dark)
@@ -647,7 +647,7 @@ export async function nightlife(
   }
   train.finish(rail, detail)
 
-  rail.position.z = -159
+  rail.position.z = railZ
   // One draw for backlit vapour along the grates. Local coordinates and a
   // camera-facing quad keep the plumes anchored when the player turns.
   b.frame()

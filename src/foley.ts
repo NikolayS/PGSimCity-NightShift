@@ -31,20 +31,3 @@ export function shoes(ctx: AudioContext) {
     src.start(0, 0.4 * slot, 0.395)
   }
 }
-
-// A quiet, centred patter with gaps. Fade both ends of every drop.
-export function rain(ctx: BaseAudioContext) {
-  const rate = ctx.sampleRate
-  const clip = ctx.createBuffer(1, rate * 8, rate)
-  const data = clip.getChannelData(0)
-  for (let k = 0; k < 490; k++) {
-    const start = Math.floor(Math.random() * data.length)
-    const gain = 0.013 + 0.054 * Math.random() ** 3
-    const length = rate * (0.035 + 0.078 * Math.random())
-    for (let i = 0; i < length; i++) {
-      const envelope = Math.sin((Math.PI * i) / length) ** 2
-      data[(start + i) % data.length] += (Math.random() - 0.5) * gain * envelope
-    }
-  }
-  return clip
-}

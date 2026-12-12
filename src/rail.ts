@@ -1,2 +1,4 @@
-// Same centre line and timetable for the train and the rolling sound.
-export const carriageX = (seconds: number) => Math.sin(seconds * 0.187) * 88
+// Shared by the elevated railway, its passing cars and their sound.
+export const railZ = -159
+export const trainPhase = (seconds: number) => seconds * 0.187
+export const carriageX = (seconds: number) => Math.sin(trainPhase(seconds)) * 88

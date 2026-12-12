@@ -30,7 +30,8 @@ The rehearsal compresses ten minutes into 24 seconds. In this exercise the subsc
 * Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
 * Follow the gold arrows. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
 * Walk around the crew. A direct approach stops at arm’s length. You can slide past a shoulder, and passing workers wait if you stand in their way. The guide takes you around patrol routes.
-* Press **P** for separate **Steps**, **Ambience** (rain and trains) and **Voices** switches. The game remembers each choice. Walking and running use six [recorded footsteps](https://opengameart.org/content/footsteps-0) by GboxMikeFozzy (CC0). **V** silences speech alone. **M** mutes the entire game.
+* Press **P** for separate **Steps**, **Ambience** (local sounds) and **Voices** switches. The game remembers each choice. Walking and running use six [recorded footsteps](https://opengameart.org/content/footsteps-0) by GboxMikeFozzy (CC0). **V** silences speech alone. **M** mutes the entire game.
+* Listen for the train above Backend Row, typing at the Query Lab, water at the buffer pool, and gulls by Standby B. Sounds fade as you move away. The ticket printer samples commits in the street simulation, the archive printer follows archived WAL segments, and the maintenance motor waits for an active autovacuum worker. These cues illustrate activity. Use the mission consoles for diagnostic evidence.
 * Mara calls over the radio once at each new objective. **V** switches spoken dialogue on or off while running or talking. **P** shows the full dispatch.
 * Press **T** near the crew or tap their name. Ask about the evidence, the city or dispatch. End the conversation with **T** or Escape. Each of the eight characters has a pre-rendered synthetic voice. Every line has subtitles. Use **Replay** to hear the line again, or press **V** for text only. The game saves this preference separately from the city audio. Red mechanical mites mark a faulty terminal.
 * At either gold ladder on the front of the BACKEND ROW sign, press **C** or tap Climb. Walk to the cyan relay in the middle of the catwalk to cover one 25-point penalty. Move to either end and press **C** to descend, or hold **R** to return to the route.
@@ -94,6 +95,10 @@ To test the preloader, serve the built `dist` directory with `npx vite preview` 
 To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
 
 Use `?pg19&surge` to exercise the optional rehearsal, including a failed run, a retry, a pause and the handoff to the queue. Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
+
+### District sounds
+
+The browser loads one compressed file in the background. Short recordings play once with quiet intervals. Distance controls level and filtering. All gameplay audio stays centered. The [credits](public/NOTICE.txt) list the sources. To rebuild the included MP3 and cue offsets, run `python3 tools/districts.py /path/to/recordings` with NumPy, SciPy and FFmpeg installed. Use `tools/mix.mjs` to check the separate layers, quiet intervals and left/right balance in Chrome.
 
 ### Crew voices
 

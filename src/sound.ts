@@ -1,6 +1,8 @@
-import { carriageX } from './rail'
-import { shoes, rain, type Step } from './foley'
-let ctx: AudioContext, bus: GainNode, ambience: GainNode, noise: AudioBuffer
+import { locationAudio, preloadDistricts } from './locations'
+import type { Activity, Ear } from './acoustics'
+import { shoes, type Step } from './foley'
+let ctx: AudioContext, bus: GainNode, ambience: GainNode
+let locations: ReturnType<typeof locationAudio> | undefined
 let playShoe: ReturnType<typeof shoes>
 let lastStep = -1
 export let audible = true
@@ -39,17 +41,7 @@ export function wakeAudio() {
     ambience = ctx.createGain()
     ambience.connect(bus)
     playShoe = shoes(ctx)
-    noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
-    const data = noise.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    const drops = ctx.createBufferSource()
-    drops.buffer = rain(ctx)
-    drops.loop = true
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.value = 3000
-    drops.connect(filter).connect(ambience)
-    drops.start()
+    locations = locationAudio(ctx, ambience)
   }
   mix()
   if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
@@ -115,14 +107,15 @@ export function toggleSpeech() {
 }
 function mix() {
   if (!ctx) return
+  if (!audible || trailer || !ambienceOn) locations?.quiet()
   const t = ctx.currentTime
   bus.gain.cancelScheduledValues(t)
-  // Only the continuous bed gets softer during speech. The player still
+  // Only district sounds get softer during speech. The player still
   // needs to hear footsteps, alarms and terminal acknowledgements.
   bus.gain.setTargetAtTime(trailer || !audible ? 0 : 1, t, 0.018)
   ambience.gain.cancelScheduledValues(t)
   ambience.gain.setTargetAtTime(
-    !ambienceOn ? 0 : utterance ? 0.71 : 0.94,
+    !ambienceOn ? 0 : utterance ? 0.57 : 1,
     t,
     !ambienceOn || utterance ? 0.045 : 0.16,
   )
@@ -220,48 +213,13 @@ export function trailerAudio(playing: boolean) {
   else mix()
 }
 
-// The carriage changes level with distance, with no alternating stereo movement.
-let rail: { gain: GainNode; wheels: BiquadFilterNode } | undefined
-let lastRail = -Infinity
-export function railSound(t?: number, eye?: Position) {
-  if (!ctx) return
-  const at = ctx.currentTime
-  if (t === undefined || !eye || !audible || trailer) {
-    if (rail) rail.gain.gain.setTargetAtTime(0, at, 0.08)
-    lastRail = -Infinity
-    return
-  }
-  if (t - lastRail < 0.05 && t >= lastRail) return
-  lastRail = t
-  const x = carriageX(t) - eye.x
-  const dx = Math.sign(x) * Math.max(0, Math.abs(x) - 29)
-  const dz = -159 - eye.z
-  const distance = Math.hypot(dx, dz, 10.4 - eye.y)
-  if (distance > 78) {
-    if (rail && rail.gain.gain.value > 0.0001) rail.gain.gain.setTargetAtTime(0, at, 0.2)
-    return
-  }
-  if (!rail) {
-    const src = ctx.createBufferSource(),
-      gain = ctx.createGain()
-    gain.gain.value = 0
-    src.buffer = noise
-    src.loop = true
-    src.playbackRate.value = 0.68
-    const wheels = ctx.createBiquadFilter(),
-      axle = ctx.createBiquadFilter()
-    wheels.type = axle.type = 'bandpass'
-    wheels.Q.value = 1.15
-    axle.frequency.value = 96
-    axle.Q.value = 0.66
-    src.connect(wheels).connect(gain)
-    src.connect(axle).connect(gain)
-    gain.connect(ambience)
-    src.start()
-    rail = { gain, wheels }
-  }
-  const speed = Math.abs(Math.cos(t * 0.187))
-  const nearby = Math.max(0, 1 - distance / 64)
-  rail.gain.gain.setTargetAtTime(nearby * nearby * speed * 0.27, at, 0.32)
-  rail.wheels.frequency.setTargetAtTime(255 + speed * 120, at, 0.32)
+export function loadCityAudio() {
+  if (ambienceOn && audible) void preloadDistricts()
+}
+export function quietCity() {
+  locations?.quiet()
+}
+export function hearCity(t: number, eye: Ear, sim: Activity) {
+  if (!audible || !ambienceOn || trailer || ctx?.state !== 'running') return
+  locations?.update(t, eye, sim)
 }
