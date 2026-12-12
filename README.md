@@ -1,6 +1,6 @@
 # PGSimCity • Night Shift
 
-[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Watch the gameplay trailer (MP4, 33 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=pg19)
+[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Listen to Night Express (MP3, 60 s)](https://nikolays.github.io/PGSimCity-NightShift/night-express.mp3) · [Watch the gameplay trailer (MP4, 33 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=pg19)
 
 [![Night Shift, a first-person PostgreSQL adventure](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=pg19)
 
@@ -18,6 +18,10 @@ The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a sp
 Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/tree/27195803d3978148d32bad4763f93eb710400d4e). The browser loads the original island outline, district and building factories, access bridges, underground storage, collision engine, and simulation. Night Shift adds rain, reflective paving, trains, street furniture, infill towers, shopfronts and mission consoles. The game and all model runs stay in the browser.
 
 [The earlier street-grid edition](https://nikolays.github.io/PGSimCity-NightShift/street/) remains playable separately. Its [source](https://github.com/NikolayS/PGSimCity-NightShift/tree/ab1d9e9) and save slot are independent.
+
+## Night Express
+
+The loading screen plays an original piano, strings and station bell theme. When a browser asks for a gesture, select **Play intro**, tap the artwork, or press Enter or Space. **M** and the corner sound control apply to the whole game. On a quick load the first phrase can finish over the title screen. Starting the shift or trailer fades it out right away.
 
 ## Can I fail a mission?
 
@@ -138,6 +142,10 @@ To test the preloader, serve the built `dist` directory with `npx vite preview` 
 To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
 
 Use `?pg19&surge` to exercise both optional street challenges, including failures, retries, a pause, the handoff to the queue and the extra lab clue. The mission picker test deliberately loses at the second REPACK stop and checks retry and checkpoint isolation. Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
+
+### Loading music
+
+The entry script synthesizes the 16-bar score in `src/introScore.ts` using Web Audio. It schedules several bars ahead so the score keeps playing while the city builds. The standalone MP3 is only for listening outside the game. Recreate it with the Chrome driver using `tools/intro-export.mjs` against the Vite development server with `?film`. This requires FFmpeg. Use `tools/intro.mjs` against the preview build to check play, mute, the fade, and the transition to the first dispatch on desktop and mobile layouts.
 
 ### District sounds
 

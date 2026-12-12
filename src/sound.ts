@@ -1,3 +1,4 @@
+import { audioDevice, audible, toggleMaster } from './audioDevice'
 import { locationAudio, preloadDistricts } from './locations'
 import type { Activity, Ear } from './acoustics'
 import { shoes, type Step } from './foley'
@@ -5,7 +6,7 @@ let ctx: AudioContext, bus: GainNode, ambience: GainNode
 let locations: ReturnType<typeof locationAudio> | undefined
 let playShoe: ReturnType<typeof shoes>
 let lastStep = -1
-export let audible = true
+export { audible }
 export let footstepsOn = true
 export let ambienceOn = true
 try {
@@ -24,7 +25,7 @@ export function toggleLayer(layer: 'steps' | 'ambience') {
 export function wakeAudio() {
   if (!audible || typeof AudioContext === 'undefined' || ctx?.state === 'running') return
   if (!ctx) {
-    ctx = new AudioContext()
+    ctx = audioDevice()
     // Chrome can report a device error shortly after a successful start,
     // then suspend the context. Retry just that failure, on the same output.
     // Ordinary suspensions still wait for input. Never retry while muted.
@@ -47,7 +48,7 @@ export function wakeAudio() {
   if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
 }
 export function switchAudio() {
-  audible = !audible
+  toggleMaster()
   if (audible) wakeAudio()
   else stopVoice()
   if (!ctx) return

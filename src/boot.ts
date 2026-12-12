@@ -1,3 +1,5 @@
+import { beginIntro } from './intro'
+
 // Keep this entry tiny. In particular, the game stylesheet shouldn't hold up first paint.
 const cover = document.getElementById('arrival')!
 cover.dataset.started = 'true'
@@ -31,9 +33,12 @@ async function stage(name: keyof typeof stageNumbers, message: string) {
 
 export type Loader = { stage: typeof stage; report: typeof report }
 
+const endIntro = beginIntro()
+
 async function boot() {
   const game = await import('./main')
   await game.init({ stage, report })
+  endIntro?.(document.body.dataset.mode === 'menu')
   cover.inert = true
   if (document.body.dataset.mode === 'menu' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     steps.at(-1)!.classList.add('passed')
@@ -49,6 +54,7 @@ async function boot() {
 }
 
 boot().catch((error) => {
+  endIntro?.(false)
   console.error(error)
   document.body.dataset.mode = 'error'
   cover.classList.add('failed')

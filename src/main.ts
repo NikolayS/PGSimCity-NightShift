@@ -894,6 +894,7 @@ function jump() {
 // A reload or audio interruption can suspend the context even after the
 // first gesture. Keep listening so the next deliberate input can resume it.
 function unlockSound(e: Event) {
+  if (mode === 'loading') return
   if (!e.isTrusted || (e.type === 'pointerdown' && (e as PointerEvent).pointerType !== 'mouse')) return
   if (e.type === 'keydown' && (e as KeyboardEvent).repeat) return
   wakeAudio()
@@ -947,6 +948,7 @@ el('watch').onclick = () => {
 }
 function sound() {
   switchAudio()
+  paintSound()
   if (mode === 'dialogue') {
     if (audible) playDialogue()
     else {
@@ -959,6 +961,8 @@ function sound() {
     clip.muted = !audible
     trailerAudio(true)
   }
+}
+function paintSound() {
   el('wave').setAttribute('d', audible ? 'M16 8q4 4 0 8m3-11q7 7 0 14' : 'm16 10 5 5m0-5-5 5')
   el('sound').setAttribute('aria-label', audible ? 'Mute audio' : 'Turn on audio')
 }
@@ -988,7 +992,7 @@ const doClimb = () => {
 el('climb').onclick = doClimb
 
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (mode === 'loading' || e.metaKey || e.ctrlKey || e.altKey) return
   if (mode === 'play' && (e.code === 'Tab' || (wide && e.code === 'Escape'))) {
     e.preventDefault()
     if (!e.repeat) toggleMap()
@@ -1496,6 +1500,7 @@ export async function init(loader: Loader) {
       : 'Start shift'
   el('fresh').hidden = !returning
   if (mode === 'loading') {
+    paintSound()
     setMode('menu')
     if (search.has('missions')) chooseMission()
   }

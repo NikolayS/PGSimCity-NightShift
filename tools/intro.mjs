@@ -1,0 +1,148 @@
+// Exercise the loading score before the city bundle arrives. Measure this
+// page's Web Audio signal without touching the machine's output volume.
+import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+
+export async function runSequence({ send, output, logs }) {
+  const ev = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, returnByValue: true })
+    if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description)
+    return r.result.value
+  }
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  async function until(expression) {
+    for (let i = 0; i < 350; i++) {
+      if (await ev(expression)) return
+      await wait(100)
+    }
+    throw Error(expression + ' ' + (await ev('document.body.innerText')))
+  }
+  async function click(id) {
+    const p = await ev(
+      `(()=>{const b=document.getElementById('${id}').getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2}})()`,
+    )
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await send('Input.dispatchMouseEvent', { type, ...p, button: 'left', clickCount: 1 })
+  }
+  async function mute() {
+    for (const type of ['keyDown', 'keyUp'])
+      await send('Input.dispatchKeyEvent', { type, key: 'm', code: 'KeyM' })
+  }
+  async function snap(name) {
+    writeFileSync(
+      output.replace('.png', '-' + name + '.png'),
+      Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
+    )
+  }
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `
+ window.devices=0
+ window.AudioContext=class extends window.AudioContext{constructor(...args){super(...args);window.device=this;devices++}}
+ const connect=AudioNode.prototype.connect
+ window.meters=[]
+ AudioNode.prototype.connect=function(...args){
+   if(args[0]===this.context.destination){
+    const meter=this.context.createAnalyser()
+    connect.call(this,meter)
+    meters.push(meter)
+   }
+   return connect.apply(this,args)
+ }
+ window.rms=(index=0)=>{
+   if(!meters[index])return 0
+   const data=new Float32Array(2048)
+   meters[index].getFloatTimeDomainData(data)
+   return Math.sqrt(data.reduce((sum,v)=>sum+v*v,0)/data.length)
+ }
+ `,
+  })
+  await send('Network.setCacheDisabled', { cacheDisabled: true })
+  async function load(phone) {
+    if (phone)
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 1,
+        mobile: true,
+      })
+    await send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 90,
+      downloadThroughput: 485000,
+      uploadThroughput: 580000,
+    })
+    await ev('window.outgoing=true')
+    await send('Page.reload')
+    await wait(250)
+    await until(
+      "!window.outgoing&&document.getElementById('intro')?.offsetWidth>0 && document.querySelector('#arrival img.ready')",
+    )
+    const autoplay = await ev("device.state==='running'")
+    console.log('Initial state', await ev('[device.state,intro.innerText,document.body.dataset.mode]'))
+    assert.ok(
+      await ev(
+        'intro.getBoundingClientRect().left>document.querySelector(".signature").getBoundingClientRect().right',
+      ),
+    )
+    if (!autoplay) {
+      await snap(phone ? 'phone' : 'prompt')
+      assert.match(await ev('intro.textContent'), /Play intro/)
+      await click(phone ? 'arrival' : 'intro')
+    }
+    await until("intro.dataset.playing==='true' && rms()>.009")
+    console.log('Audible at', await ev('[activity.textContent,device.currentTime,rms()]'))
+    assert.equal(await ev('document.body.dataset.mode'), 'loading')
+    await snap(phone ? 'mobile' : 'music')
+  }
+  async function finish() {
+    await send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    })
+    await until("document.body?.dataset.mode==='menu'&&!document.getElementById('arrival')")
+  }
+  await load(false)
+  await click('intro')
+  await until("intro.dataset.playing==='false'&&rms()<.00001")
+  await mute()
+  await until("intro.dataset.playing==='true'&&rms()>.004")
+  await finish()
+  await until('device.currentTime > 5 && rms()===0')
+  await click('start')
+  await until("document.body.dataset.mode==='play'&&rms(2)>.002")
+  assert.equal(await ev('devices'), 1)
+  assert.equal(await ev('rms()'), 0)
+  console.log('Music faded before dispatch. One audio device.')
+  await load(true)
+  await mute()
+  await until("intro.dataset.playing==='false'&&rms()<.00001")
+  await finish()
+  assert.equal(await ev("sound.getAttribute('aria-label')"), 'Turn on audio')
+  await click('start')
+  assert.equal(await ev('document.body.dataset.mode'), 'play')
+  assert.equal(await ev('rms()'), 0)
+  await click('sound')
+  await until("sound.getAttribute('aria-label')==='Mute audio'&&rms(1)>.0001")
+  assert.equal(await ev('devices'), 1)
+  console.log('Master mute survived loading. City audio restored.')
+  assert.ok(
+    await ev("!performance.getEntriesByType('resource').some(x=>x.name.includes('night-express.mp3'))"),
+  )
+  // On a fast load, an already-playing score can still be fading at Start.
+  await send('Network.setCacheDisabled', { cacheDisabled: false })
+  await ev('window.outgoing=true')
+  await send('Page.reload')
+  await wait(170)
+  await until("!window.outgoing&&document.body?.dataset.mode==='menu'&&!document.getElementById('arrival')")
+  if (await ev("device.state==='running' && meters.length===1")) {
+    console.log('Quick load', await ev('[device.currentTime,rms()]'))
+    await click('start')
+    await until("document.body.dataset.mode==='play' && rms(2)>.002")
+    await wait(180)
+    assert.equal(await ev('rms()'), 0)
+    assert.equal(await ev('devices'), 1)
+  }
+  assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')), logs.join('\n'))
+}
