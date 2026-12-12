@@ -215,7 +215,7 @@ export function guide(a: Attempt, relay: boolean) {
     `<details class="fieldNotes">
   <summary><span>${label}</span><b>Get a hint</b></summary>
   <p>${a.gate?.current.hint ?? advice(a.key, a.index, a.run.phase)}</p>
-  <small>${a.guided ? 'Experiment freely. Unlimited tries here. Mistakes cost no points.' : 'A rejected decision costs 25 points and one chance. At zero, retry this mission. Hints and previews are free.'}</small>
+  <small>${a.guided ? 'Experiment freely. Unlimited tries here. Mistakes cost no points.' : 'A rejected decision costs 25 points and one chance. At zero, retry this incident. Hints and previews are free.'}</small>
   </details>` +
     (a.guided
       ? ''

@@ -1,11 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
+import { caseKey, reactions, Programme, serials, guests, returnCount } from '../src/radio/index'
 import { cast, script, linesFor, conversation } from '../src/dialogue'
 
 test('all crew and mission conversations resolve to published local clips', () => {
+  const prompts = new Set()
   const used = new Set(['relay'])
   for (const [route, count] of Object.entries({ pg19: 5, rush: 3, recovery: 3, classic: 5 })) {
+    for (let i = 0; i < count; i++)
+      for (const event of reactions) {
+        const key = caseKey(route, i, event)
+        assert.ok(cast[script[key].actor] && script[key].text, key)
+        used.add(key)
+      }
     for (let mission = 0; mission < count; mission++)
       for (const phase of [0, 1])
         for (const known of [false, true])
@@ -20,6 +28,11 @@ test('all crew and mission conversations resolve to published local clips', () =
             const heard = new Set()
             const chat = conversation(id, route, mission, phase, known, heard)
             assert.equal(chat.hello.clip, lines[0])
+            const report = chat.report
+            assert.ok(report.prompt)
+            prompts.add(report.prompt)
+            assert.equal(script[report.clip].actor, id)
+            used.add(report.clip)
             assert.equal(chat.dispatch.clip, lines[3])
             const initial = chat.choices(chat.hello.clip)
             assert.equal(initial.length, 3)
@@ -53,7 +66,7 @@ test('all crew and mission conversations resolve to published local clips', () =
               assert.ok(!next.some((t) => t.clip === story.clip))
               assert.equal(
                 conversation(id, route, mission, phase, true, memory).hello.clip,
-                'crew-' + id + '-2',
+                known ? 'back-' + id + '-0' : 'crew-' + id + '-2',
               )
             }
             assert.equal(script[lines[0]].actor, id)
@@ -61,6 +74,41 @@ test('all crew and mission conversations resolve to published local clips', () =
             assert.equal(script[lines[3]].actor, 0)
           }
   }
+  for (let id = 0; id < cast.length; id++) {
+    const heard = new Set(['crew-' + id + '-2'])
+    for (let i = 0; i <= returnCount; i++) {
+      const chat = conversation(id, 'pg19', 0, 0, true, heard)
+      const key = chat.hello.clip
+      assert.equal(key, 'back-' + id + '-' + (i % returnCount))
+      assert.equal(script[key].actor, id)
+      chat.choices(key)
+      used.add(key)
+    }
+  }
+  assert.equal(prompts.size, 32)
+  const people = [...cast, ...guests]
+  let station = new Programme()
+  const shows = new Set()
+  for (let i = 0; i < 80; i++) {
+    const before = station.peek()
+    station = new Programme(station.save())
+    const show = station.tune()
+    assert.equal(show.title, before.title)
+    assert.ok(!shows.has(show.title))
+    shows.add(show.title)
+    assert.equal(show.clips.length, 4)
+    const speakers = show.clips.map((key) => script[key].actor)
+    assert.equal(speakers[0], i % 8)
+    assert.notEqual(speakers[0], speakers[1])
+    assert.deepEqual(speakers.slice(0, 2), speakers.slice(2))
+    for (const key of show.clips) {
+      assert.ok(people[script[key].actor] && script[key].text)
+      used.add(key)
+    }
+  }
+  assert.equal(shows.size, serials.flat().length)
+  assert.equal(new Programme('bad data').peek().title, station.peek().title)
+  assert.equal(new Set(Object.values(script).map((l) => l.text)).size, 958)
   assert.deepEqual([...used].sort(), Object.keys(script).sort())
   const files = [...used].map((k) => k + '.mp3').sort()
   assert.deepEqual(

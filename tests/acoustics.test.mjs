@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CityCues, proximity, sources } from '../src/acoustics.ts'
+import { renderPass, sampleRate, passingFlight, engines } from '../src/flyby'
 import cues from '../src/cues.json'
 import { ANCHOR } from '../upstream/src/world/layout.ts'
 import { sites, spawn } from '../src/shift.ts'
@@ -139,4 +140,37 @@ test('district emitters have distinct audio and hear all takes before any repeat
   for (let i = 0; i < sources.pool.clips.length; i++)
     heard.add(score.update(18 * i, ear(ANCHOR.plaza), model()).cue)
   assert.deepEqual(heard, new Set(sources.pool.clips))
+})
+
+test('approaching flights use the predicted closest point and never play from the floor above', () => {
+  const here = { x: 0, y: 1.7, z: 0 }
+  const moving = { label: 'SQL request', pos: { x: 9, y: 6, z: 0 }, velocity: { x: -20, y: 0, z: 0 } }
+  const back = { ...moving, label: 'Buffer return', pos: { ...moving.pos, y: 12 } }
+  const fleet = { count: 2, locations: [back, moving] }
+  const event = passingFlight(here, fleet)
+  assert.equal(event.kind, moving.label)
+  assert.equal(event.approach, 0.45)
+  assert.ok(event.near > 0.7)
+  assert.equal(passingFlight({ ...here, y: -52 }, fleet), undefined)
+  const cue = track()
+  assert.equal(cue.update(0, here, model(), undefined, fleet).flight.kind, moving.label)
+  assert.notEqual(cue.update(0.5, here, model(), undefined, fleet)?.place, 'flights')
+  moving.velocity.x = 20
+  assert.equal(passingFlight(here, fleet), undefined)
+  moving.velocity.x = 0
+  assert.equal(passingFlight(here, fleet), undefined)
+})
+test('each rendered pass has distinct motor audio, soft edges and headroom', () => {
+  const sounds = new Set()
+  for (const kind of Object.keys(engines)) {
+    for (let take = 0; take < 2; take++) {
+      const wave = renderPass(kind, take)
+      assert.equal(wave.length, 1.48 * sampleRate)
+      assert.ok(wave.every((x) => Number.isFinite(x) && Math.abs(x) < 0.65))
+      assert.ok(Math.abs(wave[0]) < 0.001 && Math.abs(wave.at(-1)) < 0.001)
+      assert.ok(wave.some((x) => Math.abs(x) > 0.1))
+      sounds.add(wave[11000])
+    }
+  }
+  assert.equal(sounds.size, 8)
 })

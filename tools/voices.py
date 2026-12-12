@@ -2,6 +2,7 @@
 Kokoro ONNX v1.0 model directory as argument. Optional trailing keys limit
 the render to a subset. No model or speech service ships with the game."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -16,7 +17,7 @@ dest = root / 'public' / 'voices'
 dest.mkdir(parents=True, exist_ok=True)
 ort.disable_telemetry_events()
 options = ort.SessionOptions()
-options.intra_op_num_threads = 4
+options.intra_op_num_threads = int(os.environ.get('VOICE_THREADS','4'))
 options.inter_op_num_threads = 1
 session = ort.InferenceSession(str(models / 'kokoro-v1.0.onnx'), options, providers=['CPUExecutionProvider'])
 engine = Kokoro.from_session(session, str(models / 'voices-v1.0.bin'))
@@ -31,13 +32,15 @@ roles = [
     ('am_onyx', 'am_michael', .23, .98),    # Len
     ('ff_siwis', 'ff_siwis', 0, 1.01),      # Sola · French-accented English
     ('am_puck', 'am_echo', .18, 1.045),     # Teo
+    ('jf_tebukuro', 'af_kore', .27, .995),  # Yui · Japanese English
+    ('pm_alex', 'am_fenrir', .21, 1.02),    # Rafa · Brazilian English
 ]
 script=json.loads(subprocess.check_output(['node','--experimental-strip-types','--input-type=module','-e',
     "import {script} from './src/dialogue.ts';console.log(JSON.stringify(script))"], cwd=root))
 
 def pronounce(text):
     for name, spoken in [('pg_createsubscriber','P G create subscriber'), ('’',"'"), ('Postgres','Post-gres'), ('tebibytes','tebby bytes'),
-                         ('Backend Row','Back end Row'), ('autovacuum','auto vacuum'),
+                         ('Yui','Yoo-ee'), ('Rafa','Rah-fa'), ('Backend Row','Back end Row'), ('autovacuum','auto vacuum'),
                          ('standby','stand-by'), ('repack','ree-pack'), ('system ID','system I D')]:
         text=text.replace(name,spoken)
     return text
@@ -53,11 +56,18 @@ def render(key):
     text=pronounce(line['text'])
     # Keep the script intact. Give Ivo a light tapped r, clearer unstressed
     # syllables and shorter, steadier vowels in his English performance.
-    custom=line['actor']==3
+    custom=line['actor'] in (3, 8, 9)
     if custom:
         text=engine.tokenizer.phonemize(text, lang='en-us')
-        for sound, target in [('ɹ','r'),('ɚ','er'),('ɜː','ɛr'),('oʊ','oː'),('eɪ','eː'),
-                              ('æ','a'),('ɐ','a'),('ɑː','aː'),('ʌ','a'),('ʊ','u'),('ð','d')]:
+        # Radio guests use light vowel and rhythm changes, keeping the
+        # same intelligible English script in the captions.
+        changes = {
+          8: [('oʊ','oː'),('ɚ','əɹ'),('eɪ','eː'),('ɐ','a')],
+          9: [('ɹ','ɾ'),('ɚ','eɾ'),('oʊ','oː'),('æ','ɛ'),('ɪ','i'),('ʌ','ɐ')],
+          3: [('ɹ','r'),('ɚ','er'),('ɜː','ɛr'),('oʊ','oː'),('eɪ','eː'),
+                              ('æ','a'),('ɐ','a'),('ɑː','aː'),('ʌ','a'),('ʊ','u'),('ð','d')]
+        }
+        for sound, target in changes[line['actor']]:
             text=text.replace(sound,target)
     samples,rate=engine.create(text, voice=voice, lang=lang, speed=speed, is_phonemes=custom,
                                 sentence_pause=.19, clause_pause=.085)

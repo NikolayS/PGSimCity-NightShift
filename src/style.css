@@ -2621,3 +2621,33 @@ body:not([data-mode='menu']) #dispatchDock {
     font-size: 13px;
   }
 }
+.crewNote {
+  margin: 12px 0;
+  padding: 9px 12px;
+  background: #10304388;
+  border-left: 2px solid var(--aqua);
+  color: #dae8f2;
+  font: 15px/1.45 var(--sans, system-ui);
+}
+.crewNote button {
+  padding: 3px 7px;
+  min-height: 26px;
+  margin: 0 9px 0 0;
+  font: 500 12px/1.2 var(--mono);
+  background: transparent;
+  color: var(--aqua);
+  border: 1px solid #6cd7ff40;
+}
+.crewNote button:disabled {
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+#brief[data-radio] {
+  pointer-events: none;
+}
+@media (min-width: 761px) and (min-height: 530px) {
+  #brief[data-radio] {
+    bottom: 26%;
+  }
+}

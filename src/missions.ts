@@ -72,7 +72,7 @@ export function initialCampaign(params: URLSearchParams): Campaign {
   return 'pg19'
 }
 
-// Public links use the one-based mission numbers on the dispatch board.
+// Public links use the one-based incident numbers on the dispatch board.
 export function linkedMission(params: URLSearchParams, key: Campaign) {
   const value = params.get('mission')
   if (!value || !/^[1-9]\d*$/.test(value)) return

@@ -4,11 +4,11 @@
 
 [![Night Shift, a first-person PostgreSQL adventure](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=pg19)
 
-The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default campaign takes you through five incidents and ten stops. Each campaign and difficulty has its own checkpoint.
+The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default mission takes you through five incidents and ten stops. Each mission and difficulty has its own checkpoint.
 
-**PG19 Study** opens by default. Select [Choose mission](https://nikolays.github.io/PGSimCity-NightShift/?missions) while the city loads, open any of the four campaign rows on the title screen or press **P → Choose mission** on the street. Pick a campaign to start or resume it, or select any of the 16 individual missions for a separate score out of 200. Playing a single mission keeps your campaign checkpoint. Switching mid-mission discards unfinished work after you confirm.
+**PG19 Study** opens by default. The four missions contain 16 incidents in total. Any incident can be played on Easy, Medium or Hard. Select [Choose mission](https://nikolays.github.io/PGSimCity-NightShift/?missions) while the city loads, open any of the four mission rows on the title screen or press **P → Choose mission** on the street. Pick a mission to start or resume it, or select any of the 16 individual incidents for a separate score out of 200. Playing a single incident keeps your mission checkpoint. Switching mid-incident discards unfinished work after you confirm.
 
-| Campaign | What you’ll do |
+| Mission | What you’ll do |
 | --- | --- |
 | [PostgreSQL 19](https://nikolays.github.io/PGSimCity-NightShift/) | Upgrade the subscriber, rebuild a broken alert, debug a passenger query, schedule autovacuum, and survive the last lock of a native REPACK. |
 | [Original Shift](https://nikolays.github.io/PGSimCity-NightShift/?classic) | Solve five incidents using PGSimCity’s model. Existing checkpoints still work. |
@@ -23,33 +23,37 @@ Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/
 
 The loading screen plays an original piano, strings and station bell theme. When a browser asks for a gesture, select **Play intro**, tap the artwork, or press Enter or Space. **M** and the corner sound control apply to the whole game. On a quick load the first phrase can finish over the title screen. Starting the shift or trailer fades it out right away.
 
-## Can I fail a mission?
+## Can I fail an incident?
 
-Choose the difficulty on the title screen or the mission board. Links with no difficulty open on Medium. Changing the difficulty in a paused campaign uses the selected level’s own checkpoint. Your previous mission completions remain saved.
+Choose the difficulty on the title screen or the mission board. Links with no difficulty open on Medium. Changing the difficulty in a paused mission uses the selected level’s own checkpoint. Your previous incident completions remain saved.
 
-| Difficulty | Chances per mission | Clock |
+| Difficulty | Chances per incident | Clock |
 | --- | --- | --- |
 | [Easy](https://nikolays.github.io/PGSimCity-NightShift/?difficulty=easy) | Unlimited. Keep all points while experimenting. | No deadline |
 | [Medium](https://nikolays.github.io/PGSimCity-NightShift/) | Original rules and existing checkpoints | No deadline |
-| [Hard](https://nikolays.github.io/PGSimCity-NightShift/?missions&difficulty=hard) | One or two. All 16 missions add decisions at the second console. | 1:45 to 4:00 shared across both consoles |
+| [Hard](https://nikolays.github.io/PGSimCity-NightShift/?missions&difficulty=hard) | One or two. All 16 incidents add decisions at the second console. | 1:45 to 4:00 shared across both consoles |
 
 Hard counts only time spent in an active, unsolved terminal, including its hints and previews. Closing the terminal, hiding the tab, running through the city or reading the debrief stops the countdown. When time runs out, retry for a fresh clock. The rooftop relay cannot extend a deadline.
 
-On Medium, **The crossing** in PG19 Study is guided. Inspect a spare, choose the wrong tool or overflow the test queue as often as you like. The console explains the result and you keep your points. On the next four missions you have **4, 3, 2 and 2 chances**, shared across both stops of each mission. All 16 missions have free hints. Open **Get a hint** above the evidence.
+On Medium, **The crossing** in PG19 Study is guided. Inspect a spare, choose the wrong tool or overflow the test queue as often as you like. The console explains the result and you keep your points. On the next four incidents you have **4, 3, 2 and 2 chances**, shared across both stops of each incident. All 16 incidents have free hints. Open **Get a hint** above the evidence.
 
-A **◆** marks a scored decision. On a limited budget, a rejected decision costs one chance and 25 points. A charged rooftop relay covers one rejection. At zero chances, **Mission failed** shows what happened and gives a clue. **Retry mission** reopens the first console with the same evidence and restores the score from the start of the mission. Elapsed time and the retry count carry over. A spent relay stays spent. The campaign checkpoint is safe.
+A **◆** marks a scored decision. On a limited budget, a rejected decision costs one chance and 25 points. A charged rooftop relay covers one rejection. At zero chances, **Incident failed** shows what happened and gives a clue. **Retry incident** reopens the first console with the same evidence and restores the score from the start of the incident. Elapsed time and the retry count carry over. A spent relay stays spent. The mission checkpoint is safe.
 
-Earn 75 points for the first stop and 125 for the second. A single mission scores up to 200. Your campaign saves when you advance after a completed mission. Street exercises, navigation time and boosts never reduce your score.
+Earn 75 points for the first stop and 125 for the second. A single incident scores up to 200. Your mission saves when you advance after a completed incident. Street exercises, navigation time and boosts never reduce your score.
 
 ## Read the case file
 
-Every solved mission has an optional **Read explainer** on the report. Each one unpacks the evidence, a tempting mistake and a way to check the result. Follow the links to the versioned PostgreSQL manual, articles, PostgresFM episodes and implementation code. The five PG19 cases also have **PostgreSQL lab · View results** with small, reproducible database observations.
+Every solved incident has an optional **Read explainer** on the report. Each one unpacks the evidence, a tempting mistake and a way to check the result. Follow the links to the versioned PostgreSQL manual, articles, PostgresFM episodes and implementation code. The five PG19 cases also have **PostgreSQL lab · View results** with small, reproducible database observations.
 
-To read later, open **Choose mission** and select the campaign. Solved cases have a **Read explainer** row under the mission. Open it without starting another run. Escape closes the notes. Reading and opening sources leave scores and timers alone. The game remembers unlocks on this browser, independently of campaign checkpoints. If local storage is unavailable, they last for the current page visit. An existing checkpoint credits earlier missions in that campaign.
+To read later, open **Choose mission** and select the mission. Solved cases have a **Read explainer** row under the incident. Open it without starting another run. Escape closes the notes. Reading and opening sources leave scores and timers alone. The game remembers unlocks on this browser, independently of mission checkpoints. If local storage is unavailable, they last for the current page visit. An existing checkpoint credits earlier missions in that mission.
 
 ## Talk to the crew
 
-Press **T** next to a crew member. At the start, ask Mara about the spare, ask about her family, or call Uma to ask about starting with an empty server. Ask a follow-up, then visit again. The crew remember your personal replies during the run. Each of the 32 mission stages has its own questions and second opinion. **↗** marks a radio call and **↻** marks a topic you’ve heard. **Dispatch** repeats the current assignment. Conversations pause the street exercise and never spend a chance.
+Press **T** next to a crew member. At the start, ask Mara about the spare, ask about her family, or call Uma to ask about starting with an empty server. Ask a follow-up, then visit again. The crew remember your personal replies during the run. Each of the 32 incident stages has its own questions and second opinion. **↗** marks a radio call and **↻** marks a topic you’ve heard. **Dispatch** repeats the current assignment. Conversations pause the street exercise and never spend a chance.
+
+Ask for an eyewitness account at either stop. Each of the eight people sees the same incident from a different angle. The crew have new greetings on return visits. Look inside **Get a hint** for voice notes at the first console on Easy and during Hard decisions. Rejections, retries and successful repairs have their own replies.
+
+Press **J** on the street to start or stop a short crew radio story. **P → Crew radio** plays the next story. Pick **Radio** in a conversation to tune in to that person’s channel. There are 80 four-line exchanges, including calls from Yui in air traffic and Rafa on the lifts. The station remembers its place between visits. Captions work with the sound off. Starting a conversation or opening a console cuts the radio feed.
 
 ## Catch the rush on the way to Standby B
 
@@ -69,7 +73,7 @@ Read the green street signs at intersections or check the name under the minimap
 
 ### Down to storage
 
-[The last swap](https://nikolays.github.io/PGSimCity-NightShift/?mission=5) and [Ghost passengers](https://nikolays.github.io/PGSimCity-NightShift/?recovery&mission=3) start with a trip 52 metres below Query Lane. The links open single missions without spending a campaign checkpoint. The first takes PGSimCity’s seven flights of stairs by default. The second takes Night Shift’s service lift. Both return to Backend Row.
+[The last swap](https://nikolays.github.io/PGSimCity-NightShift/?mission=5) and [Ghost passengers](https://nikolays.github.io/PGSimCity-NightShift/?recovery&mission=3) start with a trip 52 metres below Query Lane. The links open single incidents without spending a mission checkpoint. The first takes PGSimCity’s seven flights of stairs by default. The second takes Night Shift’s service lift. Both return to Backend Row.
 
 * Hold **R** or **Hold to follow** to take the marked route. **L** or the route button switches between the two approaches before boarding or entering the stairs.
 * On foot, look for the **Storage** signs along Query Lane. The stairs are east of the lift. Press **C** or tap the lift prompt at either end. The original I/O carriers still transport pages.
@@ -92,7 +96,7 @@ Read the green street signs at intersections or check the name under the minimap
 
 ## PostgreSQL 19 field guide
 
-Open **PostgreSQL lab · View results** after each PG19 mission to see observations from small reproducible databases. [The verification notes](#checking-the-lessons) link each case to PostgreSQL source and explain what the tests cover.
+Open **PostgreSQL lab · View results** after each PG19 incident to see observations from small reproducible databases. [The verification notes](#checking-the-lessons) link each case to PostgreSQL source and explain what the tests cover.
 
 The browser uses local simulations. It never runs your SQL, connects to a database or administers a server. Backlogs, identifiers, table priorities, evidence and maintenance windows vary with the run. The numbers in the capacity exercises illustrate trade-offs. No production benchmark or zero-downtime guarantee is implied.
 
@@ -126,7 +130,7 @@ No SQL executes. The examples use PostgreSQL 18 terminology. In particular, the 
 
 [The database rehearsal](tools/rehearse.sh) runs on disposable PostgreSQL 18.7 and 19.0 clusters. These are the source references and observed results behind the PG19 debriefs.
 
-| Mission | PostgreSQL implementation | What the small test checks |
+| Incident | PostgreSQL implementation | What the small test checks |
 | --- | --- | --- |
 | The crossing | [18 conversion](https://github.com/postgres/postgres/blob/REL_18_7/src/bin/pg_basebackup/pg_createsubscriber.c), [19 upgrade checks](https://github.com/postgres/postgres/blob/REL_19_0/src/bin/pg_upgrade/check.c), [sequence refresh](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/commands/subscriptioncmds.c) | The upgraded subscriber receives 64 more rows. An unlogged table stays empty. Sequence refresh rejects the PG18 publisher. An insert collides until the test transfers the source sequence state. |
 | A silent pager | [Wait events](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/utils/activity/wait_event_names.txt) | The catalogs show the old PG18 event, three PG19 content lock modes, a pin cleanup wait and a separate mapping LWLock. The layout benchmarks in the game are synthetic. |
@@ -169,13 +173,13 @@ The entry script synthesizes the 16-bar score in `src/introScore.ts` using Web A
 
 ### District sounds
 
-The browser loads two compressed files in the background. Footsteps follow the surface, speed and wet patches in the pavement texture. Each group shuffles its samples and avoids recent repeats. Short local sounds play once with quiet intervals. Distance controls level and filtering. Listen for passing query pods, the lift starting and braking, and disk activity in storage. All gameplay audio stays centered.
+The browser loads two compressed files in the background. Footsteps follow the surface, speed and wet patches in the pavement texture. Each group shuffles its samples and avoids recent repeats. Short local sounds play once with quiet intervals. Distance controls level and filtering. Listen for passing query pods, the lift starting and braking, and disk activity in storage. SQL requests, results, buffer requests and buffer returns have separate motor sounds. The nearest approaching flight determines the sound, with a short pitch shift near the predicted closest point. Lock markers stay silent. All gameplay audio stays centered.
 
 The [credits](public/NOTICE.txt) list the sources. To rebuild the MP3 files and cue offsets, install NumPy, SciPy and FFmpeg and run `python3 tools/districts.py /path/to/recordings` and `python3 tools/footsteps.py /path/to/recordings`. Use `tools/mix.mjs` to check the separate layers, quiet intervals and left/right balance in Chrome.
 
 ### Crew voices
 
-The game fetches short MP3s as needed. The speech model runs only during production. The dialogue, subtitles and radio assignments live in `src/dialogue.ts` and `src/threads.ts`. Rook and Uma have distinct Indian English voices. Ivo’s Eastern European accent is an approximation using phoneme adjustments over a blended synthetic voice. Sola speaks English with a French accent. After editing a line, regenerate its clip with Python 3.12, FFmpeg, Node.js and the [Kokoro ONNX model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). From the project root, the following commands regenerate Mara’s first greeting.
+The game fetches short MP3s as needed. There are 958 voiced lines, including 256 eyewitness accounts, 96 extra greetings, 96 console responses and 320 lines of crew radio. The speech model runs only during production. The dialogue, subtitles and radio assignments live in `src/dialogue.ts`, `src/threads.ts` and `src/radio/`. Rook and Uma have distinct Indian English voices. Ivo’s Eastern European accent is an approximation using phoneme adjustments over a blended synthetic voice. Sola speaks English with a French accent. The two guest roles use synthetic approximations of Japanese and Brazilian Portuguese accents in English. After editing a line, regenerate its clip with Python 3.12, FFmpeg, Node.js and the [Kokoro ONNX model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). From the project root, the following commands regenerate Mara’s first greeting.
 
 ```sh
 lab=$(mktemp -d)

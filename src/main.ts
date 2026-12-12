@@ -1,3 +1,5 @@
+import { station, crewNote } from './radio/player'
+import type { Reaction } from './radio'
 import { footing, type Surface } from './footing'
 import { streetAt } from './streets'
 import type { Loader } from './boot'
@@ -136,6 +138,16 @@ const mobile = matchMedia('(pointer:coarse)').matches
 let speaker = -1
 let relay = 0
 let broadcast = ''
+let reply: Reaction | undefined
+const radioStation = station(el('brief'))
+function tuneIn(host?: number) {
+  if (mode !== 'play' || film) return
+  if (radioStation.active) return radioStation.off()
+  if (wide) toggleMap()
+  brief = 0
+  stopVoice()
+  radioStation.play(host)
+}
 const fieldButton = el('fieldRun') as HTMLButtonElement
 const field = fieldDisplay(fieldButton)
 function rehearsal() {
@@ -147,12 +159,14 @@ function reserve() {
   if (mode !== 'play' || wide) return
   const run = rehearsal()
   if (!run?.press()) return
+  radioStation.off()
   brief = 0
   stopVoice()
   chime(run.state === 'lost' ? [233, 185] : run.state === 'won' ? [330, 495, 660, 831] : [392, 587])
 }
 fieldButton.onclick = reserve
 function saveAttempt(misses: number) {
+  if (shift.misses > misses) reply = shift.phase ? 'wrongB' : 'wrongA'
   if (!attempt.protect(misses, relay === 1)) return false
   relay = 2
   chime([880, 590])
@@ -163,7 +177,7 @@ function endAttempt(reason: string) {
   setMode('failed')
   const tip = attempt.gate?.current.hint ?? advice(campaign, shift.index, shift.phase)
   modal(
-    'Mission failed',
+    'Incident failed',
     routeName + ' / ' + shift.current.name,
     '<div class="postmortem"><small>' +
       (attempt.timedOut ? 'Time expired' : 'Last decision') +
@@ -180,9 +194,9 @@ function endAttempt(reason: string) {
         : attempt.limit === 1
           ? 'Last chance used.'
           : 'All ' + attempt.limit + ' chances used.') +
-      ' Retry at the first console with the same evidence. Earlier missions and points stay safe.</div>',
+      ' Retry at the first console with the same evidence. Earlier incidents and points stay safe.</div>',
     [
-      ['Retry mission', retryMission],
+      ['Retry incident', retryMission],
       ['Choose mission', () => chooseMission()],
     ],
   )
@@ -208,6 +222,7 @@ function retryMission() {
     )
   // Restore the opening console and its street position, even after failing at stop two.
   Object.assign(departure, player)
+  reply = 'retry'
   terminal()
 }
 function leaveTalk() {
@@ -241,6 +256,7 @@ function talk(turn?: Turn) {
   const radio = id !== actor || key === chat.dispatch.clip
   const [name, role] = cast[actor]
   const options = chat.choices(key)
+  if (key !== chat.report.clip) options.push({ ...chat.report, read: heard.has(chat.report.clip) })
   modal(
     name,
     role + (radio ? ' · Radio' : ' · In person'),
@@ -250,6 +266,13 @@ function talk(turn?: Turn) {
       '”</p>',
     [
       ...options.map((choice): [string, () => void] => [choice.prompt, () => talk(choice)]),
+      [
+        'Radio · ' + radioStation.preview(id),
+        () => {
+          leaveTalk()
+          tuneIn(id)
+        },
+      ],
       ['Leave  ·  T', leaveTalk],
     ],
   )
@@ -347,7 +370,11 @@ function resetInput() {
 function setMode(next: string) {
   display?.reset()
   const old = mode
-  if (next !== old) clockStart = undefined
+  if (next !== old) {
+    clockStart = undefined
+    radioStation.off()
+    if (old === 'terminal' || old === 'failed') stopVoice()
+  }
   mode = document.body.dataset.mode = next
   resetInput()
   el('overlay').hidden = ['play', 'loading', 'menu', 'film'].includes(mode)
@@ -417,6 +444,13 @@ function modal(title: string, label: string, body: string, actions: [string, () 
   }
   panel.scrollTop = 0
   panel.querySelector('button')?.focus({ preventScroll: true })
+  if (reply) {
+    crewNote(panel, campaign, shift.index, reply, heard)
+    reply = undefined
+  } else if (mode === 'terminal' && !shift.recovered && panel.querySelector('.fieldNotes')) {
+    if (attempt.gate) crewNote(panel, campaign, shift.index, 'hard', heard)
+    else if (!shift.phase && attempt.guided) crewNote(panel, campaign, shift.index, 'easy', heard)
+  }
 }
 let leg = -1
 const departure = { ...player }
@@ -448,7 +482,7 @@ function pause() {
     '<p>' +
       shift.dispatch +
       '</p><p>' +
-      (shift.single ? 'Single mission · ' : shift.count + ' of ' + total + ' incidents resolved · ') +
+      (shift.single ? 'Single incident · ' : shift.count + ' of ' + total + ' incidents resolved · ') +
       shift.score +
       ' points · ' +
       attempt.label +
@@ -456,6 +490,13 @@ function pause() {
     [
       ['Resume', resume],
       ['Choose mission', () => chooseMission()],
+      [
+        'Crew radio · ' + radioStation.preview() + '  /  J',
+        () => {
+          resume()
+          tuneIn()
+        },
+      ],
       ['Back to route', returnToRoute],
       ['Controls', help],
       ['Restart', restart],
@@ -490,9 +531,9 @@ function restart() {
   setMode('restart')
   if (shift.single) {
     modal(
-      'Restart mission?',
+      'Restart incident?',
       routeName,
-      '<p>Retry this mission with a new score. Your campaign checkpoint stays saved.</p>',
+      '<p>Retry this incident with a new score. Your mission checkpoint stays saved.</p>',
       [
         ['Keep playing', resume],
         ['Restart', fresh],
@@ -512,18 +553,18 @@ function help() {
     'How to play',
     'Night Shift / ' + routeName,
     `
-    ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Use pg_createsubscriber on the matching PG18 standby, upgrade the subscriber, then learn what changes on 19 across five missions. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
-    <p>Choose mission on the title screen or press P during play. Start a full campaign or pick one mission for a separate score out of 200. Single missions leave your campaign checkpoint intact.</p>
+    ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Use pg_createsubscriber on the matching PG18 standby, upgrade the subscriber, then learn what changes on 19 across five incidents. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
+    <p>Choose mission on the title screen or press P during play. Choose one of four missions or practice a single incident for a separate score out of 200. Single incidents leave your mission checkpoint intact.</p>
     <p>Press T near a crew member. Ask follow-up questions or reach a second voice by radio (↗). Each person has a story and remembers your reply this run. Dispatch replays the current assignment.</p>
-    <p>Read explainer opens a solved mission’s field notes and sources. Reopen them under Choose mission. Reading is optional and costs no points.</p>
+    <p>Read explainer opens a solved incident’s field notes and sources. Reopen them under Choose mission. Reading is optional and costs no points.</p>
     <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <p>Storage is 52 m below Query Lane. Walk down the seven flights at the east end or press C at the service lift farther west. For a trip between levels, L switches the gold route between stairs and lift. Hold R to follow it, including boarding the lift.</p>
-    <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
-    ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second mission, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
-    <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative. Underground, Q shows readings from PGSimCity’s model. Use the console for mission evidence.</p>
+    <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>J</dt><dd>Start or stop a crew radio story. Also available from pause.</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
+    ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second incident, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
+    <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative. Underground, Q shows readings from PGSimCity’s model. Use the console for incident evidence.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
-    <p>Easy allows unlimited tries without penalty. Medium gives you a guided PG19 opening and limited chances afterward. Hard adds live decisions and a shared countdown across both consoles. The timer stops when you leave the terminal. ◆ marks a decision. A rejected decision costs one chance and 25 points. Both consoles share the mission budget. Hints, previews and optional street exercises are free. The rooftop relay protects one decision.</p>
-    <p>At zero chances the mission ends. Retry from its first console with the same evidence and your earlier score. Each mission earns up to 200 points. Campaign progress saves after each completed mission.</p>
+    <p>Easy allows unlimited tries without penalty. Medium gives you a guided PG19 opening and limited chances afterward. Hard adds live decisions and a shared countdown across both consoles. The timer stops when you leave the terminal. ◆ marks a decision. A rejected decision costs one chance and 25 points. Both consoles share the incident budget. Hints, previews and optional street exercises are free. The rooftop relay protects one decision.</p>
+    <p>At zero chances the incident ends. Retry from its first console with the same evidence and your earlier score. Each incident earns up to 200 points. Mission progress saves when you advance to the next incident.</p>
     <div class="meta">PGSimCity · ${pg19 ? 'PostgreSQL 19 study' : 'PostgreSQL 18 model'} · No SQL execution</div>`,
     [['Got it', back]],
   )
@@ -622,9 +663,9 @@ function chooseMission(openAt: Campaign = campaign) {
         }
         setMode('switch')
         modal(
-          'Leave this mission?',
+          'Leave this run?',
           routeName,
-          '<p>Unfinished work on this mission will be lost. Completed campaign checkpoints stay saved.</p>',
+          '<p>Unfinished work on this incident will be lost. Mission checkpoints stay saved.</p>',
           [
             ['Keep playing', resume],
             ['Switch mission', launch],
@@ -649,7 +690,7 @@ function runTotals() {
 }
 function singleReport(result: string) {
   modal(
-    'Mission complete',
+    'Incident complete',
     routeName + ' &nbsp; / &nbsp; ' + shift.current.name,
     '<h3>' +
       shift.score +
@@ -657,15 +698,15 @@ function singleReport(result: string) {
       shift.outcome +
       '</p>' +
       result +
-      '<div class="meta">Single mission · ' +
+      '<div class="meta">Single incident · ' +
       timer() +
       ' · ' +
       tally(retries, 'retry', 'retries') +
-      ' · Campaign unchanged</div>',
+      ' · Mission unchanged</div>',
     [
       ['Choose mission', () => chooseMission()],
       ['Replay', fresh],
-      [checkpoint(campaign, difficulty) ? 'Resume campaign' : 'Start campaign', () => startRun(campaign)],
+      [checkpoint(campaign, difficulty) ? 'Resume mission' : 'Start mission', () => startRun(campaign)],
     ],
   )
 }
@@ -731,6 +772,7 @@ ${runTotals()}</pre>`
   )
 }
 function debrief() {
+  reply = 'solved'
   unlock(campaign, shift.index)
   return (
     (attempt.pressure
@@ -1076,8 +1118,11 @@ el('watch').onclick = () => {
   })
 }
 function sound() {
+  radioStation.off()
   switchAudio()
   paintSound()
+  const note = panel.querySelector<HTMLButtonElement>('.crewNote button')
+  if (note) note.disabled = !audible || !spoken
   if (mode === 'dialogue') {
     if (audible) playDialogue()
     else {
@@ -1144,7 +1189,9 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return
   keys.add(e.code)
   if (mode === 'play' && e.code === 'KeyB') reserve()
+  if (mode === 'play' && e.code === 'KeyJ') return tuneIn()
   if (mode === 'play' && e.code === 'KeyV') {
+    radioStation.off()
     toggleSpeech()
     brief = 2.5
     el('brief').textContent = spoken ? 'Crew voices on' : 'Text only · Press V to hear voices'
@@ -1262,6 +1309,7 @@ const down = (code: string) => Number(keys.has(code))
 let wide = false
 let points: Point[] = []
 function toggleMap() {
+  radioStation.off()
   wide = !wide
   el('map').classList.toggle('wide', wide)
   el('map').setAttribute('aria-expanded', String(wide))
@@ -1382,6 +1430,7 @@ function hud() {
   if (!relay && climb.onDeck && Math.abs(p.x) < 0.8) {
     relay = 1
     chime([392, 523, 784, 1046])
+    radioStation.off()
     void voice('relay', true)
   }
   city.relay.visible = !relay
@@ -1415,7 +1464,7 @@ function hud() {
   const beacon = el('beacon')
   const run = rehearsal()
   field.update(run, wide || (brief > 0 && (mobile || innerWidth <= 760) && run?.state === 'idle'))
-  el('brief').hidden = brief <= 0 || close || wide
+  el('brief').hidden = wide || (!radioStation.active && (brief <= 0 || close))
   el('use').hidden = !close
   beacon.hidden = close || lift.moving
   const clock = timer() + '   •   ' + shift.score + ' PT' + (relay === 1 ? '   •   RELAY' : '')
@@ -1729,7 +1778,7 @@ export async function init(loader: Loader) {
           ? '50 TiB · PG18 → 19 with pg_createsubscriber'
           : campaigns[campaign].intro
     start.children[0].textContent = shift.single
-      ? 'Play mission ' + zero(shift.index + 1)
+      ? 'Play incident ' + zero(shift.index + 1)
       : advanced
         ? returning
           ? pg19
@@ -1763,7 +1812,7 @@ export async function init(loader: Loader) {
       campaigns[key].title +
       '</strong><small>' +
       campaigns[key].list.length +
-      ' missions</small><b>↗</b>'
+      ' incidents</small><b>↗</b>'
     b.onclick = () => chooseMission(key)
     dock.append(b)
   }

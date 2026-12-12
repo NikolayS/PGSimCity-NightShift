@@ -61,6 +61,7 @@ export async function runSequence({ send, logs, output, url }) {
       i++
     )
       await wait(90)
+    assert.match(await ev('earlyPick.textContent'), /4 missions/)
     await snap('arrival')
     await ev('earlyPick.click()')
     for (let i = 0; i < 160 && !(await ev("!!document.querySelector('#preboard [data-mission]')")); i++)
@@ -101,7 +102,7 @@ export async function runSequence({ send, logs, output, url }) {
     await ev('tick(23000)')
     assert.match(await ev('panel.innerText'), /deadline passed/)
     await snap('deadline')
-    await panelAction('Retry mission')
+    await panelAction('Retry incident')
     assert.equal(await ev("deadline.querySelector('b').innerText"), '4:00')
     await ev(
       "hit('select',read('select').findIndex(b=>b.innerText.includes('physical · 7D2')));hit('toggle',0);hit('convert',19);hit('convert',19)",
@@ -116,6 +117,7 @@ export async function runSequence({ send, logs, output, url }) {
   await ready()
   assert.match(await ev('start.innerText'), /Start PG19/i)
   await wait(350)
+  assert.match(await ev('dispatchDock.textContent'), /4 missions · 16 incidents/)
   await snap('title')
   assert.equal(await ev("document.querySelectorAll('#dispatchDock [data-route]').length"), 4)
   await ev("document.querySelector('[data-route=rush]').click()")
@@ -158,10 +160,11 @@ export async function runSequence({ send, logs, output, url }) {
   assert.equal(await ev('document.body.dataset.mode'), 'failed')
   assert.match(await ev('panel.innerText'), /lock_timeout expired/)
   await snap('failed')
-  await panelAction('Retry mission')
+  await panelAction('Retry incident')
   assert.equal(await ev('document.body.dataset.mode'), 'terminal')
   assert.match(await ev('panel.innerText'), /2 chances left/)
   assert.equal(await ev("read('build').length"), 1)
+  assert.equal(await ev("panel.querySelector('.crewNote').dataset.clip"), 'case-pg19-4-retry')
   await snap('retry')
   assert.ok(await ev('localStorage.getItem(slot)===fixture'))
   await panelAction('Back to storage')
@@ -172,6 +175,7 @@ export async function runSequence({ send, logs, output, url }) {
     "hit('select',read('select').findIndex(b=>b.innerText.includes('fresh snapshot')));hit('timeout',150);hit('toggle',1);hit('rehearse');hit('report',panel.innerText.includes('before the rewrite')?1:0)",
   )
   assert.match(await ev('panel.innerText'), /200 \/ 200/)
+  assert.equal(await ev("panel.querySelector('.crewNote').dataset.clip"), 'case-pg19-4-solved')
   await snap('report')
   await ev("panel.querySelector('.explainer summary').click()")
   assert.match(await ev('panel.innerText'), /ACCESS EXCLUSIVE/)
@@ -185,7 +189,7 @@ export async function runSequence({ send, logs, output, url }) {
   await ev(`panel.querySelector('[data-mission="4"] + details summary').click()`)
   assert.match(await ev('panel.innerText'), /ACCESS EXCLUSIVE/)
   await ev("press('Escape')")
-  assert.match(await ev('playCampaign.innerText'), /resume campaign/i)
+  assert.match(await ev('playCampaign.innerText'), /resume mission/i)
   await ev('playCampaign.click();tick(16)')
   assert.equal(await ev('mission.innerText.toLowerCase()'), 'a silent pager')
   assert.match(await ev('clock.innerText'), /200 PT/)
@@ -210,6 +214,6 @@ export async function runSequence({ send, logs, output, url }) {
   assert.ok(await ev(`!!panel.querySelector('[data-mission="4"] + details')`))
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')), logs.join('\n'))
   console.log(
-    'PG19 default, 16 missions, paused switch, failure, retry, single REPACK, separate score, resume and all campaigns passed',
+    'PG19 default, 4 missions with 16 incidents, paused switch, failure, retry, single REPACK, separate score, resume and all campaigns passed',
   )
 }

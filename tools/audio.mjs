@@ -8,7 +8,7 @@ export async function runSequence({ send, logs, url }) {
   const wait = (t) => new Promise((resolve) => setTimeout(resolve, t))
   const ready = async () => {
     await wait(300)
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 320; i++) {
       if (await ev("document.body.dataset.mode==='menu'")) return
       await wait(200)
     }
@@ -32,7 +32,7 @@ export async function runSequence({ send, logs, url }) {
   assert.equal(await ev("sound.getAttribute('aria-label')"), 'Mute audio')
   if (!url.includes('/street/')) {
     await touch('watch')
-    for (let j = 0; j < 45 && !(await ev('document.querySelector("video")?.currentTime>.1')); j++)
+    for (let j = 0; j < 160 && !(await ev('document.querySelector("video")?.currentTime>.1')); j++)
       await wait(250)
     const result = await ev(
       "(()=>{const v=document.querySelector('video');return [v.muted,v.volume,v.paused,v.currentTime,v.videoWidth]})()",
@@ -128,6 +128,50 @@ export async function runSequence({ send, logs, url }) {
     await touch('spoken')
     assert.equal(await ev('testSound.state'), 'running')
     await checkPlaying()
+    await ev("panel.querySelectorAll('.actions button')[3].click()")
+    await checkPlaying()
+    assert.match(await ev('panel.querySelector("p").textContent'), /serial number/)
+    assert.ok(await ev('panel.scrollWidth<=panel.clientWidth+1'))
+    await ev(
+      "[...panel.querySelectorAll('.actions button')].find(b=>b.textContent.startsWith('Radio ·')).click()",
+    )
+    assert.equal(await ev('document.body.dataset.mode'), 'play')
+    assert.ok(
+      await ev('performance.getEntriesByType("resource").filter(r=>r.name.includes("/voices/")).length<8'),
+    )
+    const nextBeat = async (key) => {
+      for (let i = 0; i < 120; i++) {
+        if ((await ev('brief.dataset.radio')) === key) return
+        await wait(100)
+      }
+      throw Error('Missed ' + key + ' at ' + (await ev('brief.innerText')))
+    }
+    for (let i = 0; i < 4; i++) await nextBeat('fm-0-8-' + i)
+    const tap = (code) =>
+      ev(
+        'dispatchEvent(new KeyboardEvent("keydown",{code:"Key"+' +
+          JSON.stringify(code) +
+          '}));dispatchEvent(new KeyboardEvent("keyup",{code:"Key"+' +
+          JSON.stringify(code) +
+          '}))',
+      )
+    await tap('J')
+    assert.equal(await ev('brief.dataset.radio'), undefined)
+    await tap('V')
+    await tap('J')
+    await nextBeat('fm-1-2-0')
+    await nextBeat('fm-1-2-1')
+    await tap('P')
+    assert.equal(await ev('brief.dataset.radio'), undefined)
+    await ev("[...panel.querySelectorAll('button')].find(b=>b.textContent.includes('Crew radio')).click()")
+    await nextBeat('fm-2-4-0')
+    await tap('T')
+    await wait(400)
+    assert.equal(await ev('brief.dataset.radio'), undefined)
+    assert.equal(await ev('document.body.dataset.mode'), 'dialogue')
+    console.log(
+      'Street observation, four-beat radio conversation, text-only, interruption and pause menu passed',
+    )
     console.log('Voice activity, replay, overlapping responses, separate mute and return visits passed.')
   }
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')))

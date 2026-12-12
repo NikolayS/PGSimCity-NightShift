@@ -21,7 +21,14 @@ function airframe() {
   const body: T.BufferGeometry[] = [],
     lights: T.BufferGeometry[] = [],
     vanes: T.BufferGeometry[] = []
-  function add(list: T.BufferGeometry[], g: T.BufferGeometry, x: number, y: number, z: number, tint: number) {
+  function add(
+    list: T.BufferGeometry[],
+    g: T.BufferGeometry,
+    x: number,
+    y: number,
+    z: number,
+    tint: number,
+  ) {
     const geom = g.index ? g.toNonIndexed() : g
     const c = new T.Color(tint),
       cols = new Float32Array(geom.attributes.position.count * 3)
@@ -72,7 +79,8 @@ function airframe() {
   return [body, lights, vanes].map((gs) => mergeGeometries(gs))
 }
 
-type Flight = { route: string; t: number; speed: number }
+type Flight = { route: string; t: number; speed: number; metresPerSecond: number }
+export const trafficScale = 0.2
 const capacity = 96
 export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   const [frame, glass, fan] = airframe()
@@ -130,10 +138,12 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
       flights.length < capacity - N_BACKEND_SLOTS &&
       !flights.some((f) => f.route === req.route && (f.t < 0.06 || reduced.matches))
     ) {
+      const metresPerSecond = req.speed ?? ROUTES[req.route].speed
       flights.push({
         route: req.route,
         t: 0,
-        speed: (req.speed ?? ROUTES[req.route].speed) / curve.getLength(),
+        metresPerSecond,
+        speed: metresPerSecond / curve.getLength(),
       })
     }
     return true
@@ -146,6 +156,7 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
     color = new T.Color()
   const locations = Array.from({ length: capacity }, () => ({
     pos: new T.Vector3(),
+    velocity: new T.Vector3(),
     label: '',
     pid: 0,
     color: 0,
@@ -153,7 +164,7 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   let count = 0,
     close = 0,
     far = 0
-  function place(slot: number, label: string, tint: number, scale: number) {
+  function place(slot: number, label: string, tint: number, scale: number, speed = 0) {
     pose.scale.setScalar(scale)
     pose.updateMatrix()
     const distance = eye ? eye.distanceToSquared(pose.position) : 0
@@ -169,6 +180,7 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
     p.pid = backendPid(slot)
     p.color = tint
     p.pos.copy(pose.position)
+    p.velocity.copy(direction).multiplyScalar(speed)
   }
   function update(dt: number, s: SimState) {
     close = far = count = 0
@@ -186,7 +198,13 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
       c.getTangentAt(t, direction)
       pose.quaternion.setFromUnitVectors(ahead, direction)
       pose.position.addScaledVector(offset.crossVectors(direction, up).normalize(), r.offset)
-      place(r.slot, r.label, r.color, 0.87 * Math.min(1, t * 16, (1 - t) * 11))
+      place(
+        r.slot,
+        r.label,
+        r.color,
+        0.87 * Math.min(1, t * 16, (1 - t) * 11),
+        reduced.matches ? 0 : f.metresPerSecond * trafficScale,
+      )
     }
     // A held request is a state marker at the backend, not an invented reply.
     for (const b of s.backends) {

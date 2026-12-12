@@ -1,3 +1,4 @@
+import { extra, returnCount } from './radio/index.ts'
 import { callbacks, scenes, stories, streetTips } from './threads.ts'
 // One script for subtitles and the offline render. Cast order matches crew.ts.
 export const cast = [
@@ -215,6 +216,7 @@ const routes = {
 } as const satisfies Record<string, readonly Stop[]>
 export type Campaign = keyof typeof routes
 export const script: Record<string, Line> = {
+  ...extra,
   relay: { actor: 0, text: 'There you are. Relay’s live. I can cover one mistake.' },
 }
 for (const [actor, lines] of personal.entries()) {
@@ -283,7 +285,54 @@ export function greeting(id: number, again: boolean, heard: Set<string>) {
     const key = prefix + 'after-' + ending
     if (heard.has(prefix + ending) && !heard.has(key)) return key
   }
-  return prefix + (again ? '2' : '0')
+  if (!again || !heard.has(prefix + '2')) return prefix + (again ? '2' : '0')
+  const start = 'back-' + id + '-'
+  for (let i = 0; i < returnCount; i++) if (!heard.has(start + i)) return start + i
+  // Oldest return line moves to the end of the set only when actually spoken.
+  return [...heard].find((key) => key.startsWith(start))!
+}
+
+const dispatchQuestions: Record<Campaign, readonly string[]> = {
+  pg19: [
+    'Any last concerns before we convert the spare?',
+    'How’s the handoff looking from your side?',
+    'Was your pager quiet too?',
+    'What should I watch during the benchmark?',
+    'What happened at the passenger gate?',
+    'What would make you trust the new filter?',
+    'Who needs the next vacuum worker?',
+    'Where could extra hands make a difference?',
+    'What should I know before I head underground?',
+    'How much trouble could the swap cause?',
+  ],
+  rush: [
+    'What have you heard from the lock queue?',
+    'Why are things still slow upstairs?',
+    'How’s the cleanup crew keeping up?',
+    'Any trouble brewing at the repack?',
+    'What’s happening during the copy?',
+    'What needs watching when we switch writers?',
+  ],
+  recovery: [
+    'What do we know about these backups?',
+    'What do you want checked on the restore?',
+    'What’s safe to touch at the kiosk?',
+    'Would you trust the salvaged receipts?',
+    'What’s waiting at the inspection bench?',
+    'How do we know who belongs on that train?',
+  ],
+  classic: [
+    'What did you see when the line stopped?',
+    'What should I check before I call the owner?',
+    'Why is the yard filling up again?',
+    'Any news about that old snapshot?',
+    'What’s taking up all that temporary space?',
+    'What worries you about a bigger memory budget?',
+    'What’s the word from the archive depot?',
+    'How do we know the deliveries are back?',
+    'What’s out of sync across the water?',
+    'What should I watch on the standby?',
+  ],
 }
 
 export type Turn = { clip: string; prompt: string; read?: boolean }
@@ -308,6 +357,7 @@ export function conversation(
     return { clip, prompt, read: heard.has(clip) }
   }
   function choices(current: string) {
+    if (current.startsWith('back-')) heard.delete(current)
     heard.add(current)
     // If both endings were explored before leaving, remember the last reply.
     if (current === warm && heard.has(dry)) heard.add('crew-' + id + '-after-dry')
@@ -327,5 +377,9 @@ export function conversation(
     const recap = [lead, follow, personal, aside, tip].filter((t) => t.read && t.clip !== current)
     return [...fresh, ...recap].slice(0, 3)
   }
-  return { hello: { clip: hello, prompt: '' }, dispatch: { clip: dispatch, prompt: '' }, choices }
+  const report = option(
+    'report-' + route + '-' + (index * 2 + phase) + '-' + id,
+    dispatchQuestions[route][2 * index + phase],
+  )
+  return { report, hello: { clip: hello, prompt: '' }, dispatch: { clip: dispatch, prompt: '' }, choices }
 }

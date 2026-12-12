@@ -33,7 +33,7 @@ import { createSim } from '../upstream/src/sim/model'
 import { cases, sites, siteCase, storageSite } from './shift'
 import { navigation } from './navigation'
 import { signals } from './signals'
-import { createTraffic } from './traffic'
+import { createTraffic, trafficScale } from './traffic'
 import { terminalHousing } from './console'
 
 export async function buildCity(container: HTMLElement, film: boolean, loader: Loader) {
@@ -206,7 +206,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
       }
       if (workload === 3) sim.setKnob('walGArchiveCredentialsValid', false)
     }
-    const elapsed = dt * 0.2
+    const elapsed = dt * trafficScale
     sim.update(elapsed)
     flights.update(elapsed, sim.state)
     water.update(dt, dt)

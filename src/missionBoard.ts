@@ -19,7 +19,7 @@ export function missionBoard(
     <div><small>Night Shift &nbsp; / &nbsp; Dispatch</small><h2 id="heading">Choose mission</h2></div>
     <button type="button" id="closeBoard" aria-label="Back">×</button>
   </div>
-  <div id="campaignList" role="group" aria-label="Campaigns">
+  <div id="campaignList" role="group" aria-label="Missions">
     ${keys.map((k) => `<button data-campaign="${k}" aria-controls="details">${campaigns[k].title}</button>`).join('')}
   </div>
   <div class="levelPicker"></div><div id="details"></div>`
@@ -50,7 +50,7 @@ export function missionBoard(
     if (saved) for (let i = 0; i < saved.index; i++) unlock(key, i)
     const live = paused === key && level === initial
     tabs.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.campaign === key)))
-    const label = live ? 'Resume shift' : saved ? 'Resume campaign' : 'Start campaign'
+    const label = live ? 'Resume shift' : saved ? 'Resume mission' : 'Start mission'
     const info = live
       ? 'Continue the shift you paused.'
       : saved
@@ -58,10 +58,10 @@ export function missionBoard(
         : group.intro
     details.innerHTML = `
     <section class="wholeRun">
-      <div><small>Full campaign &nbsp; / &nbsp; ${group.list.length} missions</small><div>${info}</div></div>
+      <div><small>Full mission &nbsp; / &nbsp; ${group.list.length} incidents</small><div>${info}</div></div>
       <button id="playCampaign" class="primary">${label} <b>❯❯</b></button>
     </section>
-    <div class="singleHead"><small>Single missions</small><span>Separate score · Keeps your checkpoint</span></div>
+    <div class="singleHead"><small>Single incidents</small><span>Separate score · Keeps your checkpoint</span></div>
     <div class="incidentList">
       ${group.list
         .map(

@@ -6,7 +6,7 @@
     <title>Night Shift • PGSimCity</title>
     <meta
       name="description"
-      content="Run a rain-soaked city as the PostgreSQL DBA on call. Upgrade a 50 TiB cluster from 18 to 19, learn new PostgreSQL features and take on three other campaigns."
+      content="Run a rain-soaked city as the PostgreSQL DBA on call. Upgrade a 50 TiB cluster from 18 to 19, learn new PostgreSQL features and take on three other missions."
     />
     <meta name="theme-color" content="#071522" />
     <link rel="icon" href="./icon.svg" />
@@ -203,17 +203,14 @@
       #arrival.failed .kicker {color:#ff9875}
       @media (max-width:950px) {#boarding .tip{display:none}}
       @media (max-aspect-ratio:1/1) {
-        #arrival {--frame:68% 43%}
+        /* Keep the train's destination inside the crop even on tall phones. */
+        #arrival {--frame:max(68%, calc(6vw - 92vh)) 43%}
         #arrival::before {background:linear-gradient(0deg,#020814 2%,#020813ef 16%,#02081640 45%,transparent 66%,#01101f77)}
-        #boarding .identity {top:auto;bottom:25%;transform:none}
-        #boarding .wordmark {font-size:min(23vw,13vh);margin:1.65vh 0 2vh .08em}
-        #boarding .service {font-size:11px}
         #boarding .readout {align-items:start;flex-direction:column;gap:.4em}
         #boarding .loading {width:100%;justify-content:space-between}
         #boarding #activity {padding:0;border:0}
         #boarding .console {bottom:max(5vh,env(safe-area-inset-bottom))}
         #boarding ol { margin-top:24px;font-size:clamp(9px,2.48vw,13px);letter-spacing:0 }
-        #arrival.failed .identity {bottom:32%}
       }
       @media(max-height:540px) {
         #arrival .signature {top:3.8vh;font-size:15px}
@@ -224,6 +221,21 @@
         #boarding .readout {font-size:14px}
         #boarding ol {margin-top:17px;font-size:10px;height:2.6em}
         #arrival.failed .readout {flex-direction:row;align-items:center}
+      }
+      @media(max-aspect-ratio:6/5) {
+        /* BACKEND ROW is painted at 37–40% of the frame. Keep that band
+           empty even when the mission button or a fallback font changes size. */
+        #boarding .identity {top:44%;transform:none}
+        #boarding .service {position:absolute;left:0;bottom:calc(100% + 16vh);white-space:nowrap;font-size:clamp(10px,1.4vh,14px)}
+        #boarding .wordmark {font-size:min(23vw,12.5vh,max(42px,calc(24vh - 87px)));margin:0 0 1.7vh .08em}
+        #earlyPick {margin-top:1.6vh}
+      }
+      @media(max-aspect-ratio:6/5) and (max-height:610px) {
+        #boarding .identity {top:43%}
+        #boarding .wordmark {font-size:10vh;margin-bottom:1vh}
+        #earlyPick {position:relative;left:auto;bottom:auto;font-size:15px;padding:.45em .65em}
+        #boarding .console {bottom:3vh}
+        #boarding ol {margin-top:16px}
       }
       @media(max-height:370px){#arrival .signature {display:none}}
       @media(prefers-reduced-motion:reduce){
@@ -247,7 +259,7 @@
           </div>
           <div class="wordmark">NIGHT <span>SHIFT</span></div>
           <div class="destination"><span>Next stop</span> Backend Row</div>
-          <button type="button" id="earlyPick" aria-haspopup="dialog">Choose mission <b>16 missions →</b></button>
+          <button type="button" id="earlyPick" aria-haspopup="dialog">Choose mission <b>4 missions →</b></button>
         </div>
         <div class="console">
           <div class="readout" role="status" aria-atomic="true">
@@ -296,7 +308,7 @@
       <div class="levelPicker" id="titleLevel"></div>
       <div class="actions">
         <button id="start" class="primary" disabled><span>Loading city</span> <b>❯❯</b></button>
-        <button id="choose" class="secondary" aria-haspopup="dialog">Choose mission <b>16</b></button>
+        <button id="choose" class="secondary" aria-haspopup="dialog">Choose mission <b>4</b></button>
       </div>
       <div class="routes">
         <button id="help">How to play</button>
@@ -304,7 +316,7 @@
         <button id="fresh" hidden>Start over</button>
       </div>
     </main>
-    <aside id="dispatchDock" aria-label="Select a campaign"><div><small>Mission board</small><span>04 lines / 16 missions</span></div><nav aria-label="Browse missions by campaign"></nav></aside>
+    <aside id="dispatchDock" aria-label="Select a mission"><div><small>Mission board</small><span>4 missions · 16 incidents</span></div><nav aria-label="Browse missions"></nav></aside>
     <footer>
       <span><strong>●</strong> &nbsp; 00:00 &nbsp; / &nbsp; BACKEND ROW</span>
       <a href="https://nikolays.github.io/PGSimCity/" target="_blank" rel="noopener">Explore PGSimCity ↗</a>

@@ -1,3 +1,4 @@
+import { renderPass, sampleRate, type Pass } from './flyby'
 import recording from './districts.mp3?url'
 import cues from './cues.json'
 import {
@@ -38,6 +39,18 @@ export function locationAudio(ctx: AudioContext, out: GainNode) {
   let bank: AudioBuffer | undefined
   const score = new CityCues()
   const active = new Set<Playing>()
+  const passes = new Map<string, AudioBuffer>()
+  function engine(pass: Pass, take: number) {
+    const key = pass.kind + take
+    let sample = passes.get(key)
+    if (!sample) {
+      const pcm = renderPass(pass.kind, take)
+      sample = ctx.createBuffer(1, pcm.length, sampleRate)
+      sample.copyToChannel(pcm, 0)
+      passes.set(key, sample)
+    }
+    return sample
+  }
   let last = -Infinity
   let nextAttempt = 0
 
@@ -74,8 +87,18 @@ export function locationAudio(ctx: AudioContext, out: GainNode) {
     const event = score.update(t, ear, sim, ride, fleet)
     const at = ctx.currentTime
     if (event) {
+      const pass = event.flight
+      if (pass) {
+        const take = event.cue === 'pod' ? 0 : 1
+        play(engine(pass, take), Math.max(0, 0.52 - pass.approach * event.rate), 1.48, 1)
+      }
+      // Mechanical latch beneath the motor, using the original district recordings.
+      play(bank, cues[event.cue][0], cues[event.cue][1], pass ? 0.22 : 1)
+    }
+    function play(samples: AudioBuffer, offset: number, duration: number, volume: number) {
+      if (!event) return
       const source = ctx.createBufferSource()
-      source.buffer = bank
+      source.buffer = samples
       source.playbackRate.value = event.rate
       const gain = ctx.createGain()
       const filter = ctx.createBiquadFilter()
@@ -88,7 +111,7 @@ export function locationAudio(ctx: AudioContext, out: GainNode) {
         gain,
         filter,
         place: event.place,
-        level: event.gain * sources[event.place].volume,
+        level: event.gain * sources[event.place].volume * volume,
       }
       active.add(clip)
       source.onended = () => {
@@ -97,7 +120,7 @@ export function locationAudio(ctx: AudioContext, out: GainNode) {
         filter.disconnect()
         gain.disconnect()
       }
-      source.start(at, ...(cues[event.cue] as [number, number]))
+      source.start(at, offset, duration)
     }
     // Distance changes level and clarity, never the left/right balance.
     for (const clip of active) {

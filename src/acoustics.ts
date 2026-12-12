@@ -1,3 +1,4 @@
+import { passingFlight, audibleRadius, type Fleet, type Pass } from './flyby'
 import { ANCHOR, CITY } from '../upstream/src/world/layout'
 import cues from './cues.json'
 import { carriageX, railZ, trainPhase } from './rail'
@@ -11,7 +12,7 @@ export type Activity = {
   autovac: { workers: { active: boolean }[] }
 }
 export type Ride = 'rise' | 'lower'
-export type Fleet = { count: number; locations: readonly { label: string; pos: Ear }[] }
+export type { Fleet }
 type Cue = keyof typeof cues
 type Anchor = readonly [number, number, number]
 type Trigger = 'commit' | 'archive' | 'vacuum' | 'train' | 'station' | 'read' | 'pod' | 'ride'
@@ -173,7 +174,14 @@ export const sources = {
   },
   // The two mobile emitters are sampled at the point of contact. Their
   // short tails continue even as the cab or a query flies out of range.
-  flights: { at: [], radius: 12, clips: ['pod', 'rotor'], volume: 0.3, gap: 7, trigger: 'pod' },
+  flights: {
+    at: [],
+    radius: audibleRadius,
+    clips: ['pod', 'rotor'],
+    volume: 0.55,
+    gap: 3.1,
+    trigger: 'pod',
+  },
   service: { at: [], radius: 1, clips: ['rise', 'lower'], volume: 0.51, gap: 0, trigger: 'ride' },
   archive: {
     at: [ANCHOR.archiver, ANCHOR.archiveStore],
@@ -256,17 +264,6 @@ export function proximity(place: Place, ear: Ear, t: number) {
   return f * f * (3 - 2 * f)
 }
 
-function nearbyFlight(ear: Ear, fleet?: Fleet) {
-  if (!fleet || ear.y < -5) return false
-  for (let i = 0; i < fleet.count; i++) {
-    const { label, pos } = fleet.locations[i]
-    if (label === 'Lock wait') continue
-    if ((pos.x - ear.x) ** 2 + (pos.y - ear.y) ** 2 + (pos.z - ear.z) ** 2 < sources.flights.radius ** 2)
-      return true
-  }
-  return false
-}
-
 export class CityCues {
   private ready = new Map<Place, number>()
   private bags = new Map<Place, Takes<Cue>>()
@@ -302,17 +299,19 @@ export class CityCues {
     const phase = trainPhase(t)
     const pass = Math.floor(phase / Math.PI + 0.5)
     const speed = Math.abs(Math.cos(phase))
+    let passBy: Pass | undefined
     let selected: Place | undefined,
       best = 0
     for (const place of places) {
       const src: Source = sources[place]
       if (t < (this.ready.get(place) ?? 0)) continue
-      if (src.trigger !== 'train' && t < this.next) continue
+      if (src.trigger !== 'train' && src.trigger !== 'pod' && t < this.next) continue
       switch (src.trigger) {
         case 'ride':
           continue
         case 'pod':
-          if (!nearbyFlight(ear, fleet)) continue
+          passBy = passingFlight(ear, fleet)
+          if (!passBy) continue
           break
         case 'read':
           if (!read) continue
@@ -333,10 +332,10 @@ export class CityCues {
           if (!sim.autovac.workers.some((w) => w.active)) continue
           break
       }
-      const near = place === 'flights' ? 0.66 : proximity(place, ear, t)
+      const near = place === 'flights' ? passBy!.near + 0.22 : proximity(place, ear, t)
       if (near < 0.18) continue
       const weight =
-        near + (src.trigger === 'train' ? 2 : src.trigger === 'pod' ? 0.12 : src.trigger ? 1 : 0)
+        near + (src.trigger === 'train' ? 2 : src.trigger === 'pod' ? 0.52 : src.trigger ? 1 : 0)
       if (weight > best) {
         selected = place
         best = weight
@@ -354,11 +353,20 @@ export class CityCues {
     const gain = 0.9 + this.random() * 0.18
     const duration = cues[cue][1] / rate
     this.ready.set(selected, t + duration + src.gap * (0.82 + this.random() * 0.48))
+    if (selected === 'flights' && passBy) {
+      return {
+        place: selected,
+        cue,
+        rate: rate * passBy.pitch,
+        gain: gain * (0.24 + 0.83 * passBy.near),
+        flight: passBy,
+      }
+    }
     if (selected === 'rail') {
       this.lastTrain = pass
       this.next = Math.max(this.next, t + 2)
     } else {
-      this.local = selected === 'flights' ? undefined : selected
+      this.local = selected
       this.next = t + duration + 1.2 + this.random() * 1.6
     }
     return { place: selected, cue, rate, gain }

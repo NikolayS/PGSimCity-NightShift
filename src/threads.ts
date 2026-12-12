@@ -384,7 +384,7 @@ export const streetTips = [
   ],
   [
     'Can I try one incident on its own?',
-    'Open the mission board from pause. You can try just one case, even the last one. Your campaign checkpoint stays where you left it.',
+    'Open the mission board from pause. You can try just one case, even the last one. Your mission checkpoint stays where you left it.',
   ],
   [
     'What’s that printer keeping track of?',
