@@ -1,0 +1,548 @@
+import * as T from 'three'
+import { makeStreet, elephant, offices, sign, texture, surface, random as rand } from './materials'
+import { clearance, sampleOutline } from '../upstream/src/world/slonik'
+import { CITY, backendX, backendPid, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
+import { N_BACKEND_SLOTS } from '../upstream/src/core/types'
+import type { CollisionWorld } from '../upstream/src/engine/collision'
+import { cases } from './shift'
+const pi = Math.PI,
+  half = pi / 2
+const metal = 0x526071,
+  dark = 0x1d2734,
+  concrete = 0x617182,
+  ice = 0x6cdaff,
+  gold = 0xff9c3d
+const glow = (color: number, power = 1) => new T.Color(color).multiplyScalar(power)
+
+class Batch {
+  base = new T.Matrix4()
+  items: { matrix: T.Matrix4; color: T.Color }[] = []
+  frame(x = 0, z = 0, face = 0) {
+    this.base.makeRotationY(face * half).setPosition(x, 0, z)
+  }
+  box(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+    power = 0,
+    angle = 0,
+  ) {
+    const mat = new T.Matrix4()
+      .makeRotationZ(angle)
+      .scale(new T.Vector3(w, h, d))
+      .setPosition(x, y, z)
+    const c = glow(color, power || 1)
+    // Non-emitting surfaces are encoded with a negative red channel for the building shader.
+    if (!power) c.r = -c.r - 0.001
+    this.items.push({ matrix: mat.premultiply(this.base), color: c })
+  }
+  finish(parent: T.Object3D, mat: T.Material) {
+    const mesh = new T.InstancedMesh(new T.BoxGeometry(), mat, this.items.length)
+    this.items.forEach((v, i) => {
+      mesh.setMatrixAt(i, v.matrix)
+      mesh.setColorAt(i, v.color)
+    })
+    parent.add(mesh)
+    this.items.length = 0
+    return mesh
+  }
+}
+
+function detailMaterial(paving: T.Texture, light: T.Texture) {
+  return new T.ShaderMaterial({
+    uniforms: { concrete: { value: paving }, lightGrid: { value: light } },
+    vertexShader: `
+      varying vec3 albedo, pos, norm;
+      void main(){
+        mat4 m=modelMatrix*instanceMatrix;
+        albedo=instanceColor;
+        pos=(m*vec4(position,1.)).xyz;
+        norm=normalize(mat3(m)*normal);
+        gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+      }`,
+    fragmentShader: `
+      uniform sampler2D concrete,lightGrid;
+      varying vec3 albedo, pos, norm;
+      void main(){
+        vec3 c=albedo;
+        float d=distance(cameraPosition,pos);
+        if(c.r<0.){
+          c.r=-c.r-.001;
+          vec2 uv=abs(norm.y)>.5?pos.xz:vec2(abs(norm.x)>.5?pos.z:pos.x,pos.y);
+          vec3 grain=texture2D(concrete,uv*.195).rgb;
+          vec3 l=texture2D(lightGrid,pos.xz/1200.+.5).rgb;
+          float sky=.55+dot(norm,vec3(.13,.31,.08));
+          vec3 ambient=vec3(.16,.29,.46)*sky;
+          float ao=.46+.54*smoothstep(0.,1.,pos.y);
+          float rim=pow(1.-abs(dot(norm,normalize(cameraPosition-pos))),4.);
+          c*=ao*(ambient+l*1.35*exp(-abs(pos.y-2.)*.19))*(.36+grain*3.);
+          c+=rim*vec3(.03,.07,.11)*sky;
+        }
+        float fog=1.-exp(-.000005*d*d);
+        gl_FragColor=vec4(mix(c,vec3(.013,.039,.095),fog),1.);
+      }`,
+  })
+}
+
+// The same city slab, including the island outline and the central cutout, catches the reflections.
+export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: CollisionWorld) {
+  const plate = ground.getObjectByName('ground.plate') as T.Mesh
+  const loader = new T.TextureLoader()
+  const [road, normal, stone, dusk] = await Promise.all(
+    ['asphalt', 'asphalt-normal', 'concrete', 'dusk'].map((f) => loader.loadAsync('./' + f + '.jpg')),
+  )
+  road.colorSpace = stone.colorSpace = dusk.colorSpace = T.SRGBColorSpace
+  for (const t of [road, normal, stone]) {
+    t.wrapS = t.wrapT = T.RepeatWrapping
+    t.anisotropy = 4
+  }
+  const sky = new T.Mesh(
+    new T.SphereGeometry(1510, 48, 32),
+    new T.MeshBasicMaterial({ map: dusk, color: 0x4876a2, fog: false, side: T.BackSide }),
+  )
+  scene.add(sky)
+  const lamps = surface(2048, 2048)
+  lamps.translate(1024, 1024)
+  lamps.scale(2048 / 1200, -2048 / 1200)
+  lamps.globalCompositeOperation = 'lighter'
+  function spill(x: number, z: number, r: number, col: number, intensity = 1) {
+    const c = '#' + col.toString(16).padStart(6, '0')
+    const g = lamps.createRadialGradient(x, z, 0, x, z, r)
+    g.addColorStop(0, c)
+    g.addColorStop(0.35, c + '7a')
+    g.addColorStop(1, c + '00')
+    lamps.fillStyle = g
+    lamps.globalAlpha = intensity
+    lamps.fillRect(x - r, z - r, 2 * r, 2 * r)
+  }
+  const light = texture(lamps)
+  const detail = detailMaterial(stone, light)
+  const { plane: street, clock } = makeStreet(plate.geometry, road, normal, stone, light)
+  street.position.y = 0.012
+  street.renderOrder = -10
+  street.frustumCulled = false
+  scene.add(street)
+  // Share a single planar reflection across the elevated district aprons.
+  // Bake their transforms into the same frame as ground.plate.
+  const aprons = new T.Group()
+  for (const zone of ground.children) {
+    if (!(zone instanceof T.Mesh) || !zone.name.startsWith('ground.zone.') || zone.name.endsWith('shmem'))
+      continue
+    const geometry = zone.geometry
+      .clone()
+      .scale(zone.scale.x, zone.scale.y, 1)
+      .translate(zone.position.x, -zone.position.z, zone.position.y - 0.012)
+    const apron = new T.Mesh(geometry, street.material)
+    apron.rotation.x = -half
+    apron.position.y = 0.012
+    aprons.add(apron)
+  }
+  scene.add(aprons)
+  const reflect = street.onBeforeRender.bind(street)
+  const fallback = (street.material as T.ShaderMaterial).uniforms.fallback
+  street.onBeforeRender = (...args) => {
+    if (fallback.value) return
+    aprons.visible = false
+    reflect(...args)
+    aprons.visible = true
+  }
+  const b = new Batch()
+  const box = b.box.bind(b)
+  const unit = new T.PlaneGeometry()
+  const graphics = new Map<string, T.MeshBasicMaterial>()
+  function poster(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    face: number,
+    id: string,
+    create: () => T.Texture,
+    power = 1,
+  ) {
+    if (!graphics.has(id))
+      graphics.set(id, new T.MeshBasicMaterial({ map: create(), color: glow(0xffffff, power) }))
+    const mesh = new T.Mesh(unit, graphics.get(id))
+    mesh.position.set(x, y, z)
+    mesh.scale.set(w, h, 1)
+    mesh.rotation.y = face * half
+    scene.add(mesh)
+    return mesh
+  }
+  const panes = [offices(0), offices(1), offices(2)]
+  const glass = new T.BoxGeometry()
+  // Set a constant floor height on towers with different footprints.
+  const towerMat = new T.ShaderMaterial({
+    uniforms: { a: { value: panes[0] }, b: { value: panes[1] }, c: { value: panes[2] } },
+    vertexShader: `
+      varying vec2 u;
+      varying vec3 spec,world;
+      void main(){
+        spec=instanceColor;
+        vec3 bounds=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        u=uv*vec2(abs(normal.x)>.5?bounds.z:bounds.x,bounds.y)/vec2(23.,47.);
+        world=(instanceMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 u;
+      varying vec3 spec,world;
+      uniform sampler2D a,b,c;
+      void main(){
+        vec2 uv=fract(u+spec.g);
+        vec3 v=spec.r<.5?texture2D(a,uv).rgb:(spec.r<1.5?texture2D(b,uv).rgb:texture2D(c,uv).rgb);
+        float d=distance(world,cameraPosition);
+        v=v*spec.b*vec3(.76,.91,1.)+vec3(.001,.004,.009);
+        v+=vec3(.022,.067,.116)*pow(1.-abs(dot(normalize(cross(dFdx(world),dFdy(world))),normalize(world-cameraPosition))),5.);
+        gl_FragColor=vec4(mix(v,vec3(.013,.039,.095),1.-exp(-.000004*d*d)),1.);
+      }`,
+  })
+  const towers = new T.InstancedMesh(glass, towerMat, 900)
+  towers.count = 0
+  scene.add(towers)
+  function tower(x: number, z: number, y: number, w: number, d: number, h: number, style: number) {
+    const i = towers.count++
+    towers.setMatrixAt(i, new T.Matrix4().makeScale(w, h, d).setPosition(x, y + h / 2, z))
+    towers.setColorAt(i, new T.Color(style, rand(), 0.5 + rand() * 1.15))
+    b.frame(x, z)
+    box(0, y + h, 0, w + 0.25, 0.65, d + 0.25, metal)
+    box(0, y + h + 0.8, 0, w * 0.65, 1.5, d * 0.65, dark)
+    box(0, y + h + 3, 0, 0.16, 7, 0.16, metal)
+    box(0, y + h + 6.6, 0, 0.22, 0.24, 0.22, 0xff2610, 5)
+    if (Math.abs(x) + Math.abs(z) > 310) return
+    for (let j = -1; j <= 1; j += 2)
+      for (let k = -1; k <= 1; k += 2) {
+        box((j * w) / 2, y + h / 2, (k * d) / 2, 0.48, h, 0.48, metal)
+        if (style === 1) box(j * (w / 2 + 0.25), y + h / 2, (k * d) / 2, 0.054, h, 0.16, ice, 1.8)
+      }
+    for (let f = 6; f < h; f += 12) box(0, y + f, 0, w + 0.12, 0.36, d + 0.12, dark)
+  }
+  function bay(col: number) {
+    const c = surface(512, 512)
+    c.fillStyle = '#081626'
+    c.fillRect(0, 0, 512, 512)
+    const hue = '#' + col.toString(16).padStart(6, '0')
+    const g = c.createLinearGradient(0, 0, 0, 512)
+    g.addColorStop(0, hue)
+    g.addColorStop(0.45, '#05182b')
+    g.addColorStop(1, hue + '7b')
+    c.fillStyle = g
+    c.globalAlpha = 0.64
+    c.fillRect(0, 0, 512, 512)
+    c.globalAlpha = 1
+    for (let x = 8; x < 512; x += 95) {
+      c.fillStyle = '#02070c'
+      c.fillRect(x, 112, 82, 306)
+      for (let y = 119; y < 410; y += 14) {
+        c.fillStyle = '#18232e'
+        c.fillRect(x + 3, y, 76, 10)
+        c.fillStyle = rand() > 0.5 ? hue : '#ddffff'
+        for (let l = 0; l < 4; l++) if (rand() > 0.46) c.fillRect(x + 8 + l * 7, y + 4, 4, 3)
+      }
+    }
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = '#a2f7ff77'
+      c.fillRect(i * 94, 52, 64, 7)
+      c.fillStyle = '#fff1'
+      c.fillRect(rand() * 512, 0, rand() * 40, 512)
+    }
+    return texture(c)
+  }
+  const lampHalo = surface(128, 128)
+  const grad = lampHalo.createRadialGradient(64, 64, 0, 64, 64, 64)
+  grad.addColorStop(0, '#ffffffff')
+  grad.addColorStop(0.08, '#ffffff83')
+  grad.addColorStop(0.3, '#ffffff28')
+  grad.addColorStop(1, '#ffffff00')
+  lampHalo.fillStyle = grad
+  lampHalo.fillRect(0, 0, 128, 128)
+  const haloTexture = texture(lampHalo)
+  function halo(x: number, y: number, z: number, color: number, size: number) {
+    const m = new T.SpriteMaterial({
+      map: haloTexture,
+      color,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.46,
+    })
+    const s = new T.Sprite(m)
+    s.position.set(x, y, z)
+    s.scale.setScalar(size)
+    scene.add(s)
+  }
+
+  // All original buildings remain. Infill only on vacant land outside district
+  // footprints, the southern replica, the postmaster, and the client corridor.
+  const ring = sampleOutline(24)
+  const districts = Object.entries(DISTRICT_BOUNDS).filter(([id]) => id !== 'world')
+  const limits = collision.debugMesh()
+  const line = limits.geometry.getAttribute('position').array
+  const free = (x: number, z: number) => {
+    if (
+      clearance(ring, x, z) < 23 ||
+      (Math.abs(x) < 52 && z < -160) ||
+      (x < 0 && x > -235 && z > 155 && z < 365)
+    )
+      return false
+    for (const [, bounds] of districts)
+      if (x >= bounds.x[0] - 20 && x <= bounds.x[1] + 20 && z >= bounds.z[0] - 20 && z <= bounds.z[1] + 20)
+        return false
+    for (let i = 0; i < line.length; i += 72)
+      if (
+        line[i + 25] > 0.8 &&
+        x > line[i] - 16 &&
+        x < line[i + 3] + 16 &&
+        z > line[i + 2] - 16 &&
+        z < line[i + 11] + 16
+      )
+        return false
+    return true
+  }
+  function footprint(x: number, z: number, w: number, d: number, h: number) {
+    collision.addBox(
+      new T.Box3(new T.Vector3(x - w / 2, 0, z - d / 2), new T.Vector3(x + w / 2, h, z + d / 2)),
+      'metal',
+    )
+  }
+  const shades = ['#51d9ff', '#ffbb64', '#ff5e99', '#51ede4', '#fe7350', '#adacff']
+  for (let x = -460; x < 595; x += 36)
+    for (let z = -565; z < 565; z += 36) {
+      if (!free(x, z) || rand() < 0.15) continue
+      const w = 17 + rand() * 10,
+        d = 17 + rand() * 10,
+        h = 18 + rand() ** 2 * 110,
+        style = Math.floor(rand() * 3)
+      tower(x, z, 0, w, d, h, style)
+      footprint(x, z, w, d, h)
+      const hue = shades[Math.floor(rand() * 6)]
+      const col = parseInt(hue.slice(1), 16)
+      box(0, 5, 0, w + 0.8, 0.12, d + 0.8, col, 2)
+      if (h > 80) box(0, h - 2, 0, w + 0.2, 0.27, d + 0.2, col, 1.3)
+      spill(x, z, 24, col, 0.88)
+    }
+  limits.geometry.dispose()
+
+  // Two pairs of neon service arcades mark the approach to Backend Row.
+  function arcade(X: number, Z: number, f: number, num: number, title: string) {
+    b.frame(X, Z, f)
+    const sin = Math.round(Math.sin(f * half)),
+      cos = Math.round(Math.cos(f * half))
+    const color = parseInt(shades[num].slice(1), 16)
+    const x = X - 10 * sin,
+      z = Z - 10 * cos
+    box(0, 3.7, -10, 28, 7.4, 20, dark)
+    footprint(x, z, cos ? 28 : 20, cos ? 20 : 28, 68)
+    tower(x, z, 7.2, cos ? 27 : 19, cos ? 19 : 27, 23 + rand() * 44, num % 3)
+    b.frame(X, Z, f)
+    function board(
+      px: number,
+      y: number,
+      pz: number,
+      w: number,
+      h: number,
+      id: string,
+      make: () => T.Texture,
+      power = 1,
+    ) {
+      poster(X + px * cos + pz * sin, y, Z + pz * cos - px * sin, w, h, f, id, make, power)
+    }
+    // Recessed shopfronts, beams, rain canopies, drain pipes and service shutters.
+    for (let k = -12; k <= 12; k += 4) {
+      box(k, 2.04, 0.075, 3.9, 4.08, 0.14, 0x101b27)
+      board(k, 2.07, 0.16, 3.82, 3.74, 'bay' + num, () => bay(color), 1.27)
+      for (const u of [-1.94, 0, 1.94]) box(k + u, 2, 0.22, 0.09, 4, 0.1, dark)
+      box(k, 3.13, 0.23, 4, 0.088, 0.13, metal)
+      box(k, 0.17, 0.25, 4, 0.34, 0.27, dark)
+      box(k, 3.78, 0.4, 3.36, 0.044, 0.07, color, 1.95)
+      if (k % 8 === 0) {
+        box(k, 2.03, 0.43, 0.5, 4.06, 0.66, concrete)
+        box(k, 2.25, 0.78, 0.083, 3.48, 0.03, color, 1.65)
+        box(k, 4.16, 0.97, 0.07, 0.28, 2.05, metal)
+        spill(X + k * cos + sin * 1.4, Z - k * sin + cos * 1.4, 6, color, 0.78)
+      }
+    }
+    box(0, 4.18, 0.95, 28, 0.36, 2.02, dark)
+    box(0, 4.21, 1.985, 28, 0.078, 0.045, color, 2.5)
+    box(0, 5.46, 0.31, 26, 1.78, 0.31, metal)
+
+    board(0, 5.45, 0.48, 15, 1.73, title, () => sign(title, 8.65, shades[num]), 1.3)
+    for (let side of [-1, 1])
+      for (let i = 0; i < 7; i++) box(side * 10.24, 4.81 + i * 0.206, 0.5, 4.84, 0.093, 0.12, dark)
+    board(
+      0,
+      12,
+      0.05,
+      11,
+      8,
+      'bill' + num,
+      () =>
+        num === 0
+          ? elephant()
+          : sign(
+              ['PG', '24H', 'VACUUM', 'WAL', 'DBA', 'COMMIT'][num],
+              1.38,
+              shades[num],
+              '#061120',
+              'PGSIMCITY  /  NIGHT LINE',
+            ),
+      2.35,
+    )
+  }
+  arcade(-9, -177, 1, 0, 'POSTGRESQL')
+  arcade(9, -177, -1, 2, 'MAINTENANCE')
+  arcade(-45, -167, 0, 3, 'REPLICATION')
+  arcade(45, -167, 0, 1, 'NIGHT EXPRESS')
+  arcade(-77, -167, 0, 4, 'WAL ARCHIVE')
+  arcade(77, -167, 0, 5, 'QUERY LAB')
+
+  // Front signs use the same PID mapping as the simulation and diagnostic console.
+  const boards: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>[] = []
+  for (let i = 0; i < N_BACKEND_SLOTS; i++) {
+    const x = backendX(i),
+      z = CITY.backend.z - 5.65
+    b.frame(x, z, 2)
+    box(0, 6, 0, 9, 2.25, 0.45, dark)
+    box(0, 4.84, 0.07, 9, 0.065, 0.48, ice, 1.6)
+    const label = poster(
+      x,
+      6,
+      z - 0.25,
+      8.7,
+      2,
+      2,
+      'pid' + i,
+      () => sign('PID ' + backendPid(i), 4.35, '#8cf3ff'),
+      0.95,
+    )
+    boards.push(label)
+    for (const k of [-2, 2]) {
+      poster(x + k, 2.66, z - 0.24, 3.92, 4, 2, 'data' + (i % 2), () => bay(i % 2 ? ice : gold), 1.34)
+      box(k + 2, 2.66, 0.26, 0.16, 4, 0.17, metal)
+    }
+    spill(x, z - 3, 10, i % 2 ? ice : gold, 0.92)
+  }
+  b.frame()
+  // Canopy above the access console.
+  box(0, 6.85, -144.5, 18.2, 2.9, 0.48, dark)
+  for (const side of [-1, 1]) {
+    box(side * 8.84, 3.82, -144.5, 0.31, 7.65, 0.48, metal)
+    footprint(side * 8.84, -144.5, 0.31, 0.48, 7.65)
+    box(side * 8.84, 3.82, -144.78, 0.09, 7.65, 0.055, gold, 2)
+  }
+  poster(0, 6.85, -144.75, 17.72, 2.6, 2, 'BK', () => sign('BACKEND ROW', 6.81, '#ffba55'), 1.3)
+  for (const q of cases) {
+    spill(q.x, q.z, 10, gold, 0.96)
+    halo(q.x, 2.7, q.z, gold, 2.4)
+  }
+  function lamp(x: number, z: number, f: number, warm: boolean) {
+    b.frame(x, z, f)
+    footprint(x, z, 0.27, 0.27, 5.5)
+    const color = warm ? 0xffb270 : 0xa5e8ff
+    const lx = x + Math.sin(f * half) * 1.74,
+      lz = z + Math.cos(f * half) * 1.74
+
+    box(0, 2.73, 0, 0.118, 5.46, 0.118, metal)
+    box(0, 0.45, 0, 0.28, 0.9, 0.28, dark)
+    box(0, 5.46, 0.81, 0.102, 0.09, 1.79, metal)
+    box(0, 5.42, 1.74, 0.51, 0.155, 1.01, dark)
+    box(0, 5.33, 1.74, 0.41, 0.054, 0.91, color, 2.4)
+
+    halo(lx, 5.24, lz, color, 5.8)
+    spill(lx, lz, 11, color, 0.95)
+  }
+  for (const side of [-1, 1]) {
+    for (let x = -114; x <= 114; x += 19) lamp(x + 3, -158 + side * 6, 1 - side, side === 1)
+    for (let z = -83; z < 115; z += 18) {
+      if (Math.abs(z + 11) < 11 || Math.abs(z - 26) < 11) continue
+      lamp(side * 130, z, -side, side < 0)
+    }
+    for (let x = -110; x < 117; x += 19) lamp(x, 124 + side * 6, 1 - side, side < 0)
+  }
+  // Overhead rail and utility lines leave the crossings clear at street level.
+  b.frame()
+  for (const z of [-159]) {
+    box(0, 7.16, z, 245, 0.48, 4.58, concrete)
+    for (const s of [-1, 1]) {
+      box(0, 7.16, z + s * 2.34, 245, 0.87, 0.16, dark)
+      box(0, 7.23, z + s * 2.44, 245, 0.066, 0.055, ice, 2.1)
+      box(0, 7.98, z + s * 2.1, 245, 0.064, 0.073, metal)
+      for (let j = -82; j <= 82; j += 2) box(j, 7.6, z + s * 2.1, 0.055, 0.8, 0.055, metal)
+    }
+    for (let j = -80; j <= 80; j += 16) {
+      if (j === 0) continue
+      footprint(j, z, 0.79, 1.48, 6.88)
+      box(j, 3.44, z, 0.79, 6.88, 1.48, concrete)
+      box(j, 6.46, z, 1.29, 0.74, 4.39, dark)
+      box(j, 3.45, z, 0.85, 0.25, 1.51, gold, 1.81)
+      box(j - 3, 6.83, z, 0.49, 0.08, 2.3, ice, 3)
+      spill(j - 3, z, 5, ice, 0.7)
+    }
+  }
+  const rail = new T.Group()
+  scene.add(rail)
+  const train = new Batch(),
+    trainBox = train.box.bind(train)
+  for (let j = -2; j <= 2; j++) {
+    train.frame(j * 12.3, 0)
+    trainBox(0, 8.98, 0, 12, 2.59, 2.68, 0xd8e7ee)
+    trainBox(0, 10.35, 0, 11.79, 0.26, 2.43, metal)
+    trainBox(0, 8.37, 0, 12.02, 0.18, 2.76, gold, 2)
+    trainBox(0, 9.32, 0, 12.04, 1.28, 2.76, dark)
+    for (let k = -5; k <= 5; k++) {
+      trainBox(k, 9.37, 0, 0.8, 0.88, 2.8, rand() > 0.33 ? 0xffcd84 : 0xe5edf5, 1.42)
+      trainBox(k, 9.06, 0, 0.76, 0.22, 2.82, metal)
+    }
+  }
+  train.finish(rail, detail)
+
+  rail.position.z = -159
+  b.finish(scene, detail)
+  light.needsUpdate = true
+  const rainGeo = new T.BufferGeometry()
+  const coords: number[] = []
+  for (let i = 0; i < 6600; i++) {
+    const x = rand() * 40 - 20,
+      y = rand() * 22,
+      z = rand() * 40 - 20,
+      l = 0.07 + rand() * 0.22
+    coords.push(x, y, z, x + l * 0.09, y - l, z)
+  }
+  rainGeo.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
+  const rainMat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { time: { value: 0 } },
+    vertexShader: `
+      uniform float time;
+      varying float alpha;
+      void main(){
+        vec3 p=position;
+        p.xz=mod(p.xz-cameraPosition.xz+20.+vec2(time*1.3,0.),40.)-20.;
+        p.y=mod(p.y-time*15.,22.)-2.;
+        alpha=.105*smoothstep(0.,2.,length(p.xz))*(1.-smoothstep(5.,19.,length(p.xz)));
+        gl_Position=projectionMatrix*viewMatrix*vec4(p+cameraPosition,1.);
+      }`,
+    fragmentShader: 'varying float alpha; void main(){gl_FragColor=vec4(.35,.68,1.,alpha);}',
+  })
+  const rain = new T.LineSegments(rainGeo, rainMat)
+  rain.frustumCulled = false
+  scene.add(rain)
+
+  const original = boards.map((q) => q.material.color.clone())
+  return (t: number, low: boolean, holder: number) => {
+    rainMat.uniforms.time.value = clock.value = t
+    rail.position.x = Math.sin(t * 0.187) * 88
+    boards.forEach((q, i) =>
+      q.material.color.copy(original[i]).multiplyScalar(i === holder ? 2.5 + Math.sin(t * 6) : 1),
+    )
+    fallback.value = low
+    rain.visible = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
+}

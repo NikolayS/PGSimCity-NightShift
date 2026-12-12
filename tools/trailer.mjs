@@ -3,6 +3,10 @@ import { writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 function setup() {
   const { cameraPose, player, shift, city, setMode, play, at, terminal, choose } = window.studio
+  // Sampling at 24 fps is a creative choice. Keep adaptive resolution out of offline capture.
+  city.gfx.setQuality('ultra')
+  const draw = city.gfx.render
+  city.gfx.render = (dt) => draw(dt, 1 / 60)
   const style = document.createElement('style')
   style.textContent = `
     *{transition:none!important}
@@ -14,7 +18,7 @@ function setup() {
     #copy p{font:500 27px var(--mono);letter-spacing:1px;margin:38px 0 0}
     #fade{position:fixed;inset:0;background:#020509;z-index:12;pointer-events:none}
     #scrim{position:fixed;inset:0;z-index:6;background:linear-gradient(0deg,#020b18c9,transparent 65%),linear-gradient(90deg,#020a16c7,transparent 80%)}
-    #panel{zoom:1.31} #panel .option.hot{border-color:var(--amber);background:#514023}
+    #panel{zoom:1.21} #panel .option.hot{border-color:var(--amber);background:#514023}
     #task,#clock,body[data-mode=play] header{top:9vh}#map,#keys{bottom:10vh}
     #brief{display:none}
     #hud{font-size:24px}#task,#keys,#clock,#meters,#use{zoom:1.3}
@@ -32,7 +36,6 @@ function setup() {
     shade = document.getElementById('scrim'),
     veil = document.getElementById('fade')
   const clamp = (x) => Math.min(1, Math.max(x, 0))
-  const ease = (x) => x * x * (3 - 2 * x)
   let last = -1
   window.shot = (frame) => {
     const t = frame / 24
@@ -49,78 +52,99 @@ function setup() {
       cameraPose(x, y, z, yaw, pitch, fov, roll)
       city.render(time, shift.count)
     }
+    const look = (x, y, z, a, b, c, fov = 60, bank = 0) =>
+      view(x, y, z, Math.atan2(x - a, z - c), Math.atan2(b - y, Math.hypot(x - a, z - c)), fov, bank)
     if (t < 4) {
       const u = t / 4
-      view(
-        -2 + u * 1.75,
-        11 - 7.93 * ease(u),
-        42 - u * 8,
-        0.018 - u * 0.11,
-        -0.15 + u * 0.22,
-        52 + u * 6,
-        0.016 * (1 - u),
-        t + 0.3,
-      )
-      title(0.36, 3.94, 'PGSIMCITY   /   00:00', 'MIDNIGHT.<br><em>YOU’RE ON CALL.</em>')
+      look(1.2 - u * 2.6, 1.29 + 0.58 * u, -178 + u * 9, -9 + u * 3, 6.2, -149, 61, 0.012 * (1 - u))
+      title(0.35, 3.93, 'PGSIMCITY   /   00:00', 'MIDNIGHT.<br><em>YOU’RE ON CALL.</em>')
       fade = Math.max(0, 1 - t * 1.9)
     } else if (t < 7) {
       const u = (t - 4) / 3
-      view(-2.25 + u * 1.3, 0.47 + u * 0.42, 33.7 - u * 7.3, -0.014 - u * 0.169, 0.124, 63, -0.032)
-      title(4.05, 6.95, 'DISPATCH   /   18 WAITING', 'CHECKOUT<br><em>JUST FROZE.</em>')
+      look(73 - u * 34, 58 - u * 16, -72 - u * 16, -4, 18, -132, 60, -0.033)
+      title(4.05, 6.96, 'DISPATCH   /   BACKEND ROW', 'CHECKOUT<br><em>JUST FROZE.</em>')
     } else if (t < 11) {
       if (last < 7) play()
       const u = (t - 7) / 4
       Object.assign(player, {
-        x: 6.04 * ease(clamp((u - 0.38) * 1.62)),
-        z: 38 - u * 22.33,
-        yaw: -0.12 - 1.51 * Math.pow(u, 3),
-        pitch: 0.06 - 0.155 * u,
-        stride: t * 15,
+        x: 0,
+        z: -172 + 20.4 * u,
+        yaw: Math.PI,
+        pitch: 0.165 - u * 0.213,
+        stride: t * 11,
       })
       shift.seconds = t - 7
       at(t)
-    } else if (t < 17) {
+    } else if (t < 13.25) {
       if (last < 11) {
-        Object.assign(player, { x: 6.04, z: 15.67, yaw: -1.64, pitch: -0.092 })
+        Object.assign(player, { x: 0, z: -151.6, yaw: Math.PI, pitch: -0.048 })
         at(t)
         terminal()
       }
-      if (t >= 13.25 && last < 13.25) choose(1)
-      if (t >= 15.5 && last < 15.5) choose(2)
-      const buttons = document.querySelectorAll('.option')
-      if (t > 12.49 && t < 13.25) buttons[1].classList.add('hot')
-      if (t > 14.91 && t < 15.5) buttons[2].classList.add('hot')
-      document.getElementById('panel').style.transform = 'scale(' + (1 + (t - 11) * 0.012) + ')'
+      if (t > 12.45) document.querySelectorAll('.option')[1].classList.add('hot')
+    } else if (t < 15.5) {
+      if (last < 13.25) choose(1)
+      const u = (t - 13.25) / 2.25
+      Object.assign(player, {
+        x: -81 - u * 28.3,
+        z: -141.7,
+        yaw: Math.PI / 2 + 0.11 + 0.38 * u ** 6,
+        pitch: 0.07 - 0.12 * u,
+        stride: t * 14,
+        floor: 0.6,
+      })
+      shift.seconds = t - 2
+      at(t)
+    } else if (t < 17.85) {
+      if (last < 15.5) {
+        Object.assign(player, { x: -109.6, z: -141.5, yaw: 2.1, pitch: -0.085 })
+        at(t)
+        terminal()
+      }
+      if (t > 16 && t < 16.78) document.querySelectorAll('.option')[2].classList.add('hot')
+      if (t >= 16.78 && last < 16.78) choose(2)
     } else if (t < 20) {
-      const u = (t - 17) / 3
-      view(-12 - u * 14, 1.19 + u * 1.75, 4.65, 0.81 - 0.944 * u, 0.179 + u * 0.25, 63, 0.027)
-      title(17, 19.94, 'MAINTENANCE   /   620K HELD', 'RELEASE THE<br><em>OLD SNAPSHOT.</em>')
-    } else if (t < 22) {
-      const u = (t - 20) / 2
-      view(-51 + u * 3.7, 2.6 - u * 0.9, -15 - u * 12, -0.73 - u * 0.77, 0.205, 68, -0.025)
+      const u = (t - 17.85) / 2.15
+      if (last < 17.85) shift.advance()
+      look(-158 + u * 7, 10 + u * 13, -35 + u * 13, -195, 9, 0, 65, 0.023)
+      title(17.85, 19.94, 'MAINTENANCE   /   VACUUM', 'RELEASE THE<br><em>OLD SNAPSHOT.</em>')
+    } else if (t < 22.3) {
+      if (last < 20) {
+        shift.observe()
+        shift.respond(0)
+        shift.respond(1)
+        shift.advance()
+        Object.assign(player, { x: 6, z: -109, yaw: -1, pitch: -0.055, floor: 0 })
+        play()
+        at(t)
+        terminal()
+        choose(2)
+        document.querySelectorAll('[data-budget]')[1].click()
+      }
+      if (t > 21.12 && last <= 21.12) document.querySelectorAll('[data-budget]')[2].click()
     } else if (t < 24.5) {
-      const u = (t - 22) / 2.5
-      view(6 + u * 12, 1.31 + u * 1.35, -52.9, -2.36 - u * 0.86, 0.12 + u * 0.14, 66)
-      title(22, 24.49, 'ARCHIVE   /   93% FULL', 'SAVE THE <em>WAL.</em>')
+      const u = (t - 22.3) / 2.2
+      if (last < 22.3) {
+        shift.respond(0)
+        shift.advance()
+      }
+      look(169 + u * 11, 28 - u * 10, -82 + u * 25, 213, 8, -35, 63, -0.026)
+      title(22.3, 24.47, 'ARCHIVE   /   RETRY FAILED', 'SAVE THE <em>WAL.</em>')
     } else if (t < 26) {
       const u = (t - 24.5) / 1.5
-      view(48.45 - u * 1.1, 1.68 + 0.04 * Math.sin(t * 22), 9 + u * 13, 2.75 - u * 1.02, 0.12, 74, -0.021)
+      if (last < 24.5) {
+        shift.respond(1)
+        shift.respond(2)
+        shift.advance()
+      }
+      look(-77 - u * 27, 21 - u * 7, 165 + u * 7, -112, 11, 231, 66, 0.026)
     } else if (t < 28) {
       const u = (t - 26) / 2
-      view(
-        1.64 - u * 3.28,
-        2.14 + u * 3.18,
-        21 - u * 13,
-        -0.21 + u * 0.28,
-        0.356 - u * 0.33,
-        62 + u * 8,
-        0.018,
-        t - 25,
-      )
+      look(152 - u * 46, 124 - u * 38, 213 - u * 70, 0, 2, -21, 58, 0.013)
       fade = clamp((t - 27.62) * 2.68)
     } else {
       const u = (t - 28) / 5
-      view(-2.1 + 0.64 * u, 1.52, 40 - u * 2.3, 0.079, 0.134, 57, 0, u * 5 + 0.28)
+      look(1.5 + 1.25 * u, 1.61, -176 + 5 * u, -11, 6.8, -145, 61)
       title(
         28,
         33.5,
@@ -150,7 +174,7 @@ export async function runSequence({ send, output, logs }) {
   await ev('(' + setup.toString() + ')()')
   const check = output.includes('proof')
   const frames = check
-    ? [55, 130, 190, 247, 264, 306, 351, 384, 448, 502, 551, 610, 639, 712]
+    ? [55, 130, 190, 247, 264, 306, 351, 384, 411, 448, 513, 551, 610, 639, 712]
     : Array.from({ length: 792 }, (_, i) => i)
   for (const i of frames) {
     await ev('window.shot(' + i + ')')

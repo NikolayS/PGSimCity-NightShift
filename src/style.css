@@ -713,3 +713,77 @@ dd {
     padding: 10px;
   }
 }
+#map {
+  pointer-events: auto;
+  cursor: zoom-in;
+}
+#map.wide {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: min(79vw, 76dvh);
+  transform: translate(-50%, -50%);
+  z-index: 9;
+  border-radius: 12px;
+  cursor: zoom-out;
+}
+#map.wide:after {
+  content: 'PGSimCity   /   Tap or Tab to close';
+  position: absolute;
+  bottom: 10px;
+  width: 100%;
+  text-align: center;
+  left: 0;
+  color: white;
+  font: 12px var(--mono);
+}
+#guide {
+  position: absolute;
+  bottom: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #071426ca;
+  border: 1px solid #ffc153;
+  color: #ffc153;
+  pointer-events: auto;
+  padding: 11px 13px;
+  font-size: 14px;
+  touch-action: none;
+}
+#guide:active {
+  background: #654622;
+}
+#bench {
+  display: flex;
+  gap: 6px;
+}
+#bench button {
+  flex: 1;
+  background: #1c3247;
+  padding: 12px 0;
+  border: 1px solid #477087;
+  font: 500 clamp(11px, 2vw, 14px) var(--mono);
+}
+#bench button:hover,
+#bench button.tested {
+  background: var(--amber);
+  color: #091421;
+}
+#result {
+  color: var(--aqua);
+  font: 500 13px var(--mono);
+  margin: 14px 0;
+}
+#boost {
+  position: absolute;
+  left: 50%;
+  top: 27%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border: 1px solid #76ffcf;
+  color: #a2ffdf;
+  background: #001428e8;
+  font: 500 14px var(--mono);
+  white-space: nowrap;
+  letter-spacing: 1px;
+}

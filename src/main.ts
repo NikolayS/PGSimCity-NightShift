@@ -5,23 +5,23 @@ import '@fontsource/barlow/latin-700.css'
 import './style.css'
 import { Vector3, MathUtils } from 'three'
 import { buildCity } from './city'
-import { Shift, cases, walkable, route } from './shift'
+import { Shift, cases, sites, budgets, spawn, type Point } from './shift'
+import { move as traverse } from './navigation'
 import { chime, footstep, audible, switchAudio } from './sound'
 
 const el = (id: string) => document.getElementById(id)!
-const world = el('world') as HTMLCanvasElement
+const world = el('world') as HTMLDivElement
 const panel = el('panel')
 const pad = el('pad'),
   stick = pad.firstElementChild as HTMLElement
 const map = (el('map').firstElementChild as HTMLCanvasElement).getContext('2d')!
-const saved = 'nightshift.v1'
+const saved = 'nightshift.pg.v3'
 let shift = new Shift()
 let city: Awaited<ReturnType<typeof buildCity>>
 let mode = 'loading',
   brief = 0,
-  now = 0,
-  quality = 1
-const player = { x: 0, z: 38, yaw: 0, pitch: 0.038, height: 0, velocity: 0, stride: 0 }
+  now = 0
+const player = { ...spawn, floor: 0, height: 0, velocity: 0, stride: 0 }
 const projection = new Vector3()
 const keys = new Set<string>()
 let turnId = -1,
@@ -30,7 +30,8 @@ let turnId = -1,
   ty = 0,
   mx = 0,
   my = 0
-let returning = false
+let returning = false,
+  pulses = 0
 const zero = (n: number) => String(n).padStart(2, '0')
 const timer = () => zero(Math.floor(shift.seconds / 60)) + ':' + zero(Math.floor(shift.seconds % 60))
 const film = import.meta.env.DEV && location.search.includes('film')
@@ -46,8 +47,10 @@ function save() {
         saved,
         JSON.stringify({
           index: shift.index,
+          pulses,
           misses: shift.misses,
           seconds: shift.seconds,
+          restored: shift.restored,
           x: player.x,
           z: player.z,
         }),
@@ -64,21 +67,30 @@ function load() {
       s.index >= cases.length ||
       !Number.isFinite(s.seconds) ||
       !Number.isFinite(s.misses) ||
-      !walkable(s.x, s.z)
+      !Number.isFinite(s.x) ||
+      !Number.isFinite(s.z) ||
+      !Array.isArray(s.restored) ||
+      s.restored.length !== s.index ||
+      !s.restored.every((x: unknown) => typeof x === 'string' && /^[a-z0-9. ]+$/i.test(x)) ||
+      !sites.some((q) => Math.hypot(q.x - s.x, q.z - s.z) <= 3.05)
     )
       return
-    shift.index = s.index
+    pulses = Number.isInteger(s.pulses) ? s.pulses : 0
+    shift = new Shift(s.index)
+    shift.restored = s.restored
     shift.misses = s.misses
     shift.seconds = s.seconds
     player.x = s.x
     player.z = s.z
-    const p = route(player, shift.current)[5] ?? shift.current
+    player.floor = city.floor(player.x, player.z)
+    const p = city.nav.route(player, shift.targetId)[5] ?? shift.current
     player.yaw = Math.atan2(player.x - p.x, player.z - p.z)
     returning = true
   } catch {}
 }
 function resetInput() {
   keys.clear()
+  steering = false
   turnId = moveId = -1
   mx = my = 0
   stick.style.transform = ''
@@ -90,6 +102,7 @@ function setMode(next: string) {
   el('overlay').hidden = ['play', 'loading', 'menu', 'film'].includes(mode)
   el('hud').hidden = mode !== 'play'
   if (mode !== 'play') {
+    city?.path.clear()
     if (document.pointerLockElement) document.exitPointerLock()
   }
   if (mode === 'play') {
@@ -97,8 +110,12 @@ function setMode(next: string) {
     const c = shift.current
     el('mission').textContent = c.name
     el('number').textContent = 'Incident ' + zero(shift.index + 1) + ' / 05'
-    el('go').textContent = 'Reach ' + c.area
-    el('brief').innerHTML = '<small>Dispatch &nbsp; // &nbsp; ' + c.alarm + '</small>' + c.dispatch
+    el('go').textContent = 'Reach ' + shift.target.area
+    el('brief').innerHTML =
+      '<small>Dispatch &nbsp; // &nbsp; ' +
+      (shift.targetId >= 5 ? 'Trace found' : shift.alarm) +
+      '</small>' +
+      shift.dispatch
     if (!mobile && !film && !document.pointerLockElement) {
       try {
         world.requestPointerLock?.()?.catch(() => {})
@@ -119,7 +136,23 @@ function modal(title: string, label: string, body: string, actions: [string, () 
   panel.scrollTop = 0
   panel.querySelector('button')?.focus({ preventScroll: true })
 }
-const resume = () => setMode('play')
+let leg = -1
+const departure = { ...player }
+const resume = () => {
+  if (shift.targetId !== leg) {
+    leg = shift.targetId
+    Object.assign(departure, player)
+  }
+  setMode('play')
+}
+function returnToRoute() {
+  Object.assign(player, departure, { height: 0, velocity: 0, pitch: 0.035 })
+  const next = city.nav.route(player, shift.targetId, 6)[5] ?? shift.target
+  player.yaw = Math.atan2(player.x - next.x, player.z - next.z)
+  city.path.reset()
+  if (wide) toggleMap()
+  resume()
+}
 function pause() {
   if (mode !== 'play') return
   setMode('pause')
@@ -127,7 +160,7 @@ function pause() {
     'Shift paused',
     'PGSimCity &nbsp; / &nbsp; ' + timer(),
     '<p>' +
-      shift.current.dispatch +
+      shift.dispatch +
       '</p><p>' +
       shift.count +
       ' of 5 incidents resolved · ' +
@@ -135,6 +168,7 @@ function pause() {
       ' points</p>',
     [
       ['Resume', resume],
+      ['Back to route', returnToRoute],
       ['Controls', help],
       ['Restart', restart],
     ],
@@ -154,18 +188,22 @@ function help() {
     'How to play',
     'PGSimCity / Night Shift',
     `
-    <p>Follow the gold marker and the route on your map. Get within three metres of a numbered console to open it.</p>
+    <p>Follow the gold route. Tap the map or press Tab for an overview. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>E / 1 2 3</dt><dd>Use terminal / Choose action</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
     <p>Diagnose each incident, then restore service. Each recovery is worth 200 points. A rejected action costs 25. Progress saves after each recovery.</p>
-    <div class="meta">Simulated PostgreSQL 18 data · No live queries</div>`,
+    <div class="meta">PGSimCity · PostgreSQL 18 model · No SQL execution</div>`,
     [['Got it', back]],
   )
 }
 function fresh() {
   shift = new Shift()
+  leg = -1
+  city.path.reset()
+  pulses = 0
   returning = false
-  Object.assign(player, { x: 0, z: 38, yaw: 0, pitch: 0.038, height: 0, velocity: 0, stride: 0 })
+  Object.assign(player, { ...spawn, floor: 0, height: 0, velocity: 0, stride: 0 })
+  player.floor = city.floor(player.x, player.z)
   save()
   resume()
 }
@@ -174,9 +212,9 @@ function finish() {
   modal(
     'City online',
     'Shift complete &nbsp; / &nbsp; ' + timer(),
-    `<p>The ticket windows are open. The last train is on the board. All five districts are back in service.</p>
-  <h3>${shift.score} / 1000 points</h3><p>${shift.misses} rejected actions</p>
-  <pre>${cases.map((c) => '✓ ' + c.area.padEnd(16) + c.restored).join('\n')}</pre>`,
+    `<p>All five model checks passed. The last train is on the board.</p>
+  <h3>${shift.score} / 1000 points</h3><p>${shift.misses} rejected action${shift.misses === 1 ? '' : 's'} · ${pulses} boost${pulses === 1 ? '' : 's'}</p>
+  <pre>${cases.map((c, i) => '✓ ' + c.area.padEnd(18) + shift.restored[i]).join('\n')}</pre>`,
     [
       ['Play again', fresh],
       [
@@ -194,13 +232,13 @@ function terminal(reason = '', wrong = -1) {
   if (shift.recovered) {
     modal(
       'Service restored',
-      c.area + ' &nbsp; / &nbsp; +125 points',
+      shift.target.area + ' &nbsp; / &nbsp; +125 points',
       '<pre>' +
-        c.alarm +
+        shift.alarm +
         '   →   ' +
-        c.restored +
+        shift.restored[shift.index] +
         '</pre><p>' +
-        c.outcome +
+        shift.outcome +
         '</p><div class="meta">Simulated result · ' +
         shift.score +
         ' points</div>',
@@ -222,19 +260,42 @@ function terminal(reason = '', wrong = -1) {
     return
   }
   const step = shift.step
+  const sample = shift.needSample
+  const lab = shift.inLab
+  const controls = sample
+    ? '<button id="observe" class="option"><kbd>E</kbd>Take second sample &nbsp; +5 model seconds</button>'
+    : lab
+      ? '<div id="bench">' +
+        budgets
+          .map(
+            (mb) =>
+              '<button data-budget="' +
+              mb +
+              '" class="' +
+              (mb === shift.lab?.mb ? 'tested' : '') +
+              '">' +
+              mb +
+              ' MB</button>',
+          )
+          .join('') +
+        '</div><div id="result" aria-live="polite">' +
+        shift.trialReport +
+        '</div>'
+      : ''
   modal(
     c.name,
     '0' +
       (shift.index + 1) +
       ' &nbsp; / &nbsp; ' +
-      c.area +
+      shift.target.area +
       ' &nbsp; / &nbsp; ' +
       (shift.phase ? '02 Restore' : '01 Diagnose'),
     `
-    <pre>${step.evidence}</pre><p>${step.prompt}</p>
-    ${step.options.map(([name], i) => '<button class="option ' + (i === wrong ? 'rejected' : '') + '"><kbd>' + (i + 1) + '</kbd><span>' + name + '</span></button>').join('')}
+    <pre>${step.evidence}</pre><p>${sample ? 'The first reading is in. Take a second sample to see which values moved.' : step.prompt}</p>
+    ${controls}
+    ${sample ? '' : step.options.map(([name], i) => '<button class="option ' + (i === wrong ? 'rejected' : '') + '"><kbd>' + (i + 1) + '</kbd><span>' + (lab ? name.replace('4MB', (shift.lab?.mb ?? 1) + 'MB') : name) + '</span></button>').join('')}
     ${reason ? '<p class="note" role="alert">−25 &nbsp; ' + reason + '</p>' : ''}
-    <div class="meta">Simulation · ${shift.score} pts · ${shift.phase ? 'Diagnosis +75' : 'Select an action'}</div>`,
+    <div class="meta">PGSimCity model · ${shift.score} pts · ${shift.phase ? 'Diagnosis +75' : 'Select an action'}</div>`,
     [
       [
         'Back to street',
@@ -245,6 +306,21 @@ function terminal(reason = '', wrong = -1) {
       ],
     ],
   )
+  if (sample) {
+    el('observe').onclick = () => {
+      shift.observe()
+      chime([390, 520])
+      terminal()
+    }
+    return
+  }
+  panel.querySelectorAll<HTMLButtonElement>('[data-budget]').forEach((btn) => {
+    btn.onclick = () => {
+      shift.benchmark(Number(btn.dataset.budget))
+      chime(shift.lab?.files ? [248, 190] : [390, 510])
+      terminal()
+    }
+  })
   panel.querySelectorAll<HTMLButtonElement>('.option').forEach((btn, i) => {
     btn.onclick = () => choose(i)
   })
@@ -252,17 +328,42 @@ function terminal(reason = '', wrong = -1) {
 }
 function choose(i: number) {
   if (mode !== 'terminal' || shift.recovered) return
+  if (shift.needSample) return
+  if (shift.inLab && i === 0 && (!shift.lab || shift.lab.files || shift.lab.mb > 4)) {
+    if (!shift.lab) {
+      el('result').textContent = 'Choose a budget above to run a 12-second test first.'
+      return
+    }
+    shift.misses++
+    terminal(
+      shift.lab.files
+        ? 'The plan is still spilling. Test a higher budget.'
+        : 'That works, but a smaller budget avoids spills too. Try a lower setting.',
+      0,
+    )
+    return
+  }
+  const oldTarget = shift.targetId
   const reason = shift.step.options[i]?.[1]
   if (shift.respond(i)) {
     chime(shift.recovered ? [330, 495, 660, 990] : [392, 523])
+    if (shift.targetId !== oldTarget) {
+      resume()
+      return
+    }
     terminal()
+  } else if (!reason) {
+    terminal('The recovery check did not pass. The model has reset this incident.')
   } else if (reason) {
     chime([196, 147])
     terminal(reason, i)
   }
 }
 function nearby() {
-  return Math.hypot(player.x - shift.current.x, player.z - shift.current.z) <= 3
+  return (
+    Math.hypot(player.x - shift.target.x, player.z - shift.target.z) <= 3 &&
+    Math.abs(player.floor - city.stations[shift.targetId].group.position.y) < 1.4
+  )
 }
 function use() {
   if (mode === 'play' && nearby()) {
@@ -271,7 +372,12 @@ function use() {
   }
 }
 function jump() {
-  if (mode === 'play' && player.height === 0) player.velocity = 4.1
+  if (mode === 'play' && city.path.fire(shift.seconds)) {
+    pulses++
+    chime([440, 660, 880])
+    return
+  }
+  if (mode === 'play' && player.height === 0) player.velocity = 6.3
 }
 
 function sound() {
@@ -298,6 +404,11 @@ el('jump').onpointerdown = jump
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (mode === 'play' && e.code === 'Tab') {
+    e.preventDefault()
+    if (!e.repeat) toggleMap()
+    return
+  }
   if (e.code === 'Tab' && !el('overlay').hidden) {
     const buttons = panel.querySelectorAll('button')
     if (e.shiftKey && document.activeElement === buttons[0]) {
@@ -321,6 +432,8 @@ addEventListener('keydown', (e) => {
   } else if (mode === 'play') {
     if (e.code === 'KeyE') use()
     if (e.code === 'Space') jump()
+  } else if (mode === 'terminal' && shift.needSample && e.code === 'KeyE') {
+    el('observe').click()
   } else if (mode === 'terminal' && /^Digit[123]$/.test(e.code)) {
     choose(+e.code.slice(-1) - 1)
   } else if (mode === 'menu' && e.code === 'Enter' && document.activeElement === document.body)
@@ -341,7 +454,7 @@ function look(dx: number, dy: number, speed: number) {
   player.pitch = MathUtils.clamp(player.pitch - dy * speed, -1.27, 1.36)
 }
 document.addEventListener('mousemove', (e) => {
-  if (mode === 'play' && document.pointerLockElement === world) look(e.movementX, e.movementY, 0.0023)
+  if (mode === 'play' && document.pointerLockElement === world) look(e.movementX, e.movementY, 0.0022)
 })
 world.onpointerdown = (e) => {
   if (mode !== 'play' || document.pointerLockElement) return
@@ -385,6 +498,20 @@ function release(e: PointerEvent) {
 addEventListener('pointerup', release)
 addEventListener('pointercancel', release)
 const down = (code: string) => Number(keys.has(code))
+let wide = false
+let points: Point[] = []
+function toggleMap() {
+  wide = !wide
+  el('map').classList.toggle('wide', wide)
+}
+el('map').onclick = toggleMap
+let steering = false
+el('guide').onpointerdown = (e) => {
+  e.preventDefault()
+  steering = true
+  el('guide').setPointerCapture(e.pointerId)
+}
+el('guide').onlostpointercapture = () => (steering = false)
 function simulate(dt: number) {
   const p = player
   shift.seconds += dt
@@ -393,60 +520,29 @@ function simulate(dt: number) {
   const dx = down('KeyD') - down('KeyA') + mx,
     dz = down('KeyW') - down('KeyS') + down('ArrowUp') - down('ArrowDown') - my
   const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(mx, my) > 0.82
-  const v = (dt * (run ? 8.4 : 4.55)) / Math.max(1, Math.hypot(dx, dz))
+  const speed = city.path.boost(shift.seconds) ? 23 : 13.5
+  const v = (dt * (run || speed > 14 ? speed : 6.3)) / Math.max(1, Math.hypot(dx, dz))
   const x = p.x + v * (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw))
   const z = p.z - v * (dz * Math.cos(p.yaw) + dx * Math.sin(p.yaw))
   const ox = p.x,
     oz = p.z
-  if (walkable(x, p.z)) p.x = x
-  if (walkable(p.x, z)) p.z = z
+  if ((keys.has('KeyR') || steering) && !nearby() && !dx && !dz) {
+    const route = city.nav.route(p, shift.targetId, 6)
+    const next = route[1] ?? shift.target
+    const ahead = route[5] ?? shift.target
+    const yaw = Math.atan2(p.x - ahead.x, p.z - ahead.z)
+    const change = Math.atan2(Math.sin(yaw - p.yaw), Math.cos(yaw - p.yaw))
+    p.yaw += change * Math.min(1, dt * 6)
+    p.pitch += (0.035 - p.pitch) * dt * 4
+    const f = Math.min(1, (dt * speed) / Math.max(0.01, Math.hypot(next.x - p.x, next.z - p.z)))
+    traverse(city.collision, p, p.x + f * (next.x - p.x), p.z + f * (next.z - p.z), dt)
+  } else traverse(city.collision, p, x, z, dt)
   const old = p.stride
-  p.stride += Math.hypot(ox - p.x, oz - p.z) * 2.75
+  p.stride += Math.hypot(ox - p.x, oz - p.z) * 1.49
   if (!p.height && Math.floor(old / Math.PI) !== Math.floor(p.stride / Math.PI)) footstep()
-  p.velocity -= dt * 11.7
-  p.height = Math.max(0, p.height + p.velocity * dt)
-  if (!p.height) p.velocity = 0
-}
-function drawMap() {
-  const t = shift.current
-  map.setTransform(1, 0, 0, 1, 0, 0)
-  map.clearRect(0, 0, 372, 372)
-  map.translate(186, 186)
-  map.scale(2.13, 2.13)
-  map.translate(-player.x * 0.38, -player.z * 0.38)
-  map.fillStyle = '#354752'
-  for (let a = -48; a <= 48; a += 48) {
-    map.fillRect(a - 9, -57, 18, 114)
-    map.fillRect(-57, a - 9, 114, 18)
-  }
-  map.strokeStyle = '#ffcb61'
-  map.lineWidth = 1.75
-  const path = route(player, t)
-  map.beginPath()
-  map.moveTo(player.x, player.z)
-  for (const p of path) map.lineTo(p.x, p.z)
-  map.lineTo(t.x, t.z)
-  map.stroke()
-  for (const [i, c] of cases.entries()) {
-    map.fillStyle = c === t ? '#ffb239' : i < shift.index ? '#69e7bb' : '#99b0ca'
-    map.fillRect(c.x - 2.5, c.z - 2.5, 5, 5)
-  }
-  map.translate(player.x, player.z)
-  map.rotate(-player.yaw)
-  map.fillStyle = '#e9fbff'
-  map.strokeStyle = '#0b1c2d'
-  map.lineWidth = 1.1
-  map.beginPath()
-  map.moveTo(0, -7)
-  map.lineTo(5, 5)
-  map.lineTo(0, 3)
-  map.lineTo(-5, 5)
-  map.closePath()
-  map.fill()
-  map.stroke()
 }
 function hud() {
-  const c = shift.current,
+  const c = shift.target,
     p = player
   const close = nearby(),
     distance = Math.hypot(c.x - p.x, c.z - p.z)
@@ -455,17 +551,38 @@ function hud() {
   el('use').hidden = !close
   beacon.hidden = close
   el('clock').textContent = timer() + '   •   ' + shift.score + ' PT'
-  drawMap()
+  points = city.nav.route(p, shift.targetId)
+  city.nav.draw(map, p, shift.targetId, points, wide)
+  if (close) city.path.clear()
+  else city.path.update(p, points, shift.targetId, shift.seconds)
+  const boost = el('boost')
+  boost.hidden = close || (!city.path.ready && !city.path.boost(shift.seconds))
+  boost.textContent = city.path.ready
+    ? mobile
+      ? 'Tap ↑ to boost'
+      : 'SPACE  /  Boost now'
+    : '»  SPEED BOOST  × ' + pulses
+  el('guide').hidden = close
   if (close) return
-  const delta = Math.atan2(c.x - p.x, p.z - c.z) + p.yaw
+  const target = points.length > 18 ? points[13] : c
+  const delta = Math.atan2(target.x - p.x, p.z - target.z) + p.yaw
   const angle = Math.atan2(Math.sin(delta), Math.cos(delta))
-  projection.set(c.x, 2.8, c.z).project(city.camera)
+  projection
+    .set(
+      target.x,
+      target === c ? city.stations[shift.targetId].group.position.y + 3.4 : p.floor + 1.2,
+      target.z,
+    )
+    .project(city.camera)
   const edge = Math.abs(angle) > Math.PI / 2 || Math.abs(projection.x) > 0.85
   const x = edge ? Math.sign(angle) * 0.84 : projection.x
   beacon.style.left = 50 + x * 50 + '%'
   beacon.style.top = MathUtils.clamp(50 - projection.y * 50, 34, 83) + '%'
   el('meters').textContent =
-    (edge && x < 0 ? '◀ ' : '') + Math.ceil(distance) + ' m' + (edge && x > 0 ? ' ▶' : '')
+    (edge && x < 0 ? '◀ ' : '') +
+    Math.ceil(Math.max(distance, points.length + 1)) +
+    ' m' +
+    (edge && x > 0 ? ' ▶' : '')
 }
 function cameraPose(x: number, y: number, z: number, yaw: number, pitch: number, fov: number, roll = 0) {
   const cam = city.camera
@@ -480,19 +597,24 @@ function cameraPose(x: number, y: number, z: number, yaw: number, pitch: number,
 function draw() {
   if (mode === 'play') {
     const p = player
-    cameraPose(p.x, 1.7 + p.height + (reduced ? 0 : Math.sin(p.stride) * 0.046), p.z, p.yaw, p.pitch, 70)
+    cameraPose(
+      p.x,
+      p.floor + 1.7 + p.height + (reduced ? 0 : Math.sin(p.stride) * 0.035),
+      p.z,
+      p.yaw,
+      p.pitch,
+      70,
+    )
     hud()
   } else if (mode === 'menu' || mode === 'loading') {
     const portrait = innerWidth / innerHeight < 0.89
     const sway = reduced ? 0 : Math.sin(now * 0.22)
-    if (portrait) cameraPose(0.23, 1.6, 40, -0.208 + sway * 0.026, 0.153, 73)
-    else cameraPose(-1.48 + sway * 0.43, 1.48, 39 + sway * 0.21, 0.09, 0.136 + sway * 0.008, 57)
+    if (portrait) cameraPose(0, 1.3, -176, Math.PI - 0.09 + sway * 0.05, 0.24, 81)
+    else cameraPose(1.5 + sway * 1.25, 1.72, -176, Math.PI + 0.314 + sway * 0.024, 0.135, 63)
   }
-  city.render(now, shift.count)
+  city.render(now, shift.count, shift.targetId)
 }
-let previous = 0,
-  frames = 0,
-  total = 0
+let previous = 0
 function frame(t: number) {
   const elapsed = (t - previous) * 0.001
   previous = t
@@ -507,14 +629,6 @@ function frame(t: number) {
       }
     }
     draw()
-    if (++frames > 24) {
-      if (total > 1.11 && quality > 0.57) {
-        quality = Math.max(0.55, quality - 0.15)
-        city.resize(quality)
-      }
-      frames = 0
-      total = 0
-    } else total += elapsed
   }
   requestAnimationFrame(frame)
 }
@@ -524,6 +638,7 @@ async function init() {
     document.fonts.load('500 20px "IBM Plex Mono"'),
   ])
   city = await buildCity(world)
+  player.floor = city.floor(spawn.x, spawn.z)
   if (import.meta.env.DEV && film) {
     setMode('film')
     Object.assign(window, {

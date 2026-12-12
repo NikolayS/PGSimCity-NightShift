@@ -1,271 +1,178 @@
+import { createBus } from '../upstream/src/core/bus'
+import { createSim } from '../upstream/src/sim/model'
+import { ANCHOR, CITY, backendPid, backendX } from '../upstream/src/world/layout'
+
 export interface Point {
   x: number
   z: number
 }
 type Step = { prompt: string; evidence: string; options: [string, string?][] }
-interface Incident extends Point {
-  area: string
-  name: string
-  color: number
-  face: number
-  alarm: string
-  dispatch: string
-  steps: [Step, Step]
-  outcome: string
-  restored: string
-}
 
-// A second field explains a rejected action. Only the actions on these cards are simulated.
-export const cases: Incident[] = [
+// Only console offsets are specific to Night Shift. The lab is elevated, with its access console below it.
+export const spawn = { x: 0, z: CITY.backend.z - 42, yaw: Math.PI, pitch: 0.09 }
+export const cases = [
   {
-    x: 8,
-    z: 16,
-    face: -1,
-    color: 0xff3140,
+    x: 0,
+    z: CITY.backend.z - 19,
+    face: 2,
     area: 'Backend Row',
     name: 'The lock queue',
-    alarm: '18 waiting',
-    dispatch:
-      'Ticket sales froze at midnight. Trace the lock queue at Backend Row and get checkouts moving again.',
-    steps: [
-      {
-        prompt: 'Checkout is waiting on a lock. Find the session directly blocking it.',
-        evidence:
-          'pg_stat_activity   /   checkout\npid    state     wait_event_type\n816    active    Lock',
-        options: [
-          [
-            'SELECT pg_backend_pid();',
-            'This returns your own process ID. Look for the processes blocking checkout.',
-          ],
-          ['SELECT pg_blocking_pids(816);'],
-          [
-            'SELECT count(*) FROM pg_locks;',
-            'A lock count includes granted locks. It cannot tell us who is blocking PID 816.',
-          ],
-        ],
-      },
-      {
-        prompt:
-          'The owner has approved discarding the abandoned import. Its identity was rechecked. Release its transaction locks.',
-        evidence:
-          'pg_blocking_pids(816)  →  {417}\n417  importer  idle in transaction\n     open for 42 min  /  sole blocker',
-        options: [
-          [
-            'SELECT pg_cancel_backend(417);',
-            'Cancel targets a running statement. The importer is idle with an open transaction.',
-          ],
-          [
-            'SELECT pg_cancel_backend(816);',
-            'That cancels a checkout. The importer still holds its locks.',
-          ],
-          ['SELECT pg_terminate_backend(417);'],
-        ],
-      },
-    ],
-    outcome:
-      'The importer disconnected and its transaction rolled back. A fresh check finds no blockers for checkout. The ticket queue is moving.',
-    restored: '0 waiting',
+    scenario: 'lock-pileup',
+    dispatch: 'Ticket sales froze at midnight. Trace the queue to the session that is holding up checkout.',
   },
   {
-    x: -19,
-    z: -8,
-    face: 0,
-    color: 0xb977ff,
-    area: 'Vacuum Yard',
+    x: ANCHOR.handleAutovacuum[0] + 3.5,
+    z: ANCHOR.handleAutovacuum[2] - 5,
+    face: 1,
+    area: 'Maintenance Yard',
     name: 'The old snapshot',
-    dispatch: 'Dead rows are piling up in sessions. Find out why the cleanup crew keeps coming back empty.',
-    alarm: '620k held',
-    steps: [
-      {
-        prompt: 'A vacuum just finished. What could prevent it from reclaiming these versions?',
-        evidence:
-          'VACUUM VERBOSE  /  public.sessions\n620000 are dead but not yet removable\nNo prepared transactions or slots',
-        options: [
-          ['An old transaction snapshot still needs them'],
-          [
-            'The autovacuum launcher is offline',
-            'Even this manual run could not remove the rows. Check what is keeping old versions visible.',
-          ],
-          [
-            'The planner needs fresh table statistics',
-            'Statistics guide plans. Vacuum must keep tuples that might still be visible.',
-          ],
-        ],
-      },
-      {
-        prompt:
-          'The report owner has finished reading. You are at their original read-only console. Release its snapshot, then reclaim reusable space.',
-        evidence:
-          'reporter  /  REPEATABLE READ\nbackend_xmin   open for   in transaction\n214082         2h 11m     yes',
-        options: [
-          ['ANALYZE public.sessions;', 'ANALYZE refreshes statistics. The old snapshot remains open.'],
-          ['COMMIT;  →  VACUUM public.sessions;'],
-          [
-            'VACUUM public.sessions;  →  COMMIT;',
-            'VACUUM cannot run inside this transaction. End the report first.',
-          ],
-        ],
-      },
-    ],
-    outcome:
-      'The read-only report ended. A separate VACUUM reclaimed the obsolete versions for reuse inside the table. Its file can stay the same size.',
-    restored: '0 held',
+    scenario: 'vacuum-blockade',
+    dispatch: 'Dead rows are piling up in sessions. Find out what is holding back cleanup.',
   },
   {
-    x: -40,
-    z: -27,
-    face: -1,
-    color: 0x48dffa,
+    x: ANCHOR.planner[0] + 8,
+    z: ANCHOR.planner[2] + 20,
+    face: 0,
     area: 'Query Lab',
     name: 'The midnight sort',
-    dispatch:
-      'The departures board refreshes too slowly. Investigate the nightly report without changing other sessions.',
-    alarm: '6.4 s sort',
-    steps: [
-      {
-        prompt: 'Which part of this captured execution plan wrote temporary data?',
-        evidence:
-          'Sort  /  ORDER BY departure\n  Sort Method: external merge  Disk: 8192kB\n  → Seq Scan on departures',
-        options: [
-          [
-            'The sequential scan',
-            'The scan reads the input. Look for the node reporting a disk-based method.',
-          ],
-          ['The report’s hash join', 'This plan has no hash join. Follow the sort method.'],
-          ['The external merge sort'],
-        ],
-      },
-      {
-        prompt:
-          'The rerun is inside an explicit transaction. Use the tested budget for this transaction only.',
-        evidence:
-          'One sort, one worker  /  work_mem = 4MB\nTest at 16MB  →  quicksort, memory 12 MiB\nApproved peak per sort  16 MiB',
-        options: [
-          ["SET LOCAL work_mem = '16MB';"],
-          [
-            "SET work_mem = '16MB';",
-            'A plain SET can survive commit and affect later statements on this pooled connection.',
-          ],
-          [
-            "SET LOCAL maintenance_work_mem = '16MB';",
-            'Maintenance memory does not set the sort allowance for a SELECT.',
-          ],
-        ],
-      },
-    ],
-    outcome:
-      'The rerun sorted in memory and committed. The local setting expired. Each sort can use its own allowance, so concurrency matters.',
-    restored: '0.3 s sort',
+    scenario: 'work-mem-spill',
+    dispatch: 'A report is spilling to disk. Reach the ground console beneath the elevated Query Lab.',
   },
   {
-    x: 17,
-    z: -40,
-    face: 2,
-    color: 0xffad33,
+    x: ANCHOR.archiver[0],
+    z: ANCHOR.archiver[2] + 17,
+    face: 0,
     area: 'WAL Archive',
-    name: 'No room for WAL',
+    name: 'The stalled archive',
+    scenario: 'wal-flood',
     dispatch:
-      'Completed WAL segments are backing up on the primary. Track the archive failure before the volume fills.',
-    alarm: '93% full',
-    steps: [
-      {
-        prompt: 'Which view tracks successful and failed attempts to archive completed WAL files?',
-        evidence:
-          'primary  /  archive_mode = on\npg_wal volume  93% used  ↑\narchive_status  172 files ready',
-        options: [
-          [
-            'pg_stat_replication',
-            'This shows WAL senders. A healthy streaming connection does not prove archives are arriving.',
-          ],
-          ['pg_stat_archiver'],
-          [
-            'pg_stat_checkpointer',
-            'Checkpoints and the archiver do different work. We need archive attempts.',
-          ],
-        ],
-      },
-      {
-        prompt:
-          'Keep the recovery chain intact and clear the backlog. The storage team can extend the archive volume now.',
-        evidence:
-          'failed_count    72 → 88 in 5 min\narchive command  /  No space left on device\narchive destination  100% full',
-        options: [
-          [
-            'Run another checkpoint',
-            'The archiver still needs room at the destination. A checkpoint cannot make this copy succeed.',
-          ],
-          [
-            'Raise max_wal_size',
-            'That changes checkpoint behavior. It gives the archive destination no more storage.',
-          ],
-          ['Extend the destination and verify retries'],
-        ],
-      },
-    ],
-    outcome:
-      'Archive retries succeeded. We checked the expected segments at the destination and the queue drained. After a checkpoint the primary recycled eligible WAL.',
-    restored: '68% full',
+      'Completed WAL files are waiting on the primary. Inspect the archiver before the volume fills.',
   },
   {
-    x: 40,
-    z: 22,
-    face: 1,
-    color: 0xff7740,
-    area: 'Standby Pier',
-    name: 'The silent replica',
-    dispatch: 'The last train has vanished from the standby timetable. Find where its updates stopped.',
-    alarm: '256 MiB gap',
-    steps: [
-      {
-        prompt: 'The streaming standby is connected. Where is this backlog building?',
-        evidence:
-          'standby  /  two samples, 60 s apart\nreceive LSN   0/8C000000 → 0/90000000\nreplay LSN    0/80000000 → 0/80000000',
-        options: [
-          ['Between receiving WAL and replaying it'],
-          [
-            'Before WAL leaves the primary',
-            'The receive position advanced on the standby. The replay position did not.',
-          ],
-          [
-            'In the primary’s archive command',
-            'Streaming has already delivered new WAL here. Check what the standby has applied.',
-          ],
-        ],
-      },
-      {
-        prompt:
-          'The planned inspection is over. The owner approved resuming replay. Keep this server a standby.',
-        evidence:
-          'pg_is_in_recovery()                true\npg_get_wal_replay_pause_state()    paused\nPromotion pending                  no',
-        options: [
-          [
-            'SELECT pg_switch_wal();',
-            'Switching segments on the primary would not restart replay. This console is on a standby.',
-          ],
-          ['SELECT pg_wal_replay_resume();'],
-          [
-            'Reconnect the WAL receiver',
-            'The receiver is still making progress. Reconnecting does not clear the replay pause.',
-          ],
-        ],
-      },
-    ],
-    outcome:
-      'Replay resumed. The receive and replay positions converged at the next check. The standby timetable shows the last train again.',
-    restored: '0 MiB gap',
+    x: ANCHOR.standbyBRecv[0],
+    z: ANCHOR.standbyBRecv[2] - 18,
+    face: 2,
+    area: 'Standby B',
+    name: 'The late replica',
+    scenario: 'replication-lag',
+    dispatch: 'The standby timetable is behind. Find where the last train’s updates are waiting.',
   },
 ]
+
+export const sites = [
+  ...cases,
+  { x: backendX(0), z: CITY.backend.z - 10, face: 2, area: 'PID ' + backendPid(0) },
+  { x: ANCHOR.archiveStore[0] - 12, z: ANCHOR.archiveStore[2] + 13, face: 0, area: 'Archive destination' },
+]
+export const siteCase = [0, 1, 2, 3, 4, 0, 3]
+export const budgets = [1, 2, 4, 8, 16]
+
+const mib = (n: number) => (n / 1048576).toFixed(2) + ' MiB'
+const lsn = (n: number) =>
+  Math.floor(n / 4294967296)
+    .toString(16)
+    .toUpperCase() +
+  '/' +
+  (n >>> 0).toString(16).toUpperCase()
+const count = (n: number) => Math.round(n).toLocaleString('en-US')
 
 export class Shift {
   index = 0
   phase = 0
   misses = 0
   seconds = 0
+  steps: Step[] = []
+  restored: string[] = []
+  outcome = ''
+  alarm = ''
+  sample = ''
+  lab?: { mb: number; files: number; bytes: number }
+  get targetId() {
+    return this.phase > 0 && this.index === 0 ? 5 : this.phase > 0 && this.index === 3 ? 6 : this.index
+  }
+  get target() {
+    return sites[this.targetId]
+  }
+  get needSample() {
+    return !this.phase && !this.sample && (this.index === 1 || this.index === 4)
+  }
+  get inLab() {
+    return this.index === 2 && this.phase === 1
+  }
+  get dispatch() {
+    if (this.targetId === 5)
+      return (
+        'pg_blocking_pids returned ' +
+        this.target.area +
+        '. Follow the signs to its original console. The owner has approved rollback.'
+      )
+    if (this.targetId === 6)
+      return 'The command failed at the destination. Reach the archive store to restore access and verify retries.'
+    return this.current.dispatch
+  }
+  observe() {
+    if (!this.needSample) return
+    const s = this.sim.state
+    const table = s.tables.find((t) => t.def.id === 'sessions')!
+    const b = s.replication.standbys[1]
+    const reading = () =>
+      this.index === 1
+        ? String(s.xminHorizon).padEnd(11) + count(table.deadTuples)
+        : lsn(b.flushedLsn).padEnd(14) + lsn(b.appliedLsn)
+    const before = reading(),
+      gap = b.flushedLsn - b.appliedLsn
+    this.tick(5)
+    this.sample =
+      (this.index === 1 ? 'Time   xmin       sessions dead' : 'Time   B flushed     B replayed') +
+      '\n 0 s   ' +
+      before +
+      '\n+5 s   ' +
+      reading()
+    if (this.index === 4) this.sample += '\nGap    ' + mib(gap) + ' → ' + mib(b.flushedLsn - b.appliedLsn)
+    this.step.evidence = this.sample
+    if (this.index === 1) {
+      this.step.evidence += '\nOldest snapshot now ' + Math.round(s.oldestSnapshotAge) + ' model s'
+      this.steps[1].evidence =
+        'Oldest snapshot   ' +
+        Math.round(s.oldestSnapshotAge) +
+        ' model s\nCleanup horizon   ' +
+        s.xminHorizon +
+        '\nState             idle in transaction'
+    } else
+      this.steps[1].evidence =
+        'Replay paused    ' +
+        (b.replayPaused ? 'yes' : 'no') +
+        '\nFlushed − replayed    ' +
+        mib(b.flushedLsn - b.appliedLsn) +
+        '\nApply constraint      ' +
+        (s.knobs.standbyBSlowApply ? 'confirmed' : 'none')
+  }
+  benchmark(mb: number) {
+    if (!this.inLab || !budgets.includes(mb)) return
+    const trial = new Shift(2)
+    trial.sim.setKnob('workMem', mb)
+    trial.tick(5)
+    const stats = trial.sim.state.workMem
+    const bytes = stats.tempBytes,
+      files = stats.tempFiles
+    trial.tick(12)
+    return (this.lab = { mb, bytes: stats.tempBytes - bytes, files: stats.tempFiles - files })
+  }
+  get trialReport() {
+    if (!this.lab) return 'Test a budget to measure new temporary files.'
+    const { mb, bytes, files } = this.lab
+    return mb + ' MiB   /   ' + files + ' new files   /   ' + mib(bytes) + ' written'
+  }
+  // Each terminal gets its own reproducible snapshot. Navigation time cannot skip the incident.
+  sim = createSim(createBus(), { maxStep: 1 / 15, scheduledBackups: false })
+  constructor(index = 0) {
+    this.stage(index)
+  }
   get current() {
     return cases[this.index]
   }
   get step() {
-    return this.current?.steps[this.phase]
+    return this.steps[this.phase]
   }
   get done() {
     return this.index >= cases.length
@@ -279,100 +186,316 @@ export class Shift {
   get score() {
     return Math.max(0, this.count * 200 + (this.phase === 1 ? 75 : 0) - this.misses * 25)
   }
+  private tick(n: number) {
+    for (let i = 0; i < n * 15; i++) this.sim.update(1 / 15)
+  }
+  private stage(index: number) {
+    this.index = index
+    this.phase = 0
+    this.steps = []
+    this.lab = undefined
+    this.sample = ''
+    if (this.done) return
+    this.sim.reset()
+    this.sim.runScenario(this.current.scenario)
+    if (index === 3) this.sim.setKnob('walGArchiveCredentialsValid', false)
+    this.tick(index === 1 ? 59 : 13)
+    const s = this.sim.state
+    switch (index) {
+      case 0: {
+        const edge = s.locks[0],
+          waiter = backendPid(edge.waiter),
+          holder = backendPid(edge.holder)
+        if (edge.holder !== 0) throw Error('The lock scenario changed its holder')
+        this.alarm = s.backends.filter((b) => b.state === 'blocked').length + ' blocked'
+        this.steps = [
+          {
+            prompt: 'Which query identifies the direct blocker for this checkout?',
+            evidence:
+              'PID ' +
+              waiter +
+              '  /  waiting for a lock on ' +
+              s.tables[edge.table].def.name +
+              '\n' +
+              this.alarm +
+              ' backend slots in the model',
+            options: [
+              ['SELECT pg_backend_pid();', 'That returns your own process ID.'],
+              ['SELECT pg_blocking_pids(' + waiter + ');'],
+              [
+                'SELECT count(*) FROM pg_locks;',
+                'A count includes granted locks and cannot name a blocker.',
+              ],
+            ],
+          },
+          {
+            prompt:
+              'You are at the holder’s original console. Its owner has approved discarding this transaction. Release its locks.',
+            evidence:
+              'Waiting PID ' +
+              waiter +
+              '  →  blocker ' +
+              holder +
+              '\n' +
+              s.backends[edge.holder].sql +
+              '\n' +
+              s.backends[edge.holder].state.replaceAll('_', ' '),
+            options: [
+              ['Cancel the waiting checkout', 'That leaves the conflicting lock in place.'],
+              [
+                'Cancel the holder’s current statement',
+                'The holder has no running statement. Its transaction is still open.',
+              ],
+              ['ROLLBACK; in the holder’s own session'],
+            ],
+          },
+        ]
+        break
+      }
+      case 1: {
+        const table = s.tables.find((t) => t.def.id === 'sessions')!
+        this.alarm = count(table.deadTuples) + ' dead versions'
+        this.steps = [
+          {
+            prompt: 'Which condition can make dead versions ineligible for removal?',
+            evidence:
+              'sessions   /   ' +
+              this.alarm +
+              '\nAutovacuum enabled   /   oldest snapshot ' +
+              Math.round(s.oldestSnapshotAge) +
+              ' model s',
+            options: [
+              ['A snapshot that can still see them'],
+              [
+                'An outdated row count',
+                'The estimate affects scheduling and plans. It does not make a tuple visible.',
+              ],
+              ['A cold buffer pool', 'Cache residency affects the cost of reading a page, not visibility.'],
+            ],
+          },
+          {
+            prompt:
+              'The owner confirmed an abandoned session with no work to keep. Its identity was rechecked. How do you release the snapshot?',
+            evidence:
+              'Oldest snapshot   ' +
+              Math.round(s.oldestSnapshotAge) +
+              ' model s\nCleanup horizon   ' +
+              s.xminHorizon +
+              '\nState             idle in transaction',
+            options: [
+              ['Run ANALYZE', 'Statistics collection cannot end another session’s transaction.'],
+              ['Terminate the verified abandoned session'],
+              ['Lower the autovacuum threshold', 'More frequent vacuuming cannot bypass a snapshot.'],
+            ],
+          },
+        ]
+        break
+      }
+      case 2: {
+        this.alarm = count(s.workMem.tempFiles) + ' temp files'
+        this.steps = [
+          {
+            prompt: 'Which resource limit causes both nodes to spill in this fixed plan?',
+            evidence:
+              'work_mem = ' +
+              s.knobs.workMem +
+              'MB   /   hash_mem_multiplier = 2\nSort needs 3 MiB   /   HashAggregate needs 6 MiB\nTemporary writes so far   ' +
+              mib(s.workMem.tempBytes),
+            options: [
+              [
+                'The size of shared_buffers',
+                'Sort and hash work areas are separate from the shared buffer pool.',
+              ],
+              ['The WAL segment size', 'Temporary query work files do not use the WAL segment budget.'],
+              ['The per-operation work_mem budget'],
+            ],
+          },
+          {
+            prompt:
+              'For the next run in an explicit transaction, test the smallest listed budget that avoids spills. Keep the change local to the transaction.',
+            evidence:
+              'One sort   3 MiB   /   one hash   6 MiB\nEach hash can use 2 × work_mem\nConcurrent operations can multiply the total.',
+            options: [
+              ["SET LOCAL work_mem = '4MB';"],
+              [
+                "SET work_mem = '4MB';",
+                'A plain SET can affect later transactions in this pooled session.',
+              ],
+              ["SET LOCAL maintenance_work_mem = '4MB';", 'This setting does not fund a query sort.'],
+            ],
+          },
+        ]
+        break
+      }
+      case 3: {
+        const a = s.disasterRecovery.archive
+        this.alarm = a.queueSegments + ' segments queued'
+        this.steps = [
+          {
+            prompt: 'Which statistics view reports archive successes and failures?',
+            evidence:
+              'pg_wal   /   ' +
+              mib(a.pgWalBytes) +
+              '\nCompleted WAL pending   ' +
+              a.queueSegments +
+              ' segments',
+            options: [
+              ['pg_stat_replication', 'WAL sender progress does not verify archival.'],
+              ['pg_stat_archiver'],
+              ['pg_stat_checkpointer', 'Checkpoints do not confirm successful archive copies.'],
+            ],
+          },
+          {
+            prompt: 'The archive destination is rejecting writes. How do you preserve the recovery chain?',
+            evidence:
+              'Failed attempts   ' +
+              a.failedAttempts +
+              '\nArchive command   rejected by destination\nWAL-G access      ' +
+              (s.knobs.walGArchiveCredentialsValid ? 'valid' : 'invalid'),
+            options: [
+              ['Request a checkpoint', 'A checkpoint cannot repair the failing archive command.'],
+              [
+                'Raise max_wal_size',
+                'That changes checkpoint pressure, not whether the archive accepts a file.',
+              ],
+              ['Restore authorized archive access and verify retries'],
+            ],
+          },
+        ]
+        break
+      }
+      case 4: {
+        const [a, b] = s.replication.standbys
+        this.alarm = mib(b.flushedLsn - b.appliedLsn) + ' replay gap'
+        this.steps = [
+          {
+            prompt: 'Which stage is behind on standby B?',
+            evidence:
+              'Standby   Flushed      Replayed\nA         ' +
+              lsn(a.flushedLsn).padEnd(13) +
+              lsn(a.appliedLsn) +
+              '\nB         ' +
+              lsn(b.flushedLsn).padEnd(13) +
+              lsn(b.appliedLsn),
+            options: [
+              ['Replay of WAL already flushed on B'],
+              [
+                'WAL delivery to both standbys',
+                'The flushed positions show what arrived and was persisted. Compare them to replay.',
+              ],
+              ['WAL archival on the primary', 'The gap is between two local positions on B.'],
+            ],
+          },
+          {
+            prompt:
+              'The replay worker has less capacity than the incoming WAL rate. Restore freshness while keeping B a standby.',
+            evidence:
+              'Replay paused    ' +
+              (b.replayPaused ? 'yes' : 'no') +
+              '\nFlushed − replayed    ' +
+              mib(b.flushedLsn - b.appliedLsn) +
+              '\nApply constraint      ' +
+              (s.knobs.standbyBSlowApply ? 'confirmed' : 'none'),
+            options: [
+              [
+                'SELECT pg_wal_replay_resume();',
+                'Replay is already running. Resume only helps when recovery is paused.',
+              ],
+              ['Restore replay capacity and check the gap again'],
+              [
+                'Reconnect the WAL receiver',
+                'The missing work is already on disk. Reconnecting will not apply it.',
+              ],
+            ],
+          },
+        ]
+        break
+      }
+    }
+  }
+  private repair() {
+    const s = this.sim.state,
+      a = s.disasterRecovery.archive,
+      b = s.replication.standbys[1]
+    switch (this.index) {
+      case 0:
+        this.sim.setKnob('lockContention', false)
+        this.tick(1)
+        if (s.locks.length || s.backends.some((b) => b.state === 'blocked')) return false
+        this.outcome =
+          'Ending the transaction released the conflicting lock. The model now shows no blocked backends.'
+        this.restored[0] = '0 blocked'
+        break
+      case 1: {
+        const before = s.xminHorizon
+        if (!this.sim.chooseScenario('terminate-transaction')) return false
+        this.tick(1)
+        if (s.xminHorizon <= before || s.knobs.longRunningXact) return false
+        this.restored[1] = 'xmin advanced'
+        this.outcome =
+          'The cleanup horizon advanced from ' +
+          before +
+          ' to ' +
+          s.xminHorizon +
+          '. Vacuum can now reclaim eligible versions for reuse. The table has not instantly shrunk.'
+        break
+      }
+      case 2: {
+        this.sim.setKnob('workMem', this.lab!.mb)
+        this.tick(5)
+        const files = s.workMem.tempFiles,
+          commits = s.stats.commits
+        this.tick(12)
+        if (s.workMem.tempFiles !== files || s.stats.commits === commits || s.workMem.spillingNodes)
+          return false
+        this.restored[2] = '0 new files'
+        this.outcome =
+          'After in-flight work drained, new executions added no temp files over 12 model seconds. The model changes the fixed workload’s budget. SET LOCAL scopes the real change to a transaction.'
+        break
+      }
+      case 3: {
+        const start = s.wal.archived
+        this.sim.setKnob('walGArchiveCredentialsValid', true)
+        this.tick(5)
+        if (a.queueSegments || s.wal.archived <= start) return false
+        this.restored[3] = 'queue empty'
+        this.outcome =
+          count(s.wal.archived - start) +
+          ' segments archived. The ready queue drained. A successful retry alone cannot prove a backup is restorable.'
+        break
+      }
+      case 4: {
+        const before = b.flushedLsn - b.appliedLsn,
+          position = b.appliedLsn
+        this.sim.setKnob('standbyBSlowApply', false)
+        this.tick(5)
+        if (b.appliedLsn <= position || b.flushedLsn - b.appliedLsn >= before) return false
+        this.restored[4] = mib(b.flushedLsn - b.appliedLsn) + ' gap'
+        this.outcome =
+          'Replay advanced to ' +
+          lsn(b.appliedLsn) +
+          '. The local gap narrowed without promoting B. This comparison does not measure end-to-end lag from the primary.'
+        break
+      }
+    }
+    return true
+  }
   respond(i: number) {
     const option = this.step?.options[i]
-    if (!option) return false
+    if (!option || this.needSample) return false
+    if (this.inLab && i === 0 && (!this.lab || this.lab.mb !== 4 || this.lab.files !== 0)) return false
     if (option[1]) {
       this.misses++
+      return false
+    }
+    if (this.phase === 1 && !this.repair()) {
+      this.stage(this.index)
       return false
     }
     this.phase++
     return true
   }
   advance() {
-    if (this.recovered) {
-      this.index++
-      this.phase = 0
-    }
+    if (this.recovered) this.stage(this.index + 1)
   }
-}
-
-export const cars = [
-  [-4.17, 26, 2, 0xe6a031],
-  [4.13, 31, 0, 0x678294],
-  [-4.1, -17, 0, 0xa8bfc7],
-  [44, -24, 2, 0x8a8eaa],
-  [-52, 22, 0, 0xdab155],
-]
-const lane = (p: number) => Math.abs(p - 48 * Math.round(p / 48))
-export function walkable(x: number, z: number) {
-  if (Math.abs(x) > 56.2 || Math.abs(z) > 56.2 || Math.min(lane(x), lane(z)) > 8.85) return false
-  if (lane(z) < 1.08 && Math.abs(lane(x) - 16) < 0.76) return false
-  for (const car of cars) if (Math.abs(car[0] - x) < 1.36 && Math.abs(car[1] - z) < 2.68) return false
-  for (const t of cases) {
-    const side = t.face % 2 !== 0
-    if (Math.abs(x - t.x) < (side ? 0.66 : 1.02) && Math.abs(z - t.z) < (side ? 1.02 : 0.66)) return false
-  }
-  const along = (p: number) => Math.abs(Math.abs(p) - 24 * Math.round((Math.abs(p) - 12) / 24) - 12)
-  if (Math.abs(lane(x) - 6.17) < 0.38 && along(z) < 0.38) return false
-  if (Math.abs(lane(z) - 6.17) < 0.38 && along(x) < 0.38) return false
-  return true
-}
-
-const size = 115,
-  mid = 57
-const index = (x: number, z: number) => x + mid + size * (z + mid)
-const point = (i: number) => ({ x: (i % size) - mid, z: Math.floor(i / size) - mid })
-const routes = new Map<Point, Int32Array>()
-const directions = [1, -1, -size, size]
-// Flood out from all usable faces once per incident so an off-course player always gets a route home.
-function field(goal: Point) {
-  const next = new Int32Array(size * size).fill(-1)
-  const queue: number[] = []
-  for (let z = goal.z - 2; z <= goal.z + 2; z++)
-    for (let x = goal.x - 2; x <= goal.x + 2; x++) {
-      if (walkable(x, z) && Math.hypot(x - goal.x, z - goal.z) < 1.7) {
-        const i = index(x, z)
-        queue.push(i)
-        next[i] = i
-      }
-    }
-  for (let j = 0; j < queue.length; j++) {
-    const i = queue[j],
-      a = point(i)
-    for (const dir of directions) {
-      const n = i + dir
-      if (next[n] !== -1) continue
-      const b = point(n)
-      if (!walkable(b.x, b.z) || !walkable((a.x + b.x) / 2, (a.z + b.z) / 2)) continue
-      next[n] = i
-      queue.push(n)
-    }
-  }
-  routes.set(goal, next)
-  return next
-}
-export function route(from: Point, goal: Point) {
-  const next = routes.get(goal) ?? field(goal)
-  let i = index(Math.round(from.x), Math.round(from.z))
-  if (next[i] === -1) {
-    let min = Infinity
-    for (const offset of [-size - 1, -size, -size + 1, -1, 1, size - 1, size, size + 1]) {
-      const n = index(Math.round(from.x), Math.round(from.z)) + offset
-      if (next[n] < 0) continue
-      const p = point(n),
-        dist = Math.hypot(p.x - from.x, p.z - from.z)
-      if (dist < min) {
-        i = n
-        min = dist
-      }
-    }
-  }
-  const path: Point[] = []
-  while (next[i] >= 0) {
-    path.push(point(i))
-    if (i === next[i]) break
-    i = next[i]
-  }
-  return path
 }

@@ -139,6 +139,7 @@ const pavement = {
     paving: { value: null },
     lightMap2D: { value: null },
     time: { value: 0 },
+    fallback: { value: false },
   },
   vertexShader: `
     uniform mat4 textureMatrix;
@@ -152,6 +153,7 @@ const pavement = {
   fragmentShader: `
     uniform sampler2D tDiffuse,road,rough,paving,lightMap2D;
     uniform float time;
+    uniform bool fallback;
     varying vec4 reflection;
     varying vec3 pos;
     float line(float x, float w){
@@ -163,7 +165,8 @@ const pavement = {
       vec2 p=pos.xz;
       vec3 view=cameraPosition-pos;
       float d=length(view);
-      vec2 g=abs(mod(p+24.,48.)-24.);
+      // Asphalt follows the aprons of the server districts. Inside the pit there are no fragments.
+      vec2 g=vec2(min(abs(abs(p.x)-124.),abs(p.x)),min(min(abs(p.y+158.),abs(p.y+108.)),abs(p.y-124.)));
       float a=min(g.x,g.y),b=max(g.x,g.y);
       bool sidewalk=a>5.8;
       vec2 uv=p*.27;
@@ -181,17 +184,22 @@ const pavement = {
       n+=delta*line(length(delta)-ring*.31,.012)*(1.-ring)*.26*wet;
       float grain=clamp(1.-wet*.88+grout*.2,.04,1.);
       vec2 warp=(n*.27+low*.08)*grain*vec2(.24,1.0);
+      vec3 reflected=vec3(.031,.07,.145);
+      if(!fallback){
       vec2 r=reflection.xy/reflection.w + warp;
-      vec3 reflected=texture2D(tDiffuse,r).rgb*.4;
+      reflected=texture2D(tDiffuse,r).rgb*.4;
       reflected+=texture2D(tDiffuse,r+warp*1.1+vec2(0,.005)).rgb*.2;
       reflected+=texture2D(tDiffuse,r-warp*.68-vec2(0,.005)).rgb*.2;
       reflected+=texture2D(tDiffuse,r+warp*1.9).rgb*.2;
-      vec3 light=texture2D(lightMap2D,p/144.+.5).rgb;
+      }
+      vec3 light=texture2D(lightMap2D,p/1200.+.5).rgb;
       vec3 base=stone*.27;
       if(sidewalk){
         base=texture2D(paving,uv).rgb*.52*(1.-grout*.77);
         base*=1.-.65*line(a-5.99,.015);
-        base*=1.-.85*smoothstep(8.,10.,a);
+        base*=1.-.38*smoothstep(8.,10.,a);
+        float stripe=line(abs(mod(p.x+12.,24.)-12.)-5.1,.055);
+        base+=vec3(.33,.23,.08)*stripe*step(.3,pos.y)*step(.45,fract(p.y/4.));
       } else {
         float median=line(a-.135,.046)*step(8.,b);
         float edge=line(a-5.28,.06)*step(7.5,b);
@@ -203,17 +211,25 @@ const pavement = {
         base*=1.-.6*line(a-5.76,.065);
       }
       float fresnel=pow(1.-abs(view.y)/d,3.);
-      float amount=(.075+.43*fresnel)*(.39+.65*wet)*(sidewalk?.58:1.);
+      float amount=(.075+.43*fresnel)*(.39+.65*wet)*(sidewalk?.84:1.);
       vec3 result=base*(vec3(.12,.23,.34)+light*2.1)+reflected*amount;
       result+=light*.024*(1.+n.x);
-      float fog=1.-exp(-.00019*d*d);
-      gl_FragColor=vec4(mix(result,vec3(.042,.129,.228),fog),1.);
+      float fog=1.-exp(-.000009*d*d);
+      gl_FragColor=vec4(mix(result,vec3(.018,.056,.117),fog),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`,
 }
-export function makeStreet(road: T.Texture, rough: T.Texture, paving: T.Texture, light: T.Texture) {
-  const plane = new Reflector(new T.PlaneGeometry(520, 520), {
-    textureWidth: 960,
-    textureHeight: 540,
+export function makeStreet(
+  geometry: T.BufferGeometry,
+  road: T.Texture,
+  rough: T.Texture,
+  paving: T.Texture,
+  light: T.Texture,
+) {
+  const plane = new Reflector(geometry, {
+    textureWidth: 768,
+    textureHeight: 432,
     multisample: 0,
     shader: pavement,
   })

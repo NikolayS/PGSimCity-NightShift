@@ -1,0 +1,208 @@
+import { Vector3 } from 'three'
+import type { CollisionWorld } from '../upstream/src/engine/collision'
+import { createMoveResult } from '../upstream/src/engine/collision'
+import { CITY, BUFFER_POOL_GATES, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
+import { sampleOutline, outlineBounds } from '../upstream/src/world/slonik'
+import { sites as cases, siteCase, type Point } from './shift'
+
+export type Walker = Point & { floor: number; height: number; velocity: number }
+const radius = 0.35
+const from = new Vector3(),
+  to = new Vector3(),
+  probe = new Vector3(),
+  result = createMoveResult()
+export function move(collision: CollisionWorld, p: Walker, x: number, z: number, dt: number) {
+  from.set(p.x, p.floor + p.height, p.z)
+  to.set(x, from.y, z)
+  collision.move(from, to, radius, 1.8, result)
+  const q = result.position
+  const ground = collision.groundAt(probe.set(q.x, p.floor + 0.83, q.z), 1.64)
+  // Do not let a spectator jump off the island or cross the excavation in midair.
+  if (ground !== null && ground >= CITY.storage.y - 1) {
+    p.x = q.x
+    p.z = q.z
+    p.floor = ground
+  }
+  p.velocity -= dt * 22
+  if (
+    p.velocity > 0 &&
+    collision.ceilingAt(probe.set(p.x, p.floor + p.height + 1.8, p.z), radius, p.velocity * dt + 0.02) !==
+      null
+  )
+    p.velocity = 0
+  p.height = Math.max(0, p.height + p.velocity * dt)
+  if (!p.height) p.velocity = 0
+}
+
+const ring = sampleOutline(24)
+const bounds = outlineBounds(ring)
+const offsetX = 4 - Math.floor(bounds.x0),
+  offsetZ = 4 - Math.floor(bounds.z0)
+const w = Math.ceil(bounds.x1) + offsetX + 5,
+  h = Math.ceil(bounds.z1) + offsetZ + 5
+const index = (x: number, z: number) => Math.round(x) + offsetX + w * (Math.round(z) + offsetZ)
+const xOf = (i: number) => (i % w) - offsetX,
+  zOf = (i: number) => Math.floor(i / w) - offsetZ
+const dirs = [-1, 1, -w, w]
+const pit = CITY.pit,
+  deck = CITY.deck
+const contour = new Path2D()
+for (let i = 0; i < ring.length; i += 2) contour.lineTo(ring[i], ring[i + 1])
+contour.closePath()
+
+// The route planner uses a one-metre raster of the island and static collision geometry.
+// Player movement always uses the original 3D surfaces, rails, stairs and moving solids.
+export function navigation(collision: CollisionWorld) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')!
+  ctx.translate(offsetX + 0.5, offsetZ + 0.5)
+  ctx.fillStyle = '#264353'
+  ctx.fill(contour)
+  ctx.strokeStyle = '#67b2cc'
+  ctx.lineWidth = 2
+  ctx.stroke(contour)
+  ctx.clearRect(-pit.x, -pit.z, 2 * pit.x, 2 * pit.z)
+  ctx.fillStyle = '#466476'
+  for (const gate of BUFFER_POOL_GATES) {
+    const sign = gate.side === 'west' || gate.side === 'north' ? -1 : 1
+    if (gate.side === 'north' || gate.side === 'south')
+      ctx.fillRect(gate.at - 2.8, 0, 5.6, sign * (pit.z + 2))
+    else ctx.fillRect(0, gate.at - 2.8, sign * (pit.x + 2), 5.6)
+  }
+  ctx.fillRect(-deck.w / 2, -deck.d / 2, deck.w, deck.d)
+  ctx.strokeStyle = '#86d9f96b'
+  ctx.lineWidth = 2
+  for (const name of ['clients', 'wal', 'maintenance', 'replication', 'backends']) {
+    const b = DISTRICT_BOUNDS[name]
+    ctx.strokeRect(b.x[0], b.z[0], b.x[1] - b.x[0], b.z[1] - b.z[0])
+  }
+  const raster = ctx.getImageData(0, 0, w, h)
+  const pass = new Uint8Array(w * h)
+  for (let i = 0; i < pass.length; i++) pass[i] = Number(raster.data[i * 4 + 3] > 230)
+  // The access ramps lead into the buffer pool. Keep the guide on dry pavement.
+  const curb = Math.ceil(CITY.buf.halfSpan + 1.2)
+  for (let z = -curb; z <= curb; z++)
+    for (let x = -curb; x <= curb; x++) {
+      pass[index(x, z)] = 0
+      raster.data.set([22, 113, 140, 255], 4 * index(x, z))
+    }
+  const mesh = collision.debugMesh()
+  const boxes = mesh.geometry.getAttribute('position').array
+  // The collider's debug view represents each box with two four-edge rings and four uprights.
+  for (let k = 0; k < boxes.length; k += 72) {
+    const x0 = boxes[k],
+      z0 = boxes[k + 2],
+      x1 = boxes[k + 3],
+      z1 = boxes[k + 11]
+    const minY = boxes[k + 1],
+      maxY = boxes[k + 25]
+    if (minY > 5 || maxY < 0.7) continue
+    for (let z = Math.ceil(z0 - 0.84); z <= z1 + 0.84; z++)
+      for (let x = Math.ceil(x0 - 0.84); x <= x1 + 0.84; x++) {
+        const i = index(x, z)
+        if (!pass[i]) continue
+        const level = Math.abs(x) < pit.x && Math.abs(z) < pit.z ? 3 : 0
+        if (maxY <= level + 0.82 || minY >= level + (level ? 1.8 : 2.4)) continue
+        pass[i] = 0
+        raster.data.set([11, 28, 44, 255], i * 4)
+      }
+  }
+  mesh.geometry.dispose()
+  ctx.putImageData(raster, 0, 0)
+  const next = new Int32Array(w * h),
+    queue = new Int32Array(w * h)
+  let destination = -1
+  function field(goal: number) {
+    next.fill(-1)
+    destination = goal
+    const t = cases[goal]
+    let n = 0
+    for (let z = t.z - 2; z <= t.z + 2; z++)
+      for (let x = t.x - 2; x <= t.x + 2; x++) {
+        const i = index(x, z)
+        if (pass[i] && Math.hypot(x - t.x, z - t.z) <= 2.5) {
+          queue[n++] = i
+          next[i] = i
+        }
+      }
+    for (let k = 0; k < n; k++) {
+      const i = queue[k]
+      for (let d = 0; d < 4; d++) {
+        const j = i + dirs[d]
+        if (pass[j] && next[j] === -1) {
+          next[j] = i
+          queue[n++] = j
+        }
+      }
+    }
+    return n
+  }
+  function route(p: Point, goal: number, limit = 4000) {
+    if (destination !== goal) field(goal)
+    let cur = index(p.x, p.z)
+    if (next[cur] < 0) {
+      let best = Infinity
+      for (let j = -6; j <= 6; j++)
+        for (let i = -6; i <= 6; i++) {
+          const n = index(p.x + i, p.z + j)
+          if (next[n] >= 0 && i * i + j * j < best) {
+            cur = n
+            best = i * i + j * j
+          }
+        }
+    }
+    const path: Point[] = []
+    while (next[cur] >= 0 && path.length < limit) {
+      path.push({ x: xOf(cur), z: zOf(cur) })
+      if (cur === next[cur]) break
+      cur = next[cur]
+    }
+    return path
+  }
+  function draw(
+    m: CanvasRenderingContext2D,
+    p: Point & { yaw: number },
+    goal: number,
+    path: Point[],
+    wide: boolean,
+  ) {
+    const scale = wide ? Math.min(304 / w, 304 / h) : 1.05
+    m.setTransform(1, 0, 0, 1, 0, 0)
+    m.clearRect(0, 0, 372, 372)
+    m.translate(186, 186)
+    m.scale(scale, scale)
+    m.translate(wide ? offsetX - w / 2 : -p.x, wide ? offsetZ - h / 2 : -p.z)
+    m.drawImage(c, -offsetX, -offsetZ)
+    m.strokeStyle = '#ffc14b'
+    m.lineWidth = 3.7 / scale
+    m.beginPath()
+    m.moveTo(p.x, p.z)
+    for (const point of path) m.lineTo(point.x, point.z)
+    if (goal < cases.length) m.lineTo(cases[goal].x, cases[goal].z)
+    m.stroke()
+    for (let j = 0; j < cases.length; j++) {
+      if (j >= 5 && j !== goal) continue
+      m.fillStyle = j === goal ? '#ffc14b' : j < siteCase[goal] ? '#74edc3' : '#cbd9eb'
+      m.beginPath()
+      m.arc(cases[j].x, cases[j].z, (j === goal ? 7 : 4) / scale, 0, Math.PI * 2)
+      m.fill()
+    }
+    m.translate(p.x, p.z)
+    m.rotate(-p.yaw)
+    m.scale(1 / scale, 1 / scale)
+    m.fillStyle = '#fff'
+    m.strokeStyle = '#02172a'
+    m.lineWidth = 2
+    m.beginPath()
+    m.moveTo(0, -14)
+    m.lineTo(10, 10)
+    m.lineTo(0, 6)
+    m.lineTo(-10, 10)
+    m.closePath()
+    m.fill()
+    m.stroke()
+  }
+  return { draw, route, field, canvas: c }
+}

@@ -27,12 +27,6 @@ export async function runSequence({ send, logs, output, url }) {
     window.tick=ms=>{time+=ms;const queue=pending;pending=[];queue.forEach(f=>f(time))}
     window.fire=(code,action='keydown')=>window.dispatchEvent(new KeyboardEvent(action,{code}))
     window.press=code=>{fire(code);fire(code,'keyup')}
-    window.walk=(code,meters)=>{
-      fire(code);fire('ShiftLeft')
-      let ms=meters/8.4*1000
-      while(ms>.001){tick(Math.min(110,ms));ms-=110}
-      fire('ShiftLeft','keyup');fire(code,'keyup');tick(1)
-    }
   `,
   })
   await send('Page.navigate', { url: url + '?walk=test' })
@@ -43,45 +37,23 @@ export async function runSequence({ send, logs, output, url }) {
   )
   assert.equal(await evaluate('document.body.dataset.mode'), 'pause')
   await evaluate("press('KeyP');tick(16)")
-  const paths = [
-    [
-      ['W', 22],
-      ['D', 6],
-    ],
-    [
-      ['A', 3],
-      ['W', 20],
-      ['A', 22],
-      ['W', 2],
-    ],
-    [
-      ['S', 2],
-      ['A', 27],
-      ['W', 23],
-      ['D', 4],
-    ],
-    [
-      ['A', 4],
-      ['W', 18],
-      ['D', 63],
-      ['S', 3],
-    ],
-    [
-      ['W', 4],
-      ['D', 29],
-      ['S', 68],
-      ['A', 4],
-    ],
-  ]
-  const answers = [
-    [2, 3],
-    [1, 2],
-    [3, 1],
-    [2, 3],
-    [1, 2],
-  ]
-  for (const [i, path] of paths.entries()) {
-    for (const [code, n] of path) await evaluate("walk('Key" + code + "'," + n + ')')
+  const answers = [[2], [3], [1, 2], [3, 1], [2], [3], [1, 2]]
+  let boosts = 0
+  for (const [i, choices] of answers.entries()) {
+    await evaluate("fire('KeyR')")
+    for (let j = 0; j < 32; j++) {
+      const [done, n] = await evaluate(`(()=>{
+        let n=0
+        for(let k=0;k<18&&document.querySelector('#use').hidden;k++){
+          if(document.querySelector('#boost').textContent.includes('Boost now')&&!document.querySelector('#boost').hidden){press('Space');n++}
+          tick(118)
+        }
+        return [!document.querySelector('#use').hidden,n]
+      })()`)
+      boosts += n
+      if (done) break
+    }
+    await evaluate("fire('KeyR','keyup')")
     await screenshot('approach' + i)
     assert.equal(await evaluate("document.getElementById('use').hidden"), false, 'expected console ' + i)
     await evaluate("press('KeyE')")
@@ -90,14 +62,32 @@ export async function runSequence({ send, logs, output, url }) {
       assert.match(await evaluate("document.querySelector('.note').textContent"), /own process/)
       await screenshot('retry')
     }
-    for (const a of answers[i]) {
+    if (i === 2 || i === 6) {
+      assert.equal(await evaluate("!!document.querySelector('#observe')"), true)
+      await evaluate("press('KeyE')")
+      assert.match(await evaluate("document.querySelector('#panel pre').textContent"), /\+5 s/)
+    }
+    for (const a of choices) {
       assert.equal(await evaluate('document.body.dataset.mode'), 'terminal')
+      if (i === 3 && a === 1) {
+        await evaluate("document.querySelectorAll('[data-budget]')[1].click()")
+        assert.match(await evaluate("document.querySelector('#result').textContent"), /[1-9]\d* new files/)
+        await evaluate("document.querySelectorAll('[data-budget]')[2].click()")
+        assert.match(await evaluate("document.querySelector('#result').textContent"), / 0 new files/)
+        await screenshot('lab')
+      }
       await evaluate("press('Digit" + a + "')")
+    }
+    console.log('Reached stop', i + 1, 'boosts', boosts)
+    if (i === 0 || i === 4) {
+      assert.equal(await evaluate('document.body.dataset.mode'), 'play')
+      await evaluate('tick(20)')
+      continue
     }
     assert.match(await evaluate("document.querySelector('#heading').textContent"), /restored/)
     await evaluate("document.querySelector('#panel .primary').click();tick(20)")
-    if (!i) {
-      const checkpoint = await evaluate("localStorage.getItem('nightshift.v1')")
+    if (i === 1) {
+      const checkpoint = await evaluate("localStorage.getItem('nightshift.pg.v3')")
       assert.equal(JSON.parse(checkpoint).index, 1)
       await send('Page.reload')
       await sleep(400)
@@ -105,16 +95,12 @@ export async function runSequence({ send, logs, output, url }) {
       assert.equal(await evaluate("document.querySelector('#start span').textContent"), 'Resume shift')
       await evaluate('start.click();tick(16)')
       assert.equal(await evaluate("document.getElementById('mission').textContent"), 'The old snapshot')
-      // Restart from spawn to exercise the full route with the initial heading.
-      await evaluate(
-        "press('KeyP');document.querySelector('#panel .actions button:last-child').click();document.querySelector('#panel .actions button:last-child').click();tick(20);walk('KeyW',22);walk('KeyD',6);press('KeyE');press('Digit1');press('Digit2');press('Digit3');document.querySelector('#panel .primary').click();tick(20)",
-      )
     }
-    console.log('Passed', i + 1)
   }
+  assert.ok(boosts > 0)
   assert.equal(await evaluate('document.body.dataset.mode'), 'complete')
   assert.match(await evaluate('document.querySelector("#panel h3").textContent'), /975/)
-  assert.equal(await evaluate("localStorage.getItem('nightshift.v1')"), null)
+  assert.equal(await evaluate("localStorage.getItem('nightshift.pg.v3')"), null)
   await screenshot('complete')
   assert.ok(!logs.some((l) => l.includes('EXCEPTION') || l.startsWith('[error]')), logs.join('\n'))
 }

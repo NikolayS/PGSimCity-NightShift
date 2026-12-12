@@ -3,3 +3,4 @@ dist/
 .DS_Store
 frames/
 night-shift.mp4
+.test-build/

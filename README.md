@@ -6,33 +6,41 @@
 
 Ticket sales have stopped. You are the DBA on call. Cross the city, find each numbered console, and work out what the data tells you before you intervene.
 
-This is a standalone first-person game inspired by [PGSimCity](https://github.com/NikolayS/PGSimCity). It borrows the idea of PostgreSQL mechanisms as districts and uses original street-level geometry, interactions and audio. The game runs locally in a WebGL 2 browser. No database connection is required.
+Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/tree/27195803d3978148d32bad4763f93eb710400d4e). The browser loads the original island outline, district and building factories, access bridges, underground storage, collision engine, and simulation. Night Shift adds rain, reflective paving, trains, street furniture, infill towers, shopfronts and mission consoles. The game and all model runs stay in the browser.
+
+[The earlier street-grid edition](https://nikolays.github.io/PGSimCity-NightShift/street/) remains playable separately. Its [source](https://github.com/NikolayS/PGSimCity-NightShift/tree/ab1d9e9) and save slot are independent.
 
 ## Your shift
 
-Move with **WASD**, look with the mouse or left and right arrows, hold **Shift** to run and press **Space** to jump. If mouse capture is unavailable, drag the view. Use **E** near a console and **1**, **2** or **3** to select an action. **P** pauses. **M** toggles sound and **F** toggles fullscreen. On a phone, use the left stick, swipe to look, and tap the on-screen buttons.
-
-The map points north. Follow the gold route around the buildings to the pulsing terminal. You earn 75 points for a diagnosis and 125 for a recovery. Rejected actions deduct 25 from your total. Each recovery is saved locally when you move to the next incident.
+* Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
+* Follow the gold arrows. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
+* Press **E** within three metres of a console. Use **1**, **2** or **3** to choose an action. Sample again when prompted. In the Query Lab, click a budget to measure the effect before applying it.
+* **P** or the pause button pauses play. Escape releases the mouse or closes an open panel. Click the street to capture the mouse again. **M** toggles sound and **F** toggles fullscreen. On touchscreens, use the left stick, swipe on the right and use the on-screen buttons.
+* Earn 75 points for a diagnosis and 125 for verified recovery. Rejected actions cost 25. Navigation time and boosts are tracked separately. Moving to the next incident saves a local checkpoint.
 
 ## What the instruments mean
 
-These are scripted PostgreSQL 18 exercises with fictional readings, accelerated outcomes and a fixed set of choices. SQL appears as text. No command is executed. Session ownership, workload budgets and authorization are case-specific. The physical routes are for navigation and do not represent data flow.
+Every case starts from a reproducible PGSimCity scenario. The visual world runs a slower copy of the workload for ambient activity. Each terminal samples an isolated model so time spent walking cannot clear the incident. You can compare two readings five model seconds apart and run repeatable trials of a fixed plan. At recovery, the game changes a simulation setting or submits a scenario decision, advances the simulation, and checks the result.
+
+No SQL executes. The examples use PostgreSQL 18 terminology. In particular, the lock scenario models one direct blocker, the memory trial changes the model workload globally while the SQL answer scopes the real setting to a transaction, and the standby gap measures local replay backlog. The route arrows and boost rings are game controls.
 
 | District | Investigation | PostgreSQL 18 reference |
 | --- | --- | --- |
 | Backend Row | Identify the blocker and release the abandoned transaction | [Information functions](https://www.postgresql.org/docs/18/functions-info.html) and [server signaling](https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADMIN-SIGNAL) |
-| Vacuum Yard | Find the snapshot preventing tuple cleanup | [Routine vacuuming](https://www.postgresql.org/docs/18/routine-vacuuming.html) |
+| Maintenance Yard | Find the snapshot preventing tuple cleanup | [Routine vacuuming](https://www.postgresql.org/docs/18/routine-vacuuming.html) |
 | Query Lab | Recognize a sort spill and constrain the scope of a memory change | [Resource consumption](https://www.postgresql.org/docs/18/runtime-config-resource.html) and [SET](https://www.postgresql.org/docs/18/sql-set.html) |
 | WAL Archive | Spot failing archive attempts and verify recovery | [Archiver statistics](https://www.postgresql.org/docs/18/monitoring-stats.html#MONITORING-PG-STAT-ARCHIVER-VIEW) |
-| Standby Pier | Separate WAL receipt from replay | [Recovery control functions](https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-RECOVERY-CONTROL) |
+| Standby B | Separate WAL receipt from replay | [Recovery control functions](https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-RECOVERY-CONTROL) |
 
 ## Develop
 
-Use Node.js 22.18 or newer. Run `npm ci`, then `npm run dev`. Run `npm test`, `npm run typecheck` and `npm run build` before publication. The static build uses relative URLs. GitHub Pages serves the build and the MP4 from the root of the separate **gh-pages** branch. Keep the MP4 when refreshing the build.
+Use Node.js 22.18 or newer. Clone with `--recurse-submodules` or run `git submodule update --init --depth 1` in this checkout. Run `npm ci`, then `npm run dev`. Run `npm test`, `npm run typecheck` and `npm run build` before publication. The static build uses relative URLs. GitHub Pages serves the build and the MP4 from the root of the separate **gh-pages** branch. Keep the MP4 and the street directory when refreshing the build.
 
-The browser checks use the gated Chrome driver in the original PGSimCity checkout. Set `CHROME_BIN` to the browser executable and `PGSIMCITY` to that checkout. With the game running on port 5173, run the following commands from this repository.
+The browser checks use the gated Chrome driver in the original PGSimCity checkout. Set `CHROME_BIN` to the browser executable and `PGSIMCITY` to the absolute path of the upstream submodule. With the game running on port 5173, run the following commands from this repository.
 
 ```sh
+CDP_PORT=9652 CDP_SEQUENCE=tools/touch.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/touch.png 3000 820 540
+CDP_PORT=9653 CDP_SEQUENCE=tools/focus.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/focus.png 3000 960 640
 CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/walk.png 3000 960 640
 ```
 
