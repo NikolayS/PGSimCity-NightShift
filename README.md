@@ -1,8 +1,8 @@
 # PGSimCity • Night Shift
 
-[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Listen to Night Express (MP3, 60 s)](https://nikolays.github.io/PGSimCity-NightShift/night-express.mp3) · [Watch the gameplay trailer (MP4, 48 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=descent)
+[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Listen to Night Express (MP3, 60 s)](https://nikolays.github.io/PGSimCity-NightShift/night-express.mp3) · [Watch the gameplay trailer (MP4, 54 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=graveyard)
 
-[![PGSimCity’s elephant-shaped island from the air at night](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=descent)
+[![PGSimCity’s elephant-shaped island from the air at night](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=graveyard)
 
 The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default mission takes you through five incidents and ten stops. Each mission and difficulty has its own checkpoint.
 
@@ -225,9 +225,9 @@ Omit the final clip name to render all lines. Run `npm test` to check coverage. 
 
 ### Trailer
 
-The 48-second trailer starts above PGSimCity’s elephant-shaped shoreline. One shot passes the original Home view at 3.5 seconds, dives between the arcades and passes under the train line. Teo speaks at street level at 8.5 seconds. The traffic, dialogue, cutover and two lock timeouts come from the game. A swept camera check runs against expanded city solids. Depth checks and up to six sub-frame exposures per frame cover the fast part of the descent. Capture controls are available only in development.
+The 54-second trailer starts above PGSimCity’s elephant-shaped shoreline. One shot passes the original Home view at 3.5 seconds, dives between the arcades and passes under the train line. Teo speaks at street level at 8.5 seconds. The traffic, dialogue, cutover and two lock timeouts come from the game. At 43.5 seconds, Teo introduces the [Scary Patch Contest](https://nikolays.github.io/PGSimCity-NightShift/?graveyard). The camera glides through the gate and stops at the SQL/PGQ memorial. The title lands at 49.5 seconds. A swept camera check runs against expanded city solids. Depth checks and up to six sub-frame exposures per frame cover the fast part of the descent. Capture controls are available only in development.
 
-Picture and sound share the 24 fps timeline in `tools/cues.json`. Frame −144 is the start of the movie and the output files run from 0000.jpg through 1151.jpg. The instrumental score uses a stereo Eleven Music performance, directed with [this composition plan](tools/orchestra.json). The private production take is an input to the mix. A fresh performance needs its own timing anchors in `tools/score.py`. No music account or API key is needed to play the game or watch the trailer. The mix uses Python 3, NumPy, SciPy, Rubber Band 4 and FFmpeg. The crew, footsteps, station sounds and train use the game’s audio banks.
+Picture and sound share the 24 fps timeline in `tools/cues.json`. Frame −144 is the start of the movie and the output files run from 0000.jpg through 1295.jpg. The instrumental score uses a stereo Eleven Music performance, directed with [this composition plan](tools/orchestra.json). The private production take is an input to the mix. The six-second graveyard passage reprises the opening piano above a low chord from that take. A slowed strike of the station bell accompanies the light on the memorial. A fresh performance needs its own timing anchors in `tools/score.py`. No music account or API key is needed to play the game or watch the trailer. The mix uses Python 3, NumPy, SciPy, Rubber Band 4 and FFmpeg. The crew, footsteps, station sounds and train use the game’s audio banks.
 
 For a new capture, put the instrumental take at `frames/descent/descent.mp3` and use a fresh frames directory.
 

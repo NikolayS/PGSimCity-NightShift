@@ -96,6 +96,10 @@ function setup(c, voices) {
     #copy.chart div{font-size:8.1vw;letter-spacing:-.018em}
     #copy.chart small{color:#98eeff;font-size:1.41vw;letter-spacing:.295em;margin-bottom:1.25vw}
     #copy.chart small:before{content:'';display:inline-block;width:3.2vw;height:.18vw;margin:0 .92vw .44vw .44vw;background:var(--amber)}
+    #copy.memorial{left:55vw;bottom:38vh!important;text-shadow:0 4px 24px #090516}
+    #copy.memorial div{font-size:5.85vw}
+    #copy.memorial small{font-size:1.36vw;letter-spacing:.18em;color:#dbccff}
+    #scrim.memorial{background:linear-gradient(100deg,transparent 20%,#07051b29 40%,#060616c9 70%,#080717ed)}
     #districts{position:fixed;inset:0;z-index:8;pointer-events:none}
     #districts span{position:absolute;color:#e2f9ff;background:#03111cdd;border-top:.13vw solid #66dbf5;
       font:600 1.41vw/1.1 Barlow;letter-spacing:.11em;padding:.42vw .7vw .48vw .83vw;white-space:nowrap;
@@ -168,7 +172,7 @@ function setup(c, voices) {
     const view = (x, y, z, yaw, pitch, fov, roll = 0, time = t) => {
       if (document.body.dataset.mode !== 'film') setMode('film')
       cameraPose(x, y, z, yaw, pitch, fov, roll)
-      const target = frame >= c.storage && frame < c.title ? 7 : frame < c.alarm ? 4 : 0
+      const target = frame >= c.storage && frame < c.graveyard ? 7 : frame < c.alarm ? 4 : 0
       if (frame < c.alarm) city.render(time - c.island / 24, shift.count, target, frame < c.home)
       else city.render(time, shift.count, target)
     }
@@ -203,6 +207,7 @@ function setup(c, voices) {
         'sync',
         'switch',
         'sky',
+        'seal',
         'title',
       ].map(glow),
     )
@@ -223,9 +228,12 @@ function setup(c, voices) {
         (frame >= c.switch ? 100 : (100 * n) / cutover.slots) +
         '%"></div>'
     }
-    const side = (frame >= c.convert && frame < c.sky) || (frame >= c.hard && frame < c.title)
+    const side = (frame >= c.convert && frame < c.sky) || (frame >= c.hard && frame < c.graveyard)
     copy.className =
       frame >= c.title ? 'end' : side ? 'side' : frame >= c.radio && frame < c.convert ? 'right' : ''
+    const memorial = frame >= c.marker && frame < c.title
+    shade.classList.toggle('memorial', memorial)
+    if (memorial) copy.className = 'memorial'
     if (go('teo')) aerial.release()
     districts.hidden = frame < c.home || frame >= c.dive
     if (frame < c.teo) {
@@ -426,7 +434,7 @@ function setup(c, voices) {
         '<code>REPACK (CONCURRENTLY) sales_dec;</code>',
       )
       fade = clamp(1 - (t - 30.5) * 5)
-    } else if (frame < c.title) {
+    } else if (frame < c.graveyard) {
       if (go('hard')) {
         for (const [op, n] of [['select', 2], ['toggle', 0], ['toggle', 1], ['build']])
           if (!late.act(op, n)) throw Error('Failed storage ' + op)
@@ -439,7 +447,7 @@ function setup(c, voices) {
       window.studio.tickClock(Math.max(0, t - Math.max(last, 34)))
       title(
         34,
-        37.5,
+        c.graveyard / 24,
         'HARD   /   REPACK (CONCURRENTLY)',
         'ONE READER.<br><em>60 SECONDS.</em>',
         'ACCESS EXCLUSIVE waits.<code>lock_timeout = ' +
@@ -447,18 +455,67 @@ function setup(c, voices) {
           '</code>',
       )
       fade = clamp((t - 37.12) * 2.8)
+    } else if (frame < c.marker) {
+      // True camera move down the centre aisle. Pitch away from the
+      // lettering before passing below the arch. Keep the fence outside
+      // the near plane, even at the widest point of the lens.
+      const smooth = (u) => u * u * (3 - 2 * u)
+      const approach = span('graveyard', 'aisle')
+      const rush = span('aisle', 'marker')
+      const u = smooth(rush)
+      const gate = city.gfx.scene.getObjectByName('night.patchGarden').position
+      const x = gate.x + 2.2 * (1 - approach) ** 2 - 0.68 * u
+      const z = gate.z + 9.1 - 3.2 * approach - 1.82 * rush - 15.48 * u
+      const y = 1.03 + 0.52 * smooth(approach) + 0.54 * u
+      const pitch = 0.185 + 0.084 * smooth(approach) - 0.345 * smooth(clamp((frame - c.aisle + 4) / 21))
+      const yaw = Math.atan2(x - gate.x, Math.max(5.9, z - gate.z)) + 0.39 * rush ** 3
+      const book = city.garden.register
+      // Use the game's actual reward lights without saving a checkpoint.
+      book.marks = frame < c.arch ? 0 : frame < c.arch + 6 ? 3 : 15
+      book.secrets = 0
+      view(
+        x,
+        y,
+        z,
+        yaw,
+        pitch,
+        55 - approach * 3 + 13 * u,
+        -0.025 * (1 - approach) + 0.048 * Math.sin(Math.PI * rush),
+      )
+      lens('graveyard', t, Math.max(5.4, z - gate.z), 0.004, true, sample)
+      fade = clamp(1 - (frame - c.graveyard) / 7)
+    } else if (frame < c.title) {
+      // Match the turn onto marker five. Its seal lights on the bell.
+      const u = span('marker', 'title'),
+        gate = city.gfx.scene.getObjectByName('night.patchGarden').position
+      const x = gate.x - 2.32 - 1.19 * u,
+        z = gate.z - 12.15 - 0.3 * u
+      city.garden.register.marks = frame < c.seal ? 15 : 31
+      look(
+        x,
+        1.13 + 0.32 * u,
+        z,
+        gate.x - 2.66 - 0.29 * u,
+        1.36,
+        gate.z - 16,
+        51 - 6 * u,
+        -0.025 + 0.033 * u,
+      )
+      lens('graph', t, Math.hypot(gate.x - 4 - x, gate.z - 15.58 - z), 0.007, true, sample)
+      title(c.marker / 24, c.title / 24, 'PG19   /   PATCH GRAVEYARD', 'WHICH ONES<br><em>SURVIVED?</em>')
+      fade = clamp((frame - c.title + 7) / 7)
     } else {
       const u = span('title', 'out')
       look(1.2 + u * 1.1, 1.22, -176 + u * 3, -12, 6.8, -145, 57)
       lens('end', t, 21, 0.002, true)
       title(
-        37.5,
-        42.5,
+        c.title / 24,
+        c.out / 24,
         'PGSimCity',
         'NIGHT<br><em>SHIFT</em>',
         '4 missions  /  16 incidents  /  3 difficulties<br><br><em>nikolays.github.io/PGSimCity-NightShift/</em>',
       )
-      fade = Math.max(clamp(1 - (t - 37.5) * 4), clamp((t - 41.35) / 0.62))
+      fade = Math.max(clamp(1 - (t - c.title / 24) * 4), clamp((t - c.out / 24 + 1.15) / 0.62))
     }
     if (side) {
       const panel = document.getElementById('panel')
@@ -471,7 +528,8 @@ function setup(c, voices) {
     if (copy.innerHTML !== caption) copy.innerHTML = caption
 
     copy.style.opacity = opacity
-    shade.style.opacity = frame < c.home ? 0.5 * opacity : side ? 0 : opacity * (t >= 37.5 ? 1 : 0.76)
+    shade.style.opacity =
+      frame < c.home ? 0.5 * opacity : side ? 0 : opacity * (frame >= c.marker ? 1 : 0.76)
     veil.style.opacity = fade
     last = t
   }
@@ -539,6 +597,13 @@ export async function runSequence({ send, output, logs }) {
         [760, 'That’s where the long report catches up with us.'],
       ],
     ],
+    [
+      'TEO',
+      'ghost-7',
+      cues.contest,
+      cues.aisle,
+      [[cues.contest, 'Six entries in the Scary Patch Contest.']],
+    ],
   ].map(([name, key, at, end, lines]) => {
     const data = execFileSync('ffmpeg', [
       '-v',
@@ -567,12 +632,21 @@ export async function runSequence({ send, output, logs }) {
         -144, -125, -110, -100, -88, -72, -60, -51, -42, -30, -23, -18, -12, -6, 0, 4, 8, 12, 15, 18, 21,
         24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 59, 60, 61, 82, 112, 141, 144, 162, 200, 210, 235,
         251, 252, 289, 312, 334, 348, 359, 363, 400, 439, 445, 459, 465, 480, 503, 512, 544, 553, 576, 602,
-        640, 678, 705, 739, 763, 793, 815, 818, 845, 880, 937, 984,
+        640, 678, 705, 739, 763, 793, 815, 818, 845, 880, 906, 913, 930, 948, 957, 962, 967, 971, 974, 977,
+        981, 986, 990, 993, 994, 998, 1002, 1013, 1022, 1025, 1034, 1041, 1047, 1076, 1122,
       ]
     : Array.from({ length: cues.out - cues.island }, (_, i) => i + cues.island)
   for (const i of frames) {
-    const samples = !check && i >= -108 && i < cues.teo ? (i >= -10 && i < 52 ? 6 : 3) : 1
-    // Half-frame shutter while descending. The last sample owns the captions.
+    const samples = check
+      ? 1
+      : i >= cues.aisle && i < cues.marker
+        ? 5
+        : i >= -108 && i < cues.teo
+          ? i >= -10 && i < 52
+            ? 6
+            : 3
+          : 1
+    // Half-frame shutter on the descent and the glide through the arch. The last sample owns the captions.
     await ev(
       samples === 1
         ? 'window.shot(' + i + ')'

@@ -1268,8 +1268,8 @@ el('watch').onclick = () => {
     status.textContent = 'Trailer unavailable · Reopen to retry'
   }
   clip.src = import.meta.env.DEV
-    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=descent'
-    : './night-shift.mp4?v=descent'
+    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=graveyard'
+    : './night-shift.mp4?v=graveyard'
   clip.muted = !audible
   clip.volume = 1
   trailerAudio(true)

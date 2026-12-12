@@ -23,10 +23,22 @@ test('the camera descends continuously via the original Home eye and clears the 
 })
 test('orchestral plan, frame clock and street landing agree', () => {
   const plan = JSON.parse(readFileSync('tools/orchestra.json', 'utf8')).composition_plan
-  const events = ['teo', 'alarm', 'radio', 'fence', 'storage', 'title', 'out']
+  // The reprise between REPACK and the titles is cut from the original take.
+  const events = ['teo', 'alarm', 'radio', 'fence', 'storage', 'graveyard', 'out']
   let ms = 0
   for (const [i, chunk] of plan.chunks.entries()) {
     ms += chunk.duration_ms
-    assert.equal((ms * 24) / 1000, cues[events[i]] - cues.island)
+    const insert = events[i] === 'out' ? cues.title - cues.graveyard : 0
+    assert.equal((ms * 24) / 1000 + insert, cues[events[i]] - cues.island)
   }
+})
+
+test('the graveyard fits between the last incident and the final chord', () => {
+  const beats = ['long', 'graveyard', 'contest', 'aisle', 'arch', 'marker', 'seal', 'title', 'out'].map(
+    (k) => cues[k],
+  )
+  assert.ok(beats.every((f, i) => Number.isInteger(f) && (!i || f > beats[i - 1])))
+  assert.equal(cues.aisle - cues.contest, 56) // stop in the pause before the next sentence
+  assert.equal(cues.title - cues.graveyard, 6 * 24)
+  assert.equal(cues.out - cues.island, 54 * 24)
 })

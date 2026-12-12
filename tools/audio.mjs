@@ -41,7 +41,7 @@ export async function runSequence({ send, logs, url }) {
     assert.ok(await ev("panel.querySelector('.screeningStatus').hidden"))
     assert.deepEqual(result.slice(0, 3), [false, 1, false])
     assert.ok(result[3] > 0.1 && result[4] === 1920)
-    assert.ok(Math.abs(result[5] - 48) < 0.1, 'Expected the descent trailer')
+    assert.ok(Math.abs(result[5] - 54) < 0.1, 'Expected the Patch Graveyard cut')
     await ev("panel.querySelector('button').click()")
   }
   await send('Page.reload')
