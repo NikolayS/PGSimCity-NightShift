@@ -1,63 +1,49 @@
-// Short PCM sounds are made once, locally, on the first audio gesture.
-// Keep the crack of the sole and the droplets in laptop speaker range.
+/// <reference types="vite/client" />
+import steps from './steps.mp3?inline'
+
+// Six real shoe sounds, 400 ms per slot. See the CC0 credit in NOTICE.txt.
+// The small bank ships in the game bundle so the first stride needs no network.
 export type Step = 'street' | 'rung' | 'landing'
-export function makeStep(ctx: BaseAudioContext, kind: Step, side: number) {
-  const rate = ctx.sampleRate
-  const clip = ctx.createBuffer(1, Math.ceil(rate * 0.32), rate)
-  const wave = clip.getChannelData(0)
-  const metal = kind === 'rung'
-  const landing = kind === 'landing'
-  const tau = Math.PI * 2
-  let low = 0,
-    mid = 0,
-    high = 0,
-    phase = 0
-  // Filter bands for the heel, wet grit and the scrape of the toe.
-  const pole = (hz: number) => 1 - Math.exp((-tau * hz) / rate)
-  const a = pole(240),
-    b = pole(1450),
-    c = pole(5000)
-  for (let i = 0; i < wave.length; i++) {
-    const t = i / rate
-    const noise = Math.random() * 2 - 1
-    low += (noise - low) * a
-    mid += (noise - mid) * b
-    high += (noise - high) * c
-    const toe = Math.max(0, t - (side ? 0.073 : 0.06))
-    const push = Math.min(1, toe * 120) * Math.exp(-toe * 21)
-    const hit = Math.min(1, t * 480) * Math.exp(-t * (landing ? 19 : 30))
-    phase += (tau * (88 + side * 12 + 122 * Math.exp(-t * 48))) / rate
-    const heel = hit * (0.2 * Math.sin(phase) + 0.085 * Math.sin(phase * 2.03) + low * 0.8)
-    const crunch = (mid - low) * (0.85 * hit + 0.23 * push)
-    const splash = (high - mid) * (0.32 * hit + 0.22 * push)
-    const ring = metal
-      ? Math.min(1, t * 600) *
-        (0.115 * Math.sin(tau * 738 * t) + 0.054 * Math.sin(tau * 1541 * t)) *
-        Math.exp(-t * 18)
-      : 0
-    wave[i] =
-      Math.tanh((heel + crunch + splash + ring) * (landing ? 1.48 : 1)) *
-      Math.min(1, (wave.length - i) / 180)
+export function shoes(ctx: AudioContext) {
+  let bank: AudioBuffer | undefined
+  const data = atob(steps.slice(steps.indexOf(',') + 1))
+  const bytes = Uint8Array.from(data, (c) => c.charCodeAt(0))
+  void ctx
+    .decodeAudioData(bytes.buffer)
+    .then((buffer) => {
+      bank = buffer
+    })
+    .catch(() => {})
+  let last = -1
+  return (out: GainNode, kind: Step, volume = 1) => {
+    if (!bank) return
+    const src = ctx.createBufferSource(),
+      gain = ctx.createGain()
+    const n = kind === 'rung' ? 2 : 4
+    const first = kind === 'rung' ? 0 : 2
+    let slot = first + Math.floor(Math.random() * n)
+    if (slot === last) slot = first + ((slot - first + 1) % n)
+    last = slot
+    src.buffer = bank
+    src.playbackRate.value = (kind === 'landing' ? 0.86 : 0.96) + Math.random() * 0.07
+    gain.gain.value = volume * (kind === 'landing' ? 1.12 : 1)
+    src.connect(gain).connect(out)
+    src.start(0, 0.4 * slot, 0.395)
   }
-  return clip
 }
 
-// Independent sides, sparse impacts on nearby metal and distant continuous rain.
+// A quiet, centred patter with gaps. Fade both ends of every drop.
 export function rain(ctx: BaseAudioContext) {
   const rate = ctx.sampleRate
-  const clip = ctx.createBuffer(2, rate * 5, rate)
-  for (let ear = 0; ear < 2; ear++) {
-    const data = clip.getChannelData(ear)
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.087
-    for (let k = 0; k < 170; k++) {
-      const start = Math.floor(Math.random() * data.length)
-      const pitch = 550 + Math.random() * 2300
-      const gain = 0.035 + 0.16 * Math.random() ** 3
-      for (let i = 0; i < rate * 0.06; i++) {
-        const t = i / rate
-        const impact = Math.sin(2 * Math.PI * pitch * t * (1 + 8 * t)) * 0.68 + Math.random() - 0.5
-        data[(start + i) % data.length] += impact * gain * Math.exp(-t * 94) * Math.min(t * 1100, 1)
-      }
+  const clip = ctx.createBuffer(1, rate * 8, rate)
+  const data = clip.getChannelData(0)
+  for (let k = 0; k < 490; k++) {
+    const start = Math.floor(Math.random() * data.length)
+    const gain = 0.013 + 0.054 * Math.random() ** 3
+    const length = rate * (0.035 + 0.078 * Math.random())
+    for (let i = 0; i < length; i++) {
+      const envelope = Math.sin((Math.PI * i) / length) ** 2
+      data[(start + i) % data.length] += (Math.random() - 0.5) * gain * envelope
     }
   }
   return clip

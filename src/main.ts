@@ -19,6 +19,9 @@ import {
   chime,
   footstep,
   passingStep,
+  footstepsOn,
+  ambienceOn,
+  toggleLayer,
   audible,
   switchAudio,
   wakeAudio,
@@ -349,7 +352,7 @@ function pause() {
       total +
       ' incidents resolved · ' +
       shift.score +
-      ' points</p>',
+      ' points</p><div id="audioLayers" role="group" aria-label="Sound layers"></div>',
     [
       ['Resume', resume],
       ['Back to route', returnToRoute],
@@ -357,6 +360,30 @@ function pause() {
       ['Restart', restart],
     ],
   )
+  const layer = (name: string, on: () => boolean, change: () => void) => {
+    const button = document.createElement('button')
+    function sync() {
+      button.textContent = name + ' · ' + (on() ? 'On' : 'Off')
+      button.setAttribute('aria-pressed', String(on()))
+    }
+    button.onclick = () => {
+      change()
+      sync()
+    }
+    sync()
+    el('audioLayers').append(button)
+  }
+  layer(
+    'Steps',
+    () => footstepsOn,
+    () => toggleLayer('steps'),
+  )
+  layer(
+    'Ambience',
+    () => ambienceOn,
+    () => toggleLayer('ambience'),
+  )
+  layer('Voices', () => spoken, toggleSpeech)
 }
 function restart() {
   setMode('restart')
@@ -996,7 +1023,9 @@ function simulate(dt: number) {
     )
   } else traverse(city.collision, p, x, z, dt, city.staff.positions)
   const old = p.stride
-  p.stride += Math.hypot(ox - p.x, oz - p.z) * 1.49
+  // Keep the running cadence human even during fast travel and boost gates.
+  const cadence = speed > 14 ? 3.3 : run || steering || keys.has('KeyR') ? 3.05 : 1.98
+  p.stride += Math.min(Math.hypot(ox - p.x, oz - p.z) * 1.49, dt * cadence * Math.PI)
   if (airborne && !p.height) footstep('landing')
   else if (!climb.moving && !p.height && Math.floor(old / Math.PI) !== Math.floor(p.stride / Math.PI))
     footstep(climb.onDeck ? 'rung' : 'street')
@@ -1197,8 +1226,8 @@ function draw() {
   }
   city.render(now, shift.count, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
   if (!film && mode !== 'loading') {
-    railSound(now, city.camera.position, city.camera.rotation.y)
-    for (const step of city.staff.steps) passingStep(step, city.camera.position, city.camera.rotation.y)
+    railSound(now, city.camera.position)
+    for (const step of city.staff.steps) passingStep(step, city.camera.position)
   }
   if (mode === 'play') flightLabels()
 }

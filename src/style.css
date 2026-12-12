@@ -152,7 +152,12 @@ footer strong,
   gap: 12px;
 }
 .eyebrow i {
-  background: repeating-linear-gradient(112deg, transparent 0 2px, var(--amber) 2px 6px, transparent 6px 8px);
+  background: repeating-linear-gradient(
+    112deg,
+    transparent 0 2px,
+    var(--amber) 2px 6px,
+    transparent 6px 8px
+  );
   width: 43px;
   height: 11px;
 }
@@ -410,6 +415,24 @@ h2 {
 #panel .actions {
   margin-top: 24px;
   flex-wrap: wrap;
+}
+#audioLayers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+}
+#audioLayers button {
+  color: #b7c6d6;
+  border: 1px solid #7491ac66;
+  padding: 10px 12px;
+  font: 500 13px var(--mono);
+  background: #071122;
+}
+#audioLayers button[aria-pressed='true'] {
+  color: var(--aqua);
+  border-color: #67dbff80;
+  background: #0d3145;
 }
 #panel .primary,
 #panel .secondary {

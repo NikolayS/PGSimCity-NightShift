@@ -1,10 +1,24 @@
 import { carriageX } from './rail'
-import { makeStep, rain, type Step } from './foley'
+import { shoes, rain, type Step } from './foley'
 let ctx: AudioContext, bus: GainNode, ambience: GainNode, noise: AudioBuffer
-let boots: Record<Step, AudioBuffer[]>
-let foot = 0,
-  lastStep = -1
+let playShoe: ReturnType<typeof shoes>
+let lastStep = -1
 export let audible = true
+export let footstepsOn = true
+export let ambienceOn = true
+try {
+  footstepsOn = localStorage.getItem('nightshift.steps') !== 'off'
+  ambienceOn = localStorage.getItem('nightshift.ambience') !== 'off'
+} catch {}
+export function toggleLayer(layer: 'steps' | 'ambience') {
+  if (layer === 'steps') footstepsOn = !footstepsOn
+  else ambienceOn = !ambienceOn
+  const enabled = layer === 'steps' ? footstepsOn : ambienceOn
+  try {
+    localStorage.setItem('nightshift.' + layer, enabled ? 'on' : 'off')
+  } catch {}
+  mix()
+}
 export function wakeAudio() {
   if (!audible || typeof AudioContext === 'undefined' || ctx?.state === 'running') return
   if (!ctx) {
@@ -24,27 +38,18 @@ export function wakeAudio() {
     bus.connect(ctx.destination)
     ambience = ctx.createGain()
     ambience.connect(bus)
-    const pair = (kind: Step) => [makeStep(ctx, kind, 0), makeStep(ctx, kind, 1)]
-    boots = { street: pair('street'), rung: pair('rung'), landing: pair('landing') }
+    playShoe = shoes(ctx)
     noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    const hiss = ctx.createBufferSource()
-    hiss.buffer = rain(ctx)
-    hiss.loop = true
+    const drops = ctx.createBufferSource()
+    drops.buffer = rain(ctx)
+    drops.loop = true
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
-    filter.frequency.value = 4200
-    hiss.connect(filter).connect(ambience)
-    hiss.start()
-    for (const f of [55, 82.41, 110.3, 164.8, 248.2]) {
-      const tone = ctx.createOscillator(),
-        gain = ctx.createGain()
-      tone.frequency.value = f
-      gain.gain.value = f < 100 ? 0.014 : 0.019
-      tone.connect(gain).connect(ambience)
-      tone.start()
-    }
+    filter.frequency.value = 3000
+    drops.connect(filter).connect(ambience)
+    drops.start()
   }
   mix()
   if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
@@ -66,7 +71,7 @@ export function chime(notes: number[]) {
     tone.frequency.value = n
     tone.type = 'sine'
     gain.gain.setValueAtTime(0.001, t)
-    gain.gain.exponentialRampToValueAtTime(0.145, t + 0.016)
+    gain.gain.exponentialRampToValueAtTime(0.085, t + 0.035)
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6)
     tone.connect(gain).connect(bus)
     tone.start(t)
@@ -74,36 +79,18 @@ export function chime(notes: number[]) {
   })
 }
 export function footstep(kind: Step = 'street') {
-  if (!audible || ctx?.state !== 'running') return
+  if (!audible || !footstepsOn || ctx?.state !== 'running') return
   const t = ctx.currentTime
-  if (kind !== 'landing' && t - lastStep < 0.118) return
+  if (t - lastStep < 0.23) return
   lastStep = t
-  foot = 1 - foot
-  const src = ctx.createBufferSource(),
-    pan = ctx.createStereoPanner()
-  src.buffer = boots[kind][foot]
-  src.playbackRate.value = 0.94 + Math.random() * 0.12
-  pan.pan.value = kind === 'landing' ? 0 : foot ? 0.16 : -0.16
-  src.connect(pan).connect(bus)
-  src.start()
+  playShoe(bus, kind)
 }
 
 type Position = { x: number; y: number; z: number }
-export function passingStep(at: Position, eye: Position, yaw: number) {
-  if (!audible || ctx?.state !== 'running' || trailer) return
-  const x = at.x - eye.x,
-    z = at.z - eye.z
-  const distance = Math.hypot(x, at.y - eye.y, z)
-  if (distance >= 11) return
-  const src = ctx.createBufferSource(),
-    gain = ctx.createGain(),
-    pan = ctx.createStereoPanner()
-  src.buffer = boots.street[Math.random() < 0.5 ? 0 : 1]
-  src.playbackRate.value = 0.78 + Math.random() * 0.12
-  gain.gain.value = 0.5 * (1 - distance / 11)
-  pan.pan.value = (0.95 * (x * Math.cos(yaw) - z * Math.sin(yaw))) / Math.max(distance, 1)
-  src.connect(gain).connect(pan).connect(ambience)
-  src.start()
+export function passingStep(at: Position, eye: Position) {
+  if (!audible || !footstepsOn || ctx?.state !== 'running' || trailer) return
+  const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z)
+  if (distance < 9) playShoe(bus, 'street', 0.3 * (1 - distance / 9))
 }
 
 // Pre-rendered performances. Only the selected line and the next nearby
@@ -134,7 +121,11 @@ function mix() {
   // needs to hear footsteps, alarms and terminal acknowledgements.
   bus.gain.setTargetAtTime(trailer || !audible ? 0 : 1, t, 0.018)
   ambience.gain.cancelScheduledValues(t)
-  ambience.gain.setTargetAtTime(utterance ? 0.71 : 0.94, t, utterance ? 0.045 : 0.16)
+  ambience.gain.setTargetAtTime(
+    !ambienceOn ? 0 : utterance ? 0.71 : 0.94,
+    t,
+    !ambienceOn || utterance ? 0.045 : 0.16,
+  )
 }
 function readClip(key: string) {
   const cached = decoded.get(key)
@@ -203,19 +194,6 @@ export async function voice(key: string, radio: boolean, state?: (s: string) => 
       tap.connect(high).connect(low).connect(channel)
     } else {
       tap.connect(channel)
-      // Quiet early reflections off opposite walls, under the direct signal.
-      for (const [time, pan, gain] of [
-        [0.024, -0.6, 0.061],
-        [0.041, 0.7, 0.042],
-      ]) {
-        const delay = ctx.createDelay(0.06),
-          side = ctx.createStereoPanner(),
-          wet = ctx.createGain()
-        delay.delayTime.value = time
-        side.pan.value = pan
-        wet.gain.value = gain
-        tap.connect(delay).connect(side).connect(wet).connect(channel)
-      }
     }
     utterance = src
     meter = tap
@@ -242,11 +220,10 @@ export function trailerAudio(playing: boolean) {
   else mix()
 }
 
-// The nearest carriage passes over the listener. Wheel noise is filtered
-// from the existing rain buffer and follows the train through the stereo field.
-let rail: { gain: GainNode; pan: StereoPannerNode; wheels: BiquadFilterNode } | undefined
+// The carriage changes level with distance, with no alternating stereo movement.
+let rail: { gain: GainNode; wheels: BiquadFilterNode } | undefined
 let lastRail = -Infinity
-export function railSound(t?: number, eye?: Position, yaw = 0) {
+export function railSound(t?: number, eye?: Position) {
   if (!ctx) return
   const at = ctx.currentTime
   if (t === undefined || !eye || !audible || trailer) {
@@ -266,7 +243,6 @@ export function railSound(t?: number, eye?: Position, yaw = 0) {
   }
   if (!rail) {
     const src = ctx.createBufferSource(),
-      pan = ctx.createStereoPanner(),
       gain = ctx.createGain()
     gain.gain.value = 0
     src.buffer = noise
@@ -280,18 +256,12 @@ export function railSound(t?: number, eye?: Position, yaw = 0) {
     axle.Q.value = 0.66
     src.connect(wheels).connect(gain)
     src.connect(axle).connect(gain)
-    gain.connect(pan).connect(ambience)
+    gain.connect(ambience)
     src.start()
-    rail = { gain, pan, wheels }
+    rail = { gain, wheels }
   }
   const speed = Math.abs(Math.cos(t * 0.187))
-  const joint = Math.pow(Math.max(0, Math.cos(x * 1.022)), 6)
-  const nearby = Math.max(0, 1 - distance / 78)
-  rail.gain.gain.setTargetAtTime(nearby * nearby * speed * (0.63 + 0.43 * joint), at, 0.04)
-  rail.wheels.frequency.setTargetAtTime(220 + speed * 315 + joint * 107, at, 0.05)
-  rail.pan.pan.setTargetAtTime(
-    (0.84 * (dx * Math.cos(yaw) - dz * Math.sin(yaw))) / Math.max(distance, 1),
-    at,
-    0.075,
-  )
+  const nearby = Math.max(0, 1 - distance / 64)
+  rail.gain.gain.setTargetAtTime(nearby * nearby * speed * 0.27, at, 0.32)
+  rail.wheels.frequency.setTargetAtTime(255 + speed * 120, at, 0.32)
 }
