@@ -1,4 +1,4 @@
-import { people, leads } from './crew'
+import { cast, linesFor, script } from './dialogue'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import '@fontsource/barlow/latin-500.css'
@@ -13,7 +13,20 @@ import { Recovery, jobs } from './recovery'
 import { recoveryView } from './recoveryView'
 import { Shift, cases, sites, budgets, spawn, type Point } from './shift'
 import { move as traverse } from './navigation'
-import { chime, footstep, audible, switchAudio, wakeAudio, voice, stopVoice, trailerAudio } from './sound'
+import {
+  chime,
+  footstep,
+  audible,
+  switchAudio,
+  wakeAudio,
+  voice,
+  stopVoice,
+  trailerAudio,
+  spoken,
+  toggleSpeech,
+  prepareVoice,
+  voiceLevel,
+} from './sound'
 
 const el = (id: string) => document.getElementById(id)!
 const world = el('world') as HTMLDivElement
@@ -93,56 +106,70 @@ function leaveTalk() {
   stopVoice()
   city.staff.talk(-1)
   speaker = -1
+  city.staff.speaking(0)
+  playDialogue = updateVoiceControls = () => {}
   resume()
   brief = 0
 }
+const met = new Set<number>()
+const campaign = pg19 ? 'pg19' : rush ? 'rush' : lab ? 'recovery' : 'classic'
+let lines: string[] = []
+let playDialogue = () => {}
+let updateVoiceControls = () => {}
+let lastNearby = -1
 function talk(topic = 0) {
   if (mode === 'play') {
     speaker = city.staff.nearest(player)
     if (speaker < 0 || climb.moving) return
-    city.staff.talk(speaker)
+    const id = city.staff.actors[speaker].id
+    lines = linesFor(id, campaign, shift.index, shift.phase, met.has(id))
+    met.add(id)
     setMode('dialogue')
   }
   if (mode !== 'dialogue') return
-  const { id } = city.staff.actors[speaker]
-  const [name, role, greeting, story] = people[id]
-  const hint = pg19
-    ? leads[shift.index][shift.phase]
-    : rush
-      ? [
-          'A waiting schema change can stop readers too. Check the order of the requests.',
-          'Lightweight locks protect shared structures. Try reducing the work in each busy path.',
-          'Tune the trigger against the rate of churn. Eligibility does not guarantee an immediate start.',
-          'Budget for a second copy and a log. Keep your eyes on the reader at swap time.',
-          'The slower your copy, the more log the slot must retain.',
-          'You can only drain lag with the capacity left after new writes.',
-        ][shift.index * 2 + shift.phase]
-      : lab
-        ? [
-            'A few rows can survive a damaged backup. Read the object and compare the digest.',
-            'Prove the restore reaches the required point in time.',
-            'Keep the original sealed. Match the tool to the cluster and review the dry run.',
-            'A reset is only a way to salvage data. Check every receipt against the book.',
-            'Freezing changes visibility. It does nothing to fix damaged bytes.',
-            'One passenger is missing. Check every booking against the independent list.',
-          ][shift.index * 2 + shift.phase]
-        : [
-            'Trace who holds the conflicting lock. A waiting passenger cannot release it.',
-            'Look for a transaction that pins the cleanup horizon.',
-            'Try several memory budgets. The smallest one that avoids the spill wins.',
-            'Check the archive destination before you retry the upload.',
-            'Compare how far WAL has travelled with how far it has replayed.',
-          ][shift.index]
-  const line = [greeting, hint, story, shift.dispatch][topic]
-  const options = ['What do you see?', 'Tell me about your shift.', 'Repeat the dispatch.']
-  modal(name, role + ' · Channel 0' + (id + 1), '<p aria-live="polite">“' + line + '”</p>', [
+  const id = city.staff.actors[speaker].id
+  const key = lines[topic],
+    { actor, text } = script[key]
+  const radio = id !== actor || topic === 3
+  const [name, role] = cast[actor],
+    expert = script[lines[1]].actor
+  const options = [
+    expert === id ? 'What do you see?' : 'Call ' + cast[expert][0] + ' for advice',
+    'Tell me about your shift.',
+    'Replay dispatch',
+  ]
+  modal(name, role + (radio ? ' · Radio' : ' · In person'), '<p aria-live="polite">“' + text + '”</p>', [
     ...options.map((q, i): [string, () => void] => [q, () => talk(i + 1)]),
     ['Leave  ·  T', leaveTalk],
   ])
-  voice(line, id)
+  panel.insertAdjacentHTML(
+    'beforeend',
+    '<div id="comms"><span id="level" aria-hidden="true"></span><button id="replay">Replay</button><button id="spoken" title="Toggle spoken dialogue (V)"></button></div>',
+  )
+  const replay = el('replay') as HTMLButtonElement
+  const toggle = el('spoken')
+  updateVoiceControls = () => {
+    replay.disabled = !audible || !spoken
+    toggle.setAttribute('aria-pressed', String(spoken))
+    toggle.textContent = spoken ? 'Voice on · V' : 'Text only · V'
+    if (replay.disabled) replay.textContent = !audible ? 'Muted · M' : 'Replay'
+  }
+  playDialogue = () => {
+    updateVoiceControls()
+    city.staff.talk(!radio && spoken && audible ? speaker : -1)
+    void voice(key, radio, (state) => {
+      replay.textContent = state === 'Playing' ? '↻ Replay' : state
+      if (state === 'Replay' || state === 'Retry') city.staff.talk(-1)
+    })
+  }
+  toggle.onclick = () => {
+    toggleSpeech()
+    playDialogue()
+  }
+  replay.onclick = playDialogue
+  playDialogue()
 }
 el('talk').onclick = () => talk()
-
 function save() {
   if (film) return
   try {
@@ -314,7 +341,7 @@ function help() {
     `
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Convert it, upgrade the subscriber, then learn what changes on 19 across five missions. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Follow the gold route. Tap the map or press Tab for an overview. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
-    <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
+    <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
     <p>Diagnose each incident, then restore service. Each recovery is worth 200 points. A rejected action costs 25. Progress saves after each recovery.</p>
@@ -323,6 +350,8 @@ function help() {
   )
 }
 function fresh() {
+  met.clear()
+  lastNearby = -1
   climb.reset()
   relay = 0
   shift = newRun()
@@ -716,6 +745,13 @@ el('watch').onclick = () => {
 }
 function sound() {
   switchAudio()
+  if (mode === 'dialogue') {
+    if (audible) playDialogue()
+    else {
+      city.staff.talk(-1)
+      updateVoiceControls()
+    }
+  }
   const clip = panel.querySelector('video')
   if (clip) {
     clip.muted = !audible
@@ -769,6 +805,10 @@ addEventListener('keydown', (e) => {
     e.preventDefault()
   if (e.repeat) return
   keys.add(e.code)
+  if (e.code === 'KeyV' && mode === 'dialogue') {
+    el('spoken').click()
+    return
+  }
   if (e.code === 'KeyM') sound()
   if (e.code === 'KeyF') full()
   if (e.code === 'KeyG' && (mode === 'menu' || mode === 'play')) el('fps').click()
@@ -925,13 +965,16 @@ function hud() {
   const t = el('talk')
   t.hidden = actor < 0
   if (actor >= 0) {
-    const msg = 'T · ' + people[city.staff.actors[actor].id][0]
+    const id = city.staff.actors[actor].id
+    if (lastNearby !== actor) prepareVoice('crew-' + id + (met.has(id) ? '-2' : '-0'))
+    const msg = 'T · ' + cast[id][0]
     if (t.textContent !== msg) t.textContent = msg
   }
+  lastNearby = actor
   if (!relay && climb.onDeck && Math.abs(p.x) < 0.8) {
     relay = 1
     chime([392, 523, 784, 1046])
-    voice('Relay online. I can cover one mistake.', 0)
+    void voice('relay', true)
   }
   city.relay.visible = !relay
   el('relay').hidden = !climb.onDeck
@@ -1068,6 +1111,9 @@ function draw() {
     )
     hud()
   } else if (mode === 'dialogue') {
+    const volume = voiceLevel()
+    city.staff.speaking(reduced ? 0 : volume)
+    el('level').style.transform = 'scaleX(' + (reduced ? 0.2 : 0.04 + 0.96 * volume) + ')'
     const a = city.staff.actors[speaker],
       p = player,
       d = Math.hypot(p.x - a.x, p.z - a.z)

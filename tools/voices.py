@@ -1,0 +1,67 @@
+"""Render the English crew locally. Run from the project root with the
+Kokoro ONNX v1.0 model directory as argument. Optional trailing keys limit
+the render to a subset. No model or speech service ships with the game."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from kokoro_onnx import Kokoro
+import numpy as np
+import onnxruntime as ort
+
+root = Path(__file__).resolve().parents[1]
+models = Path(sys.argv[1])
+dest = root / 'public' / 'voices'
+dest.mkdir(parents=True, exist_ok=True)
+ort.disable_telemetry_events()
+options = ort.SessionOptions()
+options.intra_op_num_threads = 4
+options.inter_op_num_threads = 1
+session = ort.InferenceSession(str(models / 'kokoro-v1.0.onnx'), options, providers=['CPUExecutionProvider'])
+engine = Kokoro.from_session(session, str(models / 'voices-v1.0.bin'))
+
+# Each role has its own delivery. Blend only voices from the same dialect.
+roles = [
+    ('af_heart', 'af_bella', .19, 1.01),     # Mara
+    ('bf_emma', 'bf_isabella', .15, 1.04),  # Nia
+    ('am_michael', 'am_fenrir', .31, 1.01), # Rook
+    ('bm_george', 'bm_daniel', .20, .95),   # Ivo
+    ('af_bella', 'af_sarah', .22, .98),     # Uma
+    ('am_onyx', 'am_michael', .23, .98),    # Len
+    ('af_kore', 'af_heart', .14, .98),      # Sola
+    ('am_puck', 'am_echo', .18, 1.045),     # Teo
+]
+script=json.loads(subprocess.check_output(['node','--experimental-strip-types','--input-type=module','-e',
+    "import {script} from './src/dialogue.ts';console.log(JSON.stringify(script))"], cwd=root))
+
+def pronounce(text):
+    for name, spoken in [('’',"'"), ('Postgres','Post-gres'), ('tebibytes','tebby bytes'),
+                         ('Backend Row','Back end Row'), ('autovacuum','auto vacuum'),
+                         ('standby','stand-by'), ('repack','ree-pack'), ('system ID','system I D')]:
+        text=text.replace(name,spoken)
+    return text
+
+def render(key):
+    line=script[key]
+    main,second,ratio,pace=roles[line['actor']]
+    voice=engine.get_voice_style(main)*(1-ratio)+engine.get_voice_style(second)*ratio
+    lang='en-gb' if main.startswith('b') else 'en-us'
+    speed=pace*(1.03 if key.endswith('-dispatch') else .97 if key.endswith('-1') else 1)
+    samples,rate=engine.create(pronounce(line['text']), voice=voice, lang=lang, speed=speed,
+                                sentence_pause=.19, clause_pause=.085)
+    if not np.isfinite(samples).all() or np.max(abs(samples))<.02:
+        raise ValueError(key)
+    # Small fade at each splice. Leave the performance dry for spatial playback.
+    n=int(.009*rate)
+    samples[:n]*=np.linspace(0,1,n)
+    samples[-n:]*=np.linspace(1,0,n)
+    subprocess.run(['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y',
+        '-f','f32le','-ar',str(rate),'-ac','1','-i','pipe:0',
+        '-af','highpass=f=72,loudnorm=I=-18:TP=-2:LRA=9:linear=false:dual_mono=true',
+        '-ar','24000','-codec:a','libmp3lame','-b:a','80k','-map_metadata','-1',
+        str(dest / (key+'.mp3'))],input=samples.astype('<f4').tobytes(),check=True)
+    print(f'{key} {len(samples)/rate:.2f}s',flush=True)
+
+for key in sys.argv[2:] or script:
+    render(key)

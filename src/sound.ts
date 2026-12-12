@@ -28,7 +28,7 @@ export function wakeAudio() {
       tone.start()
     }
   }
-  bus.gain.value = 0.68
+  mix()
   if (ctx.state === 'suspended') void ctx.resume()
 }
 export function switchAudio() {
@@ -36,7 +36,7 @@ export function switchAudio() {
   if (audible) wakeAudio()
   else stopVoice()
   if (!ctx) return
-  bus.gain.setTargetAtTime(audible ? 0.72 : 0, ctx.currentTime, 0.03)
+  mix()
   if (audible) chime([330, 495])
 }
 export function chime(notes: number[]) {
@@ -70,31 +70,134 @@ export function footstep() {
   src.stop(t + 0.15)
 }
 
-export function stopVoice() {
-  window.speechSynthesis?.cancel()
+// Pre-rendered performances. Only the selected line and the next nearby
+// greeting are downloaded. Cap decoded PCM to a handful of recent clips.
+const decoded = new Map<string, Promise<AudioBuffer>>()
+let utterance: AudioBufferSourceNode | undefined
+let meter: AnalyserNode | undefined
+const samples = new Uint8Array(256)
+let ticket = 0
+let trailer = false
+let level = 0
+export let spoken = true
+try {
+  spoken = localStorage.getItem('nightshift.dialogue') !== 'text'
+} catch {}
+export function toggleSpeech() {
+  spoken = !spoken
+  if (!spoken) stopVoice()
+  try {
+    localStorage.setItem('nightshift.dialogue', spoken ? 'voice' : 'text')
+  } catch {}
 }
-export function voice(line: string, who: number) {
+function mix() {
+  if (!ctx) return
+  const t = ctx.currentTime
+  bus.gain.cancelScheduledValues(t)
+  bus.gain.setTargetAtTime(trailer || !audible ? 0 : utterance ? 0.33 : 0.68, t, utterance ? 0.045 : 0.18)
+}
+function readClip(key: string) {
+  const cached = decoded.get(key)
+  if (cached) return cached
+  const req = fetch('./voices/' + key + '.mp3')
+    .then((response) => {
+      if (!response.ok) throw Error('Voice unavailable')
+      return response.arrayBuffer()
+    })
+    .then((bytes) => ctx.decodeAudioData(bytes))
+  if (decoded.size >= 10) decoded.delete(decoded.keys().next().value!)
+  decoded.set(key, req)
+  req.catch(() => {
+    if (decoded.get(key) === req) decoded.delete(key)
+  })
+  return req
+}
+export function prepareVoice(key: string) {
+  if (ctx && audible && spoken && !trailer) void readClip(key)
+}
+export function stopVoice() {
+  ticket++
+  if (utterance) {
+    utterance.onended = null
+    utterance.stop()
+    utterance.disconnect()
+    utterance = undefined
+  }
+  meter?.disconnect()
+  meter = undefined
+  level = 0
+  mix()
+}
+export function voiceLevel() {
+  if (!meter) return 0
+  meter.getByteTimeDomainData(samples)
+  let sum = 0
+  for (const v of samples) sum += (v - 128) ** 2
+  level = Math.max(level * 0.82, Math.min(1, 0.11 * Math.sqrt(sum / samples.length)))
+  return level
+}
+export async function voice(key: string, radio: boolean, state?: (s: string) => void) {
   stopVoice()
-  if (!audible || !window.speechSynthesis) return
-  const v = new SpeechSynthesisUtterance(
-    line
-      .replace(/PG18/g, 'Postgres eighteen')
-      .replace(/WAL/g, 'wall')
-      .replace(/pg_repack/g, 'P G repack')
-      .replace(/pg_resetwal/g, 'P G reset wall')
-      .replace(/LWLock/g, 'lightweight lock')
-      .replace(/CTID/g, 'C T I D'),
-  )
-  const voices = speechSynthesis
-    .getVoices()
-    .filter((v) => v.lang.startsWith('en'))
-    .sort((a, b) => Number(b.localService) - Number(a.localService))
-  if (voices.length) v.voice = voices[who % voices.length]
-  v.lang = v.voice?.lang ?? 'en-US'
-  v.pitch = [1.08, 0.85, 0.98, 1.12, 0.91, 1.03, 0.88][who % 7]
-  v.rate = 0.97
-  speechSynthesis.speak(v)
+  if (!audible || !spoken || !ctx || trailer) return
+  const id = ticket
+  state?.('Loading')
+  try {
+    const buffer = await readClip(key)
+    if (id !== ticket) return
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    const tap = ctx.createAnalyser()
+    tap.fftSize = samples.length
+    src.connect(tap)
+    const channel = ctx.createGain()
+    channel.gain.value = radio ? 0.96 : 0.92
+    channel.connect(ctx.destination)
+    if (radio) {
+      // Dispatch is a separate channel, with clear consonants and restrained filtering.
+      const high = ctx.createBiquadFilter(),
+        low = ctx.createBiquadFilter()
+      high.type = 'highpass'
+      high.frequency.value = 165
+      low.type = 'lowpass'
+      low.frequency.value = 6800
+      tap.connect(high).connect(low).connect(channel)
+    } else {
+      tap.connect(channel)
+      // Quiet early reflections off opposite walls, under the direct signal.
+      for (const [time, pan, gain] of [
+        [0.024, -0.6, 0.061],
+        [0.041, 0.7, 0.042],
+      ]) {
+        const delay = ctx.createDelay(0.06),
+          side = ctx.createStereoPanner(),
+          wet = ctx.createGain()
+        delay.delayTime.value = time
+        side.pan.value = pan
+        wet.gain.value = gain
+        tap.connect(delay).connect(side).connect(wet).connect(channel)
+      }
+    }
+    utterance = src
+    meter = tap
+    src.onended = () => {
+      if (id !== ticket) return
+      utterance = undefined
+      meter = undefined
+      level = 0
+      mix()
+      state?.('Replay')
+    }
+    src.start()
+    mix()
+    state?.('Playing')
+  } catch {
+    if (id !== ticket) return
+    stopVoice()
+    state?.('Retry')
+  }
 }
 export function trailerAudio(playing: boolean) {
-  if (ctx) bus.gain.setTargetAtTime(playing || !audible ? 0 : 0.68, ctx.currentTime, 0.025)
+  trailer = playing
+  if (playing) stopVoice()
+  else mix()
 }

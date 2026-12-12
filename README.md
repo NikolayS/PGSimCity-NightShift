@@ -21,7 +21,7 @@ Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/
 
 * Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
 * Follow the gold arrows. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
-* Press **T** near the crew or tap their name. Ask about the evidence, the city or dispatch. End the conversation with **T** or Escape. Speech uses available browser voices and all conversation text appears on screen. Red mechanical mites mark a faulty terminal.
+* Press **T** near the crew or tap their name. Ask about the evidence, the city or dispatch. End the conversation with **T** or Escape. Each of the eight characters has a pre-rendered synthetic voice. Every line has subtitles. Use **Replay** to hear the line again, or press **V** during a conversation for text only. The game saves this preference separately from the city audio. Red mechanical mites mark a faulty terminal.
 * At either gold ladder on the front of the BACKEND ROW sign, press **C** or tap Climb. Walk to the cyan relay in the middle of the catwalk to cover one 25-point penalty. Move to either end and press **C** to descend, or hold **R** to return to the route.
 * Press **E** within three metres of a console. Click the controls or use Tab and Enter. In Original Shift, use **1**, **2** or **3** to choose an action. Sample again when prompted. In the Query Lab, click a budget to measure the effect before applying it.
 * **Q** or the Traffic button labels visible pods with their backend PIDs. Blue pods carry SQL requests. Green pods bring back results. Red pods hover at blocked backends. The simulation supplies query, result and buffer events. The game samples busy routes and uses illustrative flight times.
@@ -78,6 +78,22 @@ CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" http
 To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
 
 Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
+
+### Crew voices
+
+The game fetches short MP3s as needed. The speech model runs only during production. The dialogue, subtitles and radio assignments live in `src/dialogue.ts`. After editing a line, regenerate its clip with Python 3.12, FFmpeg, Node.js and the [Kokoro ONNX model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). From the project root, the following commands regenerate Mara’s first greeting.
+
+```sh
+lab=$(mktemp -d)
+python3.12 -m venv "$lab/runtime"
+"$lab/runtime/bin/pip" install kokoro-onnx==0.6.1
+gh release download model-files-v1.1 --repo thewh1teagle/kokoro-onnx --dir "$lab" --pattern kokoro-v1.0.onnx --pattern voices-v1.0.bin
+"$lab/runtime/bin/python" tools/voices.py "$lab" crew-0-0
+```
+
+Omit the final clip name to render all lines. Run `npm test` to check coverage. Use `tools/audio.mjs` with the Chrome driver against a build that includes the trailer to check playback, muting, interruptions and return visits.
+
+### Trailer
 
 The trailer combines directed camera moves, in-game navigation and console choices. Continuous camera moves check for intersections with the city's solid geometry. A depth pass checks for objects close to the lens and controls the focus. The capture controls are available only in development. The edit and sound cues share `tools/cues.json`, indexed at 24 frames per second. The original score uses Python 3 with NumPy and SciPy. To render the trailer with FFmpeg, use a fresh frames directory.
 

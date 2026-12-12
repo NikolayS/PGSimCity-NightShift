@@ -13,3 +13,9 @@ CC0 textures and sky by Poly Haven
 https://polyhaven.com/a/asphalt_02
 https://polyhaven.com/a/concrete_wall_007
 https://polyhaven.com/a/kloppenheim_06_puresky
+
+Night Shift’s original dialogue uses synthetic voices rendered offline with
+Kokoro-82M v1.0 (Apache 2.0) via kokoro-onnx 0.6.1. The game distributes
+the resulting MP3 recordings. Model files are only needed to regenerate them.
+https://huggingface.co/hexgrad/Kokoro-82M
+https://github.com/thewh1teagle/kokoro-onnx

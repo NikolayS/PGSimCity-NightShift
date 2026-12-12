@@ -1249,3 +1249,43 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
     transform: scaleX(1);
   }
 }
+#comms {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0 -6px;
+  border-top: 1px solid #829eb13d;
+  padding-top: 8px;
+}
+#comms button {
+  font: 500 13px var(--mono);
+  color: var(--aqua);
+  padding: 10px 0;
+  white-space: nowrap;
+}
+#comms button:hover {
+  color: #fff;
+}
+#comms button:disabled {
+  color: #91a6b9;
+  cursor: default;
+}
+#level {
+  height: 10px;
+  flex: 1;
+  background: repeating-linear-gradient(90deg, #60e6d3 0 4px, transparent 4px 7px);
+  transform-origin: left center;
+}
+@media (max-width: 739px) {
+  [data-mode='dialogue'] #panel {
+    max-height: 67dvh;
+  }
+  #comms {
+    margin-top: 8px;
+    padding-top: 3px;
+  }
+  #comms button {
+    font-size: 12px;
+    min-height: 40px;
+  }
+}

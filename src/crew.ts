@@ -4,78 +4,6 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { sites, spawn } from './shift'
 import type { navigation } from './navigation'
 
-export const people = [
-  [
-    'Mara',
-    'Night dispatcher',
-    'My daughter rides the first train out. If we miss that departure, I’ll be the one explaining the delay.',
-    'See the gold ladders on either side of Backend Row? Climb one and cross to the middle. I left a spare radio relay up there.',
-  ],
-  [
-    'Nia',
-    'Vacuum engineer',
-    'I used to shovel ballast. Same problem down here. Move it fast enough and the line stays open.',
-    'Rook thinks the largest table should always go first. Watch the age of those transactions.',
-  ],
-  [
-    'Rook',
-    'Release lead',
-    'Dispatch promised a departure by sunrise. I put my name on that promise.',
-    'I pushed a change behind a long report once. Every new reader lined up behind me. I can still hear those pagers.',
-  ],
-  [
-    'Ivo',
-    'WAL archivist',
-    'I keep a second ledger in ink. Laugh if you like. It has brought people home.',
-    'A clean startup proves very little. Follow a single ticket all the way from the desk to the gate.',
-  ],
-  [
-    'Uma',
-    'Replication lead',
-    'When the two clocks agree I can breathe again. Almost.',
-    'A blank lag chart once fooled me. I wait for a marker from the last writer, then check the sequence too.',
-  ],
-  [
-    'Len',
-    'Backend mechanic',
-    'Every red light in that sky is someone waiting for an answer.',
-    'If you hear three little clicks, look down. The red mites feed on stalled requests. Fix a console and they scatter.',
-  ],
-  [
-    'Sola',
-    'Ticket auditor',
-    'I count passengers twice. Once going in, once coming out.',
-    'I never sign off on a head count alone. One duplicate can hide a missing passenger.',
-  ],
-  [
-    'Teo',
-    'Signal runner',
-    'My radio catches fragments of queries. All night long, people asking if there is still a seat.',
-    'Press Q to read the overhead traffic. Blue means a request. Green means the result is heading home.',
-  ],
-]
-export const leads = [
-  [
-    'Use a spare from the same primary. Convert before upgrading. The number on the tool matters too.',
-    'Forty five orders arrive every millisecond. The sequence on eighteen needs its own handoff.',
-  ],
-  [
-    'The old content wait split into three modes. The cleanup pin has its own history.',
-    'Find where the writers pile up, then measure both latency and extra WAL.',
-  ],
-  [
-    'An unknown number can spoil a whole list. Keep the real ban. Quarantine the mystery entry.',
-    'A test with clean values is a start. Can the planner prove the next value will be safe too?',
-  ],
-  [
-    'Check eligibility first. A very high score can belong to a disabled table.',
-    'The crew can split index work. The heap scan still has one leader.',
-  ],
-  [
-    'Budget a second copy, its indexes, and every change during the rewrite. Too many updates can ruin it even with space left.',
-    'A waiting swap can freeze new readers. Check for stale snapshots, even on reports that have yet to read the table.',
-  ],
-]
 // Build the shared articulated parts once. Local +Z faces out of the visor.
 function parts() {
   const ink = 0x1a2633,
@@ -259,7 +187,8 @@ export function crew(
     scene.add(b)
     return b
   })
-  let talking = -1
+  let talking = -1,
+    speech = 0
   const from = new T.Vector3(),
     to = new T.Vector3()
   function nearest(p: { x: number; z: number; floor: number }) {
@@ -299,13 +228,13 @@ export function crew(
         ? Math.atan2(a.dx, a.dz) + Math.PI * 0.5 * (1 - Math.tanh(speed * 9))
         : Math.atan2(cam.x - p.x, cam.z - p.z)
       a.head.rotation.y = Math.sin(t * 1.21 + i) * 0.13
-      a.head.rotation.x = Math.sin(t * (active ? 6 : 1.6) + i) * 0.055
+      a.head.rotation.x = Math.sin(t * 1.6 + i) * 0.045 + (active ? speech * 0.072 : 0)
       a.head.position.y = 1.625 + Math.sin(t * 2 + i) * 0.007
       for (const k of [0, 1]) {
         a.legs[k].rotation.x = step * (k ? 0.53 : -0.53)
         a.arms[k].rotation.x =
           active && !k
-            ? -1.18 + 0.14 * Math.cos(t * 3)
+            ? -0.51 - 0.36 * speech + 0.1 * Math.cos(t * 3)
             : step * (k ? -0.42 : 0.42) - 0.085 + 0.055 * Math.sin(2 * t + i + k)
         a.arms[k].rotation.z = (k ? 1 : -1) * 0.12
       }
@@ -327,6 +256,9 @@ export function crew(
     actors,
     nearest,
     update,
+    speaking: (level: number) => {
+      speech = level
+    },
     talk: (id: number) => {
       talking = id
     },

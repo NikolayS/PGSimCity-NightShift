@@ -54,7 +54,50 @@ export async function runSequence({ send, logs, url }) {
   if (!url.includes('/street/')) {
     await touch('talk')
     assert.equal(await ev('document.body.dataset.mode'), 'dialogue')
-    console.log('Crew', await ev('[heading.innerText,window.speechSynthesis?.getVoices().length]'))
+    const checkPlaying = async () => {
+      for (let i = 0; i < 120; i++) {
+        if (
+          await ev(
+            "document.querySelector('#replay')?.innerText.includes('↻')&&+document.querySelector('#level').style.transform.match(/[.0-9]+/)[0]>.06",
+          )
+        )
+          return
+        await wait(50)
+      }
+      throw Error('Did not hear ' + (await ev('panel.innerText')))
+    }
+    await checkPlaying()
+    console.log('Playing', await ev('heading.innerText'))
+    await touch('spoken')
+    assert.equal(await ev('replay.disabled'), true)
+    assert.equal(await ev("sound.getAttribute('aria-label')"), 'Mute audio')
+    await touch('spoken')
+    await checkPlaying()
+    await ev("for(const j of [2,1,0])panel.querySelectorAll('.actions button')[j].click()")
+    await checkPlaying()
+    assert.match(await ev('panel.querySelector("p").textContent'), /system ID/)
+    await touch('replay')
+    await checkPlaying()
+    await ev("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}))")
+    assert.equal(await ev('replay.disabled'), true)
+    await ev("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}))")
+    await checkPlaying()
+    await ev(
+      "panel.querySelectorAll('.actions button')[2].click();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}))",
+    )
+    assert.equal(await ev('document.body.dataset.mode'), 'play')
+    await touch('talk')
+    await checkPlaying()
+    assert.match(await ev('panel.querySelector("p").textContent'), /gold ladders/)
+    await ev("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyV'}))")
+    await send('Page.reload')
+    await ready()
+    await touch('start')
+    await touch('talk')
+    assert.equal(await ev("spoken.getAttribute('aria-pressed')"), 'false')
+    await touch('spoken')
+    await checkPlaying()
+    console.log('Voice activity, replay, overlapping responses, separate mute and return visits passed.')
   }
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')))
 }
