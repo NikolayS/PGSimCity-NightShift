@@ -1,0 +1,434 @@
+#task #scope,
+#fieldAI {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 12px var(--mono);
+}
+#fieldAI {
+  pointer-events: auto;
+  color: #7ff5d6;
+  margin-left: 14px;
+  padding: 5px 0 0;
+}
+#fieldAI kbd {
+  font-size: 11px;
+}
+#panel .deskLink {
+  float: right;
+  margin: -3px 0 5px 8px;
+  border: 1px solid #66e0c584;
+  padding: 6px 10px;
+  color: #8efadb;
+  font: 500 12px var(--mono);
+  border-radius: 4px;
+  background: #0b343a;
+}
+#panel:has(.deskLink) h2 {
+  clear: right;
+}
+#fieldAI:hover,
+#panel .deskLink:hover {
+  color: white;
+}
+#aiDesk {
+  --mint: #8af2d3;
+  color: #ecfaff;
+  background: radial-gradient(ellipse at 100% 0, #16405175, transparent 62%), #061523;
+  border: 1px solid #74dcf76b;
+  border-radius: 10px;
+  border-top: 3px solid var(--mint);
+  width: min(92vw, 570px);
+  padding: 0;
+  max-height: 92dvh;
+  overflow: auto;
+  box-shadow: 0 24px 100px #000c;
+  user-select: text;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  font:
+    500 16px/1.42 Barlow,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+#aiDesk::backdrop {
+  background: #020913bf;
+  backdrop-filter: blur(5px);
+}
+#aiDesk :is(button, summary, textarea):focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+#aiDesk button {
+  cursor: pointer;
+  border-radius: 4px;
+  user-select: none;
+  transition: background 0.14s;
+}
+#aiDesk button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.deskTop,
+.deskCase,
+.deskFoot,
+.deskRow,
+.deskTabs,
+.crewRow,
+.deskButtons,
+.deskProviders {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.deskTop,
+.deskCase,
+.deskFoot {
+  justify-content: space-between;
+}
+.deskTop {
+  padding: 18px 24px 15px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background:
+    linear-gradient(110deg, #0a1e30 44%, #0a2734ef),
+    repeating-linear-gradient(-55deg, #175266 0 4px, transparent 4px 12px);
+  border-bottom: 1px solid #67dbff24;
+}
+#aiDesk small,
+.deskCase span,
+#aiDesk label {
+  color: var(--mint);
+  font: 500 12px/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+#aiDesk h2 {
+  font-size: 38px;
+  margin: 4px 0 0;
+}
+#deskClose {
+  font-size: 28px;
+  line-height: 1;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #a2e1ff61;
+}
+.deskInside {
+  padding: 16px 24px 19px;
+}
+.deskCase {
+  justify-content: flex-start;
+  color: #cae1ed;
+  font-size: 15px;
+}
+.deskCase span {
+  color: var(--amber);
+  white-space: nowrap;
+  padding-right: 10px;
+  border-right: 1px solid #83a5b68a;
+}
+.deskTabs {
+  background: #020d18;
+  padding: 4px;
+  margin: 15px 0 20px;
+  border-radius: 6px;
+}
+.deskTabs button,
+.deskProviders button,
+.deskButtons button,
+.deskPrimary,
+.deskRow button {
+  flex: 1;
+  font-weight: 700;
+  padding: 10px 7px;
+  color: #bddeee;
+  line-height: 1.2;
+}
+#aiDesk button:hover:enabled {
+  background: #1d4657;
+}
+#aiDesk button[aria-pressed='true'] {
+  background: #184755;
+  color: #a4ffe6;
+  box-shadow: inset 0 0 0 1px #66ffe386;
+}
+.crewRow {
+  gap: 12px;
+}
+.crewRow b {
+  border-radius: 50%;
+  background: #124151;
+  border: 1px solid #80c8d8;
+  display: grid;
+  place-items: center;
+  font: 800 26px var(--cond);
+  color: var(--mint);
+  width: 44px;
+  height: 44px;
+}
+.crewRow span {
+  display: block;
+  color: #a0bece;
+  font-size: 14px;
+}
+#aiDesk p {
+  margin: 10px 0;
+}
+.proposal,
+#agentResult {
+  padding: 14px 17px;
+  background: #03101c;
+  border-left: 3px solid var(--amber);
+  margin: 13px 0;
+}
+#aiDesk .proposal small,
+#agentResult small {
+  color: var(--amber);
+}
+#aiDesk .proposal p {
+  margin: 7px 0 0;
+  font-size: 19px;
+}
+#aiDesk .deskButtons button,
+.deskProviders button,
+.deskRow button {
+  border: 1px solid #84cbed66;
+}
+#aiDesk #challenge {
+  color: #ffce8a;
+  border-color: #edb5688c;
+}
+#aiDesk #support {
+  color: var(--mint);
+  border-color: #73e9cf85;
+}
+#aiDesk .deskPrimary {
+  display: block;
+  width: 100%;
+  background: var(--mint);
+  color: #061f2a;
+  min-height: 42px;
+}
+#aiDesk .deskPrimary:hover:enabled {
+  background: #c6ffed;
+}
+#crewAsk {
+  margin-top: 14px;
+}
+#ruling,
+#agentResult div {
+  padding: 12px 14px;
+  background: #0a333c;
+  border-left: 3px solid var(--mint);
+}
+#ruling strong,
+#agentResult strong {
+  color: var(--mint);
+}
+#ruling.missed strong {
+  color: var(--amber);
+}
+#aiDesk #ruling p,
+#aiDesk #agentResult div p {
+  margin: 5px 0 0;
+}
+#agentResult section p {
+  white-space: pre-wrap;
+}
+#aiDesk details {
+  border-top: 1px solid #6296b657;
+  margin: 15px 0 8px;
+  padding: 9px 0;
+}
+#aiDesk summary {
+  cursor: pointer;
+  color: #b1d5e9;
+  font-size: 15px;
+}
+.deskLinks {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.deskLinks a {
+  color: #95e3ff;
+}
+.deskRow {
+  margin-bottom: 12px;
+}
+.deskRow small {
+  flex: 1;
+}
+#aiDesk textarea {
+  font:
+    500 16px/1.4 Barlow,
+    sans-serif;
+  color: #f2faff;
+  resize: vertical;
+  border: 1px solid #84cbed70;
+  padding: 9px;
+  background: #020d19;
+  width: 100%;
+  border-radius: 4px;
+  display: block;
+  margin: 7px 0 13px;
+  user-select: text;
+}
+#showBrief textarea {
+  font: 500 13px/1.5 var(--mono);
+}
+#aiDesk .deskInfo,
+.deskFoot span {
+  color: #a8c2d4;
+  font-size: 14px;
+}
+#deskReturn {
+  color: var(--mint);
+  font-weight: 700;
+  padding: 8px;
+}
+#aiDesk #agentStatus {
+  color: #ffd192;
+}
+#aiDesk #agentStatus:empty {
+  display: none;
+}
+#pastePanel {
+  margin-top: 14px;
+}
+@media (max-width: 540px) {
+  #fieldAI kbd {
+    display: none;
+  }
+  #fieldAI {
+    margin-left: 10px;
+  }
+  #aiDesk {
+    font-size: 15px;
+    width: 96vw;
+    max-height: 95dvh;
+  }
+  .deskInside,
+  .deskTop {
+    padding: 13px 15px;
+  }
+  #aiDesk h2 {
+    font-size: 31px;
+  }
+  .deskProviders {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .deskTabs {
+    margin: 10px 0;
+  }
+  #aiDesk .proposal p {
+    font-size: 17px;
+  }
+  .deskFoot span {
+    font-size: 12px;
+  }
+  #panel .deskLink {
+    font-size: 11px;
+    padding: 6px;
+  }
+}
+
+.crewRow small {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.crewRow small::before {
+  content: '';
+  display: inline-block;
+  width: 26px;
+  height: 17px;
+  background: repeating-linear-gradient(to right, var(--mint) 0 2px, transparent 2px 4px);
+  clip-path: polygon(
+    0% 38%,
+    18% 25%,
+    35% 35%,
+    51% 0,
+    70% 30%,
+    85% 18%,
+    100% 38%,
+    100% 62%,
+    85% 82%,
+    70% 70%,
+    51% 100%,
+    35% 65%,
+    18% 75%,
+    0% 62%
+  );
+}
+#aiDesk .callQuestion {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.32;
+  margin: 14px 0 18px;
+}
+.dispatchLog {
+  padding: 14px 17px;
+  background: linear-gradient(120deg, #0c3542, #0b2634);
+  border-left: 3px solid var(--mint);
+  margin: 0 0 18px;
+}
+#aiDesk .dispatchLog p {
+  margin: 7px 0 0;
+  font-size: 17px;
+}
+@media (max-width: 540px) {
+  #aiDesk .deskTabs {
+    gap: 3px;
+  }
+  #aiDesk .deskTabs button {
+    font-size: 14px;
+  }
+  #aiDesk .callQuestion {
+    font-size: 18px;
+  }
+  #aiDesk .dispatchLog p {
+    font-size: 16px;
+  }
+  .crewRow small::before {
+    display: none;
+  }
+}
+
+#aiDesk #agentResult {
+  scroll-margin-top: 110px;
+}
+#agentResult section small {
+  display: block;
+}
+#agentResult section p + small {
+  border-top: 1px solid #edb56875;
+  margin-top: 16px;
+  padding-top: 14px;
+}
+#anotherOpinion {
+  color: var(--mint);
+  margin-top: 12px;
+  padding: 8px 2px;
+  font-size: 15px;
+}
+#cliSetup {
+  font:
+    500 14px Barlow,
+    sans-serif;
+  color: #95e3ff;
+}
+#aiDesk .deskProviders .ready::before {
+  content: '';
+  display: inline-block;
+  border-radius: 50%;
+  height: 7px;
+  width: 7px;
+  background: var(--mint);
+  margin-right: 6px;
+  vertical-align: middle;
+}

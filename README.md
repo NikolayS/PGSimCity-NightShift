@@ -15,13 +15,25 @@ The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a sp
 | [Rush Hour](https://nikolays.github.io/PGSimCity-NightShift/?rush) | Work through five contention waves, tune autovacuum, run the pg_repack extension and budget an earlier 17 → 18 migration using an initial copy. |
 | [Recovery Lab](https://nikolays.github.io/PGSimCity-NightShift/?recovery) | Verify a backup that passed a misleading spot check, salvage an unstartable cluster, and reconstruct a passenger manifest. |
 
-Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/tree/27195803d3978148d32bad4763f93eb710400d4e). The browser loads the original island outline, district and building factories, access bridges, underground storage, collision engine, and simulation. Night Shift adds rain, reflective paving, trains, street furniture, infill towers, shopfronts and mission consoles. The game and all model runs stay in the browser.
+Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/tree/27195803d3978148d32bad4763f93eb710400d4e). The browser loads the original island outline, district and building factories, access bridges, underground storage, collision engine, and simulation. Night Shift adds rain, reflective paving, trains, street furniture, infill towers, shopfronts and mission consoles. The PostgreSQL simulation runs in the browser. The optional AI desk can also consult a coding agent you choose.
 
 [The earlier street-grid edition](https://nikolays.github.io/PGSimCity-NightShift/street/) remains playable separately. Its [source](https://github.com/NikolayS/PGSimCity-NightShift/tree/ab1d9e9) and save slot are independent.
 
 ## Night Express
 
 Sound starts enabled. The piano, strings and station bell theme plays during loading and loops through the title and mission picker. If the browser holds audio until you interact, your first ordinary click, tap or keypress unlocks it. Use the speaker icon or **M** to mute or unmute the whole game. Starting a shift ends the theme. The trailer plays its own soundtrack.
+
+## AI desk
+
+Press **I** on the street or at a console. Press **T** near a crew member and choose **AI desk** to let the current speaker ask a question. The Hard clock pauses while the desk is open. Reading, asking and challenging cost no points or attempts.
+
+* **Crew call** opens one archived exchange per incident. The eight crew members asked [Claude Code](https://code.claude.com/docs/en/cli-reference), [Codex](https://developers.openai.com/codex/noninteractive/) and [agy](https://antigravity.google/docs/cli/headless/) about their cases. The [16 replies](src/recorded.ts) were generated in three batches from public scenarios, then reviewed and edited against the [PostgreSQL evidence](POSTGRES-REVIEW.md). Open **Check the sources** for the references.
+* **Check a draft** puts a different proposal in front of you at each of the 32 stops. Back it or challenge it, then compare your reasoning with the crew’s. Some drafts contain deliberate mistakes.
+* **Ask an agent** lets you write your own question or use a crew member’s. **Inspect brief** shows the exact question, case and current readings. On the street you get the dispatch without console readings. Agent replies appear as unverified text alongside a reviewed clue. Keep the same question and ask a second agent to compare replies. You still make every console decision.
+
+The public game works without an AI account. Select **Device** to use a compatible [browser model](https://developer.chrome.com/docs/ai/prompt-api). A model download may be needed. For a named coding agent, select **Copy for …**, take the brief to that agent and use **Paste reply** to bring its answer back. The public site has no access to your CLI accounts.
+
+For direct requests, follow [Develop](#develop) through `npm ci`, install and sign in to the CLI you want, then run `npm run agents` and open [the local game](http://127.0.0.1:5197/). Each **Ask** sends the displayed brief to the selected CLI and can consume provider quota. Share game data only. The [launcher](tools/agents.mjs) listens on loopback, runs one request at a time in a new temporary directory, and uses the installed CLI’s authentication. It never asks for keys in the game. Stop it with Ctrl+C.
 
 ## Can I fail an incident?
 
@@ -171,6 +183,7 @@ CDP_PORT=9652 CDP_SEQUENCE=tools/touch.mjs node "$PGSIMCITY/tools/shoot.mjs" htt
 CDP_PORT=9653 CDP_SEQUENCE=tools/focus.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/focus.png 3000 960 640
 CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/walk.png 3000 960 640
 CDP_PORT=9655 CDP_SEQUENCE=tools/missions.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/missions.png 3000 390 844
+CDP_PORT=9656 CDP_SEQUENCE=tools/desk.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?difficulty=hard' /tmp/desk.png 3000 1280 800
 ```
 
 To test the preloader, serve the built `dist` directory with `npx vite preview` and run `tools/loading.mjs` as the Chrome sequence against its URL. This check throttles a cold load, interrupts three requests in the isolated browser and verifies recovery, another visit and entry into play with reduced motion. The intentional interruptions produce network errors in the console.

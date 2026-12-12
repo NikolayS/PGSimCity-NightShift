@@ -21,7 +21,7 @@ export async function runSequence({ send, output, logs }) {
   await shot('talk')
   assert.equal(await ev('document.body.dataset.mode'), 'dialogue')
   await ev(
-    "panel.querySelector('button').click();press('Escape');Object.assign(studio.player,{x:-8.84,z:-147,pitch:.42,yaw:Math.PI});studio.at(2.6)",
+    "panel.querySelector('.actions button').click();press('Escape');Object.assign(studio.player,{x:-8.84,z:-147,pitch:.42,yaw:Math.PI});studio.at(2.6)",
   )
   await shot('climb')
   await ev("press('KeyC');step(130);studio.at(5.22)")

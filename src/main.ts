@@ -4,6 +4,8 @@ import { footing, type Surface } from './footing'
 import { Swim, inPool, inBasin, poolReading, poolStart } from './pool'
 import { streetAt } from './streets'
 import type { Loader } from './boot'
+import { brief as agentBrief } from './consult'
+import { openDesk, deskOpen, resetDesk, consoleEvidence } from './desk'
 import { paintSpeaker } from './audioDevice'
 import { cast, conversation, greeting, linesFor, script, type Campaign, type Turn } from './dialogue'
 import { campaigns, checkpoint, saveKey, initialCampaign, linkedMission, makeRun } from './missions'
@@ -280,6 +282,7 @@ function talk(turn?: Turn) {
   const id = city.staff.actors[speaker].id
   const { clip: key, prompt } = turn ?? chat.hello
   const { actor, text } = script[key]
+  deskActor = actor
   const radio = id !== actor || key === chat.dispatch.clip
   const [name, role] = cast[actor]
   const options = chat.choices(key)
@@ -456,6 +459,29 @@ function setMode(next: string) {
     }
   }
 }
+let deskActor = 0
+function consult() {
+  if (deskOpen() || shift.recovered || shift.done || !['play', 'terminal', 'dialogue'].includes(mode))
+    return
+  const npc = mode === 'dialogue'
+  const evidence = mode === 'terminal' ? consoleEvidence(panel) : ''
+  const info = agentBrief(attempt, evidence, npc ? deskActor : undefined)
+  if (document.pointerLockElement === world) document.exitPointerLock()
+  resetInput()
+  clockStart = undefined
+  quietCity()
+  if (npc) {
+    stopVoice()
+    updateVoiceControls()
+  }
+  openDesk(info, npc, () => {
+    resetInput()
+    clockStart = undefined
+    previous = performance.now()
+    display?.reset()
+  })
+}
+el('fieldAI').onclick = consult
 function modal(title: string, label: string, body: string, actions: [string, () => void][]) {
   panel.innerHTML =
     '<small>' + label + '</small><h2 id="heading">' + title + '</h2>' + body + '<div class="actions"></div>'
@@ -477,6 +503,15 @@ function modal(title: string, label: string, body: string, actions: [string, () 
   }
   panel.scrollTop = 0
   panel.querySelector('button')?.focus({ preventScroll: true })
+  if ((mode === 'terminal' && !shift.recovered) || mode === 'dialogue') {
+    const button = document.createElement('button')
+    button.className = 'deskLink'
+    button.setAttribute('aria-haspopup', 'dialog')
+    button.setAttribute('aria-keyshortcuts', 'I')
+    button.textContent = mode === 'dialogue' ? 'AI desk with ' + cast[deskActor][0] + ' · I' : 'AI desk · I'
+    button.onclick = consult
+    panel.querySelector(':scope > small')!.before(button)
+  }
   if (reply) {
     crewNote(panel, campaign, shift.index, reply, heard)
     // Keep reading above potentially long outcomes and crew messages on phones.
@@ -592,6 +627,7 @@ function help() {
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Use pg_createsubscriber on the matching PG18 standby, upgrade the subscriber, then learn what changes on 19 across five incidents. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Choose mission on the title screen or press P during play. Choose one of four missions or practice a single incident for a separate score out of 200. Single incidents leave your mission checkpoint intact.</p>
     <p>Press T near a crew member. Ask follow-up questions or reach a second voice by radio (↗). Each person has a story and remembers your reply this run. Dispatch replays the current assignment.</p>
+    <p>Press I or choose AI desk on the street, at a console or in conversation. Read the crew’s recorded exchange, check a draft or ask an agent your own question. In a conversation, the speaker can ask too. The clock pauses. Live replies can be wrong and never operate the console.</p>
     <p>Each stop unlocks a Read explainer card with sources. Use E to continue from the first stop. Reading pauses the deadline. Reopen notes under Choose mission or on your final report.</p>
     <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <p>Swim in the Buffer Pool. Cross the North Causeway from Query Lane and walk down the blue ramp. Hold C to dive or Space to rise. On touchscreens hold Dive or ↑. Release to float. Hold R or Follow to swim out and rejoin the route. Water level follows the fraction of occupied frames in the simulation’s sample.</p>
@@ -621,6 +657,7 @@ function startRun(
   document.title = routeName + ' • PGSimCity Night Shift'
   for (const station of city.stations) station.assign('', '')
   met.clear()
+  resetDesk()
   heard.clear()
   broadcast = ''
   lastNearby = -1
@@ -1236,7 +1273,11 @@ const doClimb = () => {
 el('climb').onclick = doClimb
 
 addEventListener('keydown', (e) => {
-  if (mode === 'loading' || e.metaKey || e.ctrlKey || e.altKey) return
+  if (mode === 'loading' || deskOpen() || e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.code === 'KeyI' && !e.repeat) {
+    consult()
+    return
+  }
   if (mode === 'play' && (e.code === 'Tab' || (wide && e.code === 'Escape'))) {
     e.preventDefault()
     if (!e.repeat) toggleMap()
@@ -1334,7 +1375,7 @@ document.addEventListener('visibilitychange', () => {
   previous = performance.now()
 })
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement === world && mode !== 'play') document.exitPointerLock()
+  if (document.pointerLockElement === world && (mode !== 'play' || deskOpen())) document.exitPointerLock()
 })
 function look(dx: number, dy: number, speed: number) {
   player.yaw -= dx * speed
@@ -1817,6 +1858,11 @@ function consoleClock(t: number) {
 }
 let previous = 0
 function frame(t: number) {
+  if (deskOpen()) {
+    previous = t
+    requestAnimationFrame(frame)
+    return
+  }
   consoleClock(t)
   const elapsed = (t - previous) * 0.001
   previous = t
