@@ -19,3 +19,7 @@ Kokoro-82M v1.0 (Apache 2.0) via kokoro-onnx 0.6.1. The game distributes
 the resulting MP3 recordings. Model files are only needed to regenerate them.
 https://huggingface.co/hexgrad/Kokoro-82M
 https://github.com/thewh1teagle/kokoro-onnx
+
+Shoe recordings adapted from "Footsteps" by GboxMikeFozzy, CC0 1.0.
+https://opengameart.org/content/footsteps-0
+The six recordings were filtered, softened, level matched and combined.
