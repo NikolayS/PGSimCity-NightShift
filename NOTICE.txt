@@ -20,9 +20,33 @@ the resulting MP3 recordings. Model files are only needed to regenerate them.
 https://huggingface.co/hexgrad/Kokoro-82M
 https://github.com/thewh1teagle/kokoro-onnx
 
-Shoe recordings adapted from "Footsteps" by GboxMikeFozzy, CC0 1.0.
+Shoe audio in src/steps.mp3 uses the following CC0 1.0 recordings.
+Excerpts were filtered, layered and level matched. Some include short room
+reflections. See tools/footsteps.py for the editing recipe.
+
+OpenGameArt
+Footsteps by GboxMikeFozzy
 https://opengameart.org/content/footsteps-0
-The six recordings were filtered, softened, level matched and combined.
+
+Freesound
+wet — footsteps pavement street by Yuval
+https://freesound.org/people/Yuval/sounds/205817/
+factory — Footsteps in Factory Hall on Wood and Concrete.wav by RutgerMuller
+https://freesound.org/people/RutgerMuller/sounds/155858/
+tile — Footsteps On Tile by IENBA
+https://freesound.org/people/IENBA/sounds/834027/
+puddle — running through a puddle by launemax
+https://freesound.org/people/launemax/sounds/249930/
+gravel — Footstep gravel sneakers by xkeril
+https://freesound.org/people/xkeril/sounds/639085/
+metal — Steps boots on metal surface by RFCaldas
+https://freesound.org/people/RFCaldas/sounds/749711/
+tread — Footsteps on Metal by IENBA
+https://freesound.org/people/IENBA/sounds/698697/
+stairs — Steps on metal stair Up and Down 1 by RFCaldas
+https://freesound.org/people/RFCaldas/sounds/749712/
+vault — footsteps-rubber shoes-concrete-empty warehouse.wav by DrDufus
+https://freesound.org/people/DrDufus/sounds/495475/
 
 Location audio in src/districts.mp3 uses the following CC0 1.0 recordings.
 https://creativecommons.org/publicdomain/zero/1.0/
@@ -50,8 +74,30 @@ door — Elevator door closing by LukaCafuka
 https://freesound.org/people/LukaCafuka/sounds/843022/
 harbor — WavesOnTheShore.wav by richardemoore
 https://freesound.org/people/richardemoore/sounds/260263/
+metro — Subway train passing under bridge by Malachad
+https://freesound.org/people/Malachad/sounds/824268/
+pass — car_rain_06 by nsdhhdw
+https://freesound.org/people/nsdhhdw/sounds/838720/
+car — car_rain_09 by nsdhhdw
+https://freesound.org/people/nsdhhdw/sounds/838723/
+bike — bicycle-bell by nolan.creative
+https://freesound.org/people/nolan.creative/sounds/789743/
+drop — soft rain drops.wav by bruno.auzet
+https://freesound.org/people/bruno.auzet/sounds/664162/
+horn — Great echoing foghorn.aiff by Danjocross
+https://freesound.org/people/Danjocross/sounds/507472/
+trolley — Shopping Cart 01.wav by Sonicorchestra
+https://freesound.org/people/Sonicorchestra/sounds/434885/
+robot — Motors_Small_Robotic_Servo by SoundsofTheMachine
+https://freesound.org/people/SoundsofTheMachine/sounds/795319/
+disk — hard disk drive (Seagate, 1999) by viertelnachvier
+https://freesound.org/people/viertelnachvier/sounds/321503/
+seek — 1TB Seagate HDD Writing or Reading Sounds by madaesthetic1082
+https://freesound.org/people/madaesthetic1082/sounds/829473/
 
 OpenGameArt
+Chain winch sounds by bart
+https://opengameart.org/content/chain-winch-sounds
 Mechanical Sounds by BMacZero (Brian MacIntosh)
 https://opengameart.org/content/mechanical-sounds
 Keyboard Soundpack #1 by unicaegames
