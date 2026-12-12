@@ -11,7 +11,7 @@ const model = (commits = 0, archived = 0, active = false) => ({
   autovac: { workers: [{ active }] },
 })
 const ear = ([x, y, z]) => ({ x, y: y + 1.7, z })
-const consoleAt = (index) => ({ ...sites[index], y: 1.7 })
+const consoleAt = (index) => ({ ...sites[index], y: (sites[index].y ?? 0) + 1.7 })
 const track = () => new CityCues(() => 0.25)
 
 test('recordings are used, separated inside their audio file and bounded in time', () => {
@@ -24,11 +24,11 @@ test('recordings are used, separated inside their audio file and bounded in time
   }
 })
 
-test('different sounds at the seven consoles, the pool, the shops and underground', () => {
+test('different sounds at the eight consoles, the pool, the shops and underground', () => {
   const location = (eye) => track().update(8, eye, model(12, 1))?.place
   assert.deepEqual(
     sites.map((_, i) => location(consoleAt(i))),
-    ['tickets', 'yard', 'office', 'archive', 'shore', 'tickets', 'archive'],
+    ['tickets', 'yard', 'office', 'archive', 'shore', 'tickets', 'archive', 'vault'],
   )
   assert.equal(location(ear(ANCHOR.plaza)), 'pool')
   assert.equal(location(ear(ANCHOR.osCache)), 'drains')

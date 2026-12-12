@@ -2075,3 +2075,30 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
     font-size: 11px;
   }
 }
+
+#storageScan {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  width: min(385px, 38vw);
+  transform: translateX(-50%);
+  padding: 11px 16px;
+  background: #031621eb;
+  font: 500 12px/1.48 var(--mono);
+  border-left: 3px solid #60efcf;
+  color: #dcf1ff;
+}
+#storageScan strong {
+  display: block;
+  text-transform: uppercase;
+  color: #81ffe1;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+@media (max-width: 820px), (pointer: coarse) {
+  #storageScan {
+    top: 25%;
+    width: min(86vw, 342px);
+    font-size: 11px;
+  }
+}

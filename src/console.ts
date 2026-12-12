@@ -2,7 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { surface, texture } from './materials'
-import { siteCase, sites } from './shift'
+import { siteCase, sites, storageSite } from './shift'
 
 function display(site: number, incident: string, number: string) {
   const c = surface(1024, 1024),
@@ -16,7 +16,7 @@ function display(site: number, incident: string, number: string) {
   c.fillText('PGSIMCITY   /   FIELD ACCESS', 48, 76)
   c.font = '800 508px "Barlow Condensed"'
   c.fillStyle = '#ffb344'
-  c.fillText(number || '0' + (n + 1) + (site > 4 ? 'B' : ''), 32, 568, 618)
+  c.fillText(number || (site === storageSite ? 'B1' : '0' + (n + 1) + (site > 4 ? 'B' : '')), 32, 568, 618)
   c.font = '800 103px "Barlow Condensed"'
   c.fillStyle = '#e2eefa'
   c.fillText(sites[site].area.toUpperCase(), 48, 720, 920)
@@ -24,7 +24,10 @@ function display(site: number, incident: string, number: string) {
   c.fillRect(48, 773, 925, 3)
   c.font = '500 49px "IBM Plex Mono"'
   c.fillText(
-    incident || ['LOCK MONITOR', 'SNAPSHOT AGE', 'TEMP FILES', 'WAL ARCHIVE', 'REPLAY LAG'][n],
+    incident ||
+      (site === storageSite
+        ? 'HEAP STORAGE'
+        : ['LOCK MONITOR', 'SNAPSHOT AGE', 'TEMP FILES', 'WAL ARCHIVE', 'REPLAY LAG'][n]),
     48,
     865,
     925,

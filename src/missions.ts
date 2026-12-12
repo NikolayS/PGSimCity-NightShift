@@ -15,7 +15,7 @@ export const campaigns = {
       'Buffer waits and the missing alert',
       'NOT IN, NULLs and anti joins',
       'Autovacuum priorities and parallel workers',
-      'Native REPACK limits and lock windows',
+      'Native REPACK · Storage −52 m',
     ],
   },
   rush: {
@@ -37,7 +37,7 @@ export const campaigns = {
     topics: [
       'Restore and verify a suspect backup',
       'WAL damage and pg_resetwal',
-      'Corrupt heap pages and pg_surgery',
+      'Heap damage and pg_surgery · Storage −52 m',
     ],
   },
   classic: {
@@ -71,6 +71,14 @@ export function initialCampaign(params: URLSearchParams): Campaign {
   return 'pg19'
 }
 
+// Public links use the one-based mission numbers on the dispatch board.
+export function linkedMission(params: URLSearchParams, key: Campaign) {
+  const value = params.get('mission')
+  if (!value || !/^[1-9]\d*$/.test(value)) return
+  const index = Number(value) - 1
+  if (campaigns[key].list[index]) return index
+}
+
 export function makeRun(key: Campaign, mission?: number) {
   const single = mission !== undefined
   const index = mission ?? 0
@@ -98,7 +106,7 @@ export function checkpoint(key: Campaign) {
         : !Array.isArray(s.restored) ||
           s.restored.length !== s.index ||
           !s.restored.every((x: unknown) => typeof x === 'string' && /^[a-z0-9. ]+$/i.test(x))) ||
-      !sites.some((q) => Math.hypot(q.x - s.x, q.z - s.z) <= 3.05)
+      !sites.some((q) => q.y === undefined && Math.hypot(q.x - s.x, q.z - s.z) <= 3.05)
     )
       return
     return s as {

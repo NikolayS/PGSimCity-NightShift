@@ -32,7 +32,7 @@ export function signals(scene: T.Scene, collision: CollisionWorld) {
   scene.add(ring, arrows)
   const probe = new T.Vector3(),
     pose = new T.Object3D()
-  const level = (p: Point) => collision.groundAt(probe.set(p.x, 4, p.z), 5) ?? 0
+  const level = (p: Point) => p.y ?? collision.groundAt(probe.set(p.x, 4, p.z), 5) ?? 0
   let last = -1,
     threshold = 0,
     until = 0,
@@ -54,13 +54,18 @@ export function signals(scene: T.Scene, collision: CollisionWorld) {
     for (let k = 3; k < Math.min(39, path.length - 1); k += 3) {
       const a = path[k],
         b = path[k + 1]
-      pose.position.set(a.x, level(a) + 0.12, a.z)
-      pose.rotation.set(-Math.PI / 2, Math.atan2(a.x - b.x, a.z - b.z), 0, 'YXZ')
+      pose.position.set(a.x, level(a) + (a.y === undefined ? 0.12 : 0.22), a.z)
+      pose.rotation.set(
+        -Math.PI / 2 + (a.y !== undefined && b.y !== undefined ? Math.atan(b.y - a.y) : 0),
+        Math.atan2(a.x - b.x, a.z - b.z),
+        0,
+        'YXZ',
+      )
       pose.updateMatrix()
       arrows.setMatrixAt(arrows.count++, pose.matrix)
     }
     arrows.instanceMatrix.needsUpdate = true
-    if (threshold < 15) return
+    if (threshold < 15 || path[0]?.y !== undefined) return
     const ahead = path.length - threshold
     if (ahead < -4) {
       threshold -= 82
@@ -70,6 +75,7 @@ export function signals(scene: T.Scene, collision: CollisionWorld) {
     const k = Math.max(1, ahead)
     const a = path[k],
       b = path[k + 1]
+    if (a.y !== undefined) return
     ring.visible = true
     ring.position.set(a.x, level(a) + 1.35, a.z)
     ring.rotation.y = Math.atan2(a.x - b.x, a.z - b.z)

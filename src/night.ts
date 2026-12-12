@@ -1,3 +1,4 @@
+import { bottom, shaft } from './descent'
 import { streetSigns } from './streetSigns'
 import { lampMist, reflectionLayer, type Lamp } from './streetLight'
 import type { Loader } from './boot'
@@ -715,6 +716,92 @@ export async function nightlife(
   }
   mist.frustumCulled = false
   scene.add(mist)
+  // Freight access on Query Lane. Keep the cage in the narrow gap
+  // between the I/O deck and the east heap's service gantry.
+  b.frame()
+  const { x: sx, z: sz, y: sy } = shaft
+  function solid(x: number, y: number, z: number, w: number, h: number, d: number) {
+    collision.addBox(
+      new T.Box3().setFromCenterAndSize(new T.Vector3(x, y, z), new T.Vector3(w, h, d)),
+      'metal',
+    )
+  }
+  const cab = new Batch()
+  cab.frame(sx, sz)
+  cab.box(0, -0.15, 0, 1.97, 0.3, 3.42, metal)
+  cab.box(0, 2.8, 0, 2, 0.19, 3.48, dark)
+  for (let i = -7; i <= 7; i++) cab.box(0, 0.004, i * 0.21, 1.82, 0.012, 0.035, dark)
+  for (const side of [-1, 1]) {
+    const x = sx + side * 1.03
+    box(x, -23.7, sz, 0.12, 56.6, 0.24, metal)
+    box(x, -23.7, sz - 0.14, 0.06, 56.6, 0.033, ice, 1.3)
+    for (let i = 0; i <= 13; i++) {
+      box(x, bottom + i * 4, sz, 0.18, 0.19, 3.75, dark)
+      box(x, bottom + i * 4 + 0.1, sz, 0.18, 0.044, 3.72, i % 3 ? ice : gold, 1.7)
+    }
+    for (const k of [-1, 1]) cab.box(side * 0.91, 1.35, k * 1.63, 0.1, 2.7, 0.1, metal)
+    for (const y of [0.14, 0.52, 1.05, 2.62])
+      cab.box(side * 0.92, y, 0, 0.07, 0.065, 3.28, y > 1 ? gold : metal, y > 1 ? 1.4 : 0)
+    cab.box(side * 0.78, 2.67, 0, 0.06, 0.08, 3, ice, 2.2)
+    cab.box(0, 0.01, side * 1.58, 1.74, 0.025, 0.08, gold, 1.4)
+    box(x, sy + 0.51, -96.35, 0.1, 1.08, 15.25, dark)
+    box(x, sy + 1.06, -96.35, 0.11, 0.045, 15.25, ice, 0.77)
+    box(x, sy + 0.04, -96.35, 0.12, 0.08, 15.25, gold, 1.25)
+    box(x, 2.1, -104, 0.14, 4.2, 0.2, metal)
+    box(x, 1.73, -104.12, 0.062, 3.4, 0.05, ice, 2.1)
+  }
+  box(sx, sy - 0.14, -96.35, 2.2, 0.28, 15.28, metal)
+  box(sx, 4.59, sz, 2.36, 0.34, 3.84, metal)
+  for (let j = 0; j < 6; j++) {
+    const h = (sy * (j + 1)) / 6
+    box(sx, h / 2, -106.75 + j * 0.5, 2.16, h, 0.5, metal)
+    box(sx, h, -106.96 + j * 0.5, 2.12, 0.03, 0.06, gold, 1.55)
+  }
+  solid(sx, 0.62, -105.36, 2.17, 1.24, 3.25)
+  solid(sx, bottom + 1.5, sz, 2.19, 3, 3.57)
+  box(sx, 3.58, -104, 4.42, 1.46, 0.21, dark)
+  poster(
+    sx,
+    3.58,
+    -104.12,
+    4.3,
+    1.35,
+    2,
+    'lift-down',
+    () => sign('STORAGE   ↓', 3.2, '#99ffef', '#062c37', 'SERVICE LIFT   /   −52 M     ·     C   BOARD'),
+    1.45,
+  )
+  box(sx, bottom + 3.28, sz + 1.81, 3.69, 1.3, 0.09, dark)
+  for (const side of [-1, 1]) box(sx + side * 1.03, bottom + 1.65, sz + 1.79, 0.115, 3.3, 0.115, metal)
+  poster(
+    sx,
+    bottom + 3.28,
+    sz + 1.87,
+    3.6,
+    1.22,
+    0,
+    'lift-up',
+    () => sign('QUERY LANE   ↑', 3, '#ffce80', '#092435', 'SERVICE LIFT     /     C   BOARD'),
+    1.5,
+  )
+  box(89, 2.82, -99.735, 4.78, 1.07, 0.105, dark)
+  poster(89, 2.82, -99.8, 4.4, 1, 2, 'stairs', () => sign('STORAGE   /   STAIRS', 4.4, '#a2ffdf'), 1.25)
+  for (const x of [86.68, 91.32]) box(x, 1.66, -99.8, 0.12, 3.32, 0.13, metal)
+  // Steps up and back down across the 1.1 m plinth on the painted route.
+  for (const x of [40.35, 63.65]) {
+    box(x, bottom + 0.275, -92, 1.3, 0.55, 2.6, metal)
+    solid(x, bottom + 0.275, -92, 1.3, 0.55, 2.6)
+    for (const k of [-1, 1]) box(x + 0.58 * k, bottom + 0.56, -92, 0.075, 0.035, 2.6, gold, 1.6)
+  }
+  for (const z of [-90.87, -93.12]) box(52, bottom + 1.117, z, 22, 0.03, 0.05, ice, 1.25)
+  for (const x of [27, 33])
+    for (let j = 0; j < 7; j++) {
+      const z = -84 + 7 * j
+      box(x, bottom + 0.07, z, 0.21, 0.14, 1.72, dark)
+      box(x, bottom + 0.15, z, 0.11, 0.035, 1.55, ice, 1.8)
+    }
+  const cage = cab.finish(scene, detail)
+  cage.position.y = sy
   b.finish(scene, detail)
   light.needsUpdate = true
   const shafts = lampMist(scene, lampsInAir, clock)
@@ -763,7 +850,7 @@ export async function nightlife(
   shafts.layers.disable(reflectionLayer)
   mist.layers.disable(reflectionLayer)
   rain.layers.disable(reflectionLayer)
-  function night(t: number, level: string, holder: number) {
+  function night(t: number, level: string, holder: number, elevation: number) {
     full = level === 'ultra'
     rainMat.uniforms.time.value = clock.value = t
     rail.position.x = carriageX(t)
@@ -772,7 +859,7 @@ export async function nightlife(
     )
     fallback.value = level === 'low'
     mist.visible = !reduceMotion.matches && level !== 'low'
-    rain.visible = !reduceMotion.matches
+    rain.visible = elevation > -5 && !reduceMotion.matches
   }
-  return { night, occlusion, light }
+  return { night, occlusion, light, cage }
 }

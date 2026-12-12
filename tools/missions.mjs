@@ -101,7 +101,7 @@ export async function runSequence({ send, logs, output, url }) {
   assert.equal(await ev("read('build').length"), 1)
   await snap('retry')
   assert.ok(await ev('localStorage.getItem(slot)===fixture'))
-  await panelAction('Back to street')
+  await panelAction('Back to storage')
   await route()
   await ev("hit('select',2);hit('toggle',0);hit('toggle',1);hit('build')")
   await route()

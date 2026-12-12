@@ -197,7 +197,7 @@ export function crew(
     y: number
     phase: number
   }[] = []
-  function create(id: number, x: number, z: number, dx = 0, dz = 0) {
+  function create(id: number, x: number, z: number, dx = 0, dz = 0, y = floor(x, z)) {
     const body = new T.Group()
     const mesh = (geo: T.BufferGeometry, m: T.Material, x = 0, y = 0) => {
       const o = new T.Mesh(geo, m)
@@ -216,13 +216,16 @@ export function crew(
     const shadow = mesh(disc, shade, 0, 0.048)
     shadow.position.z = -0.23
     shadow.layers.disable(reflectionLayer)
-    const y = floor(x, z)
     body.position.set(x, y, z)
     actors.push({ id, body, head, arms, legs, x, z, dx, dz, y, phase: actors.length * 1.27 })
     scene.add(body)
   }
   create(0, -2.06, spawn.z + 4.65)
   for (const [i, q] of sites.entries()) {
+    if (q.y !== undefined) {
+      create(1, q.x + 2, q.z, 0, 0, q.y)
+      continue
+    }
     const x = Math.round(q.x),
       z = Math.round(q.z)
     const at = [
@@ -253,7 +256,7 @@ export function crew(
   for (const x of [-6, 7])
     if (Array.from({ length: 11 }, (_, i) => nav.walkable(x, -169 + i)).every(Boolean))
       create(7, x, -164, 0, 5)
-  for (const a of actors) nav.reserveLane(a.x, a.z, a.dx, a.dz)
+  for (const a of actors) nav.reserveLane(a.x, a.z, a.dx, a.dz, a.y)
   const bugs = Array.from({ length: 4 }, () => {
     const b = new T.Mesh(g.bug, sun)
     scene.add(b)
@@ -332,7 +335,7 @@ export function crew(
       }
     }
     const q = sites[target]
-    const baseY = q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45 ? floor(q.x, q.z) : 0
+    const baseY = q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45 ? (q.y ?? floor(q.x, q.z)) : 0
     for (const [j, b] of bugs.entries()) {
       b.visible = !preview && !!q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45
       if (!b.visible) continue

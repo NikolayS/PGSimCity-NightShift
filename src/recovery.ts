@@ -2,7 +2,7 @@ import { Study, chapters } from './study'
 import { createBus } from '../upstream/src/core/bus'
 import { createSim } from '../upstream/src/sim/model'
 import { Operations, rushJobs } from './operations'
-import { sites } from './shift'
+import { sites, storageSite } from './shift'
 
 // Only the restore drill exists in PGSimCity. The other two cases are small,
 // self-contained evidence models. No database, shell or user SQL is involved.
@@ -28,9 +28,9 @@ export const jobs = [
   {
     name: 'Ghost passengers',
     alarm: 'pg_surgery',
-    route: [1, 0],
+    route: [storageSite, 0],
     messages: [
-      'Two rows prevent export of a separate passenger list. Inspect the damaged heap page in the Maintenance Yard.',
+      'Two rows prevent export of a separate passenger list. Inspect the damaged heap page in the Data Directory, 52 m below Query Lane.',
       'Take the salvaged rows to Backend Row. Reconstruct the missing booking and check the new table.',
     ],
   },

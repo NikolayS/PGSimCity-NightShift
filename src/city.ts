@@ -30,7 +30,7 @@ import { createFlows } from '../upstream/src/engine/flows'
 import { createBufferWater } from '../upstream/src/engine/water'
 import { createCollisionWorld, DEFAULT_EXCLUDE_IDS } from '../upstream/src/engine/collision'
 import { createSim } from '../upstream/src/sim/model'
-import { cases, sites, siteCase } from './shift'
+import { cases, sites, siteCase, storageSite } from './shift'
 import { navigation } from './navigation'
 import { signals } from './signals'
 import { createTraffic } from './traffic'
@@ -127,7 +127,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   }
   const stations = sites.map((q, i) => {
     const { group, accent, housing, assign } = terminalHousing(i)
-    group.position.set(q.x, floor(q.x, q.z), q.z)
+    group.position.set(q.x, q.y ?? floor(q.x, q.z), q.z)
     group.rotation.y = (q.face * Math.PI) / 2
     const marker = new T.Mesh(
       new T.TorusGeometry(0.34, 0.039, 7, 4),
@@ -150,7 +150,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   relay.position.set(0, 9.68, -144.5)
   scene.add(relay)
   const bloom = streetBloom(gfx)
-  const { night, occlusion, light } = await nightlife(scene, ground.group, collision, loader)
+  const { night, occlusion, light, cage } = await nightlife(scene, ground.group, collision, loader)
   const nav = navigation(collision),
     staff = crew(scene, nav, floor, light),
     path = signals(scene, collision)
@@ -215,7 +215,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     flows.update(elapsed)
     for (let i = 0; i < stations.length; i++) {
       const s = stations[i]
-      s.group.visible = i < 5 || target === i || (!recovery && siteCase[i] < count)
+      s.group.visible = i < 5 || i === storageSite || target === i || (!recovery && siteCase[i] < count)
       s.marker.visible = i === target
       s.marker.position.y = 3.68 + 0.19 * Math.sin(t * 3)
       s.marker.rotation.y =
@@ -233,7 +233,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     relay.position.y = 9.68 + 0.16 * Math.sin(t * 2)
     staff.update(t, camera.position, target, preview)
     if (!film) details()
-    night(t, gfx.quality.level, target === 5 ? 0 : -1)
+    night(t, gfx.quality.level, target === 5 ? 0 : -1, camera.position.y)
     // The play loop manages resolution from wall time. Avoid a second,
     // independent preset switch in PGSimCity when running at native refresh.
     if (film || first) gfx.render(dt)
@@ -245,5 +245,20 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
       gfx.render(0)
     }
   }
-  return { render, camera, flights, path, nav, staff, relay, collision, stations, registry, gfx, floor, sim }
+  return {
+    render,
+    cage,
+    camera,
+    flights,
+    path,
+    nav,
+    staff,
+    relay,
+    collision,
+    stations,
+    registry,
+    gfx,
+    floor,
+    sim,
+  }
 }

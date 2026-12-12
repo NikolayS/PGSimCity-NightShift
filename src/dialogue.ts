@@ -103,7 +103,7 @@ const routes = {
     [
       1,
       'Leave the partitioned parent alone. Check the key on the leaf. Too many updates can sink the job, even with disk to spare.',
-      'We need that disk space back by morning. Plan a concurrent repack in the yard.',
+      'We need that space back by morning. Take the stairs on Query Lane down to storage and plan a concurrent repack.',
     ],
     [
       7,
@@ -167,7 +167,7 @@ const routes = {
     [
       1,
       'Freezing can change what’s visible. It can’t put damaged bytes back together.',
-      'Two damaged rows are blocking the passenger list. Inspect the heap page in the yard.',
+      'Two damaged rows are blocking the passenger list. Take the service lift on Query Lane. Check the heap page downstairs.',
     ],
     [
       7,

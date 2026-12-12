@@ -1,7 +1,7 @@
 import { streetAt } from './streets'
 import type { Loader } from './boot'
 import { cast, conversation, greeting, linesFor, script, type Campaign, type Turn } from './dialogue'
-import { campaigns, checkpoint, initialCampaign, makeRun } from './missions'
+import { campaigns, checkpoint, initialCampaign, linkedMission, makeRun } from './missions'
 import { labResult } from './studyView'
 import { explainer, unlock } from './explainers'
 import { Attempt, advice, graded, guide } from './attempt'
@@ -14,12 +14,13 @@ import './style.css'
 import { Vector3, MathUtils } from 'three'
 import { fieldDisplay } from './surgeView'
 import { chapters } from './study'
+import { storageReading, ServiceLift, inStair, dockAt, topDock, shaft, rise, bottom } from './descent'
 import { Climb } from './climb'
 import { graphics } from './performance'
 import { buildCity } from './city'
 import { Recovery } from './recovery'
 import { recoveryView } from './recoveryView'
-import { Shift, cases, budgets, spawn, type Point } from './shift'
+import { Shift, cases, budgets, spawn, storageSite, type Point } from './shift'
 import { move as traverse } from './navigation'
 import {
   chime,
@@ -74,12 +75,25 @@ function campaignSettings(campaign: Campaign) {
   }
 }
 let { campaign, pg19, rush, advanced, saved, total, routeName } = campaignSettings(initialCampaign(search))
-let shift: Shift | Recovery = makeRun(campaign)
+let shift: Shift | Recovery = makeRun(campaign, linkedMission(search, campaign))
 let attempt = new Attempt(campaign, shift)
 let retries = 0
 let firstConsole: typeof player | undefined
 let failure = ''
 const climb = new Climb()
+const lift = new ServiceLift()
+let liftChoice: boolean | undefined
+const toStorage = () => shift.targetId === storageSite
+const viaLift = () => liftChoice ?? (!toStorage() || !pg19)
+const changeLevel = () =>
+  !lift.moving && !inStair(player) && (toStorage() ? player.floor >= -5 : player.floor < -5)
+function switchAccess() {
+  if (!changeLevel()) return
+  liftChoice = !viaLift()
+  routeId = -1
+  city.path.reset()
+}
+el('transfer').onclick = switchAccess
 document.title = routeName + ' • PGSimCity Night Shift'
 if (!pg19) {
   el('menu').querySelector('.eyebrow')!.innerHTML = '<i></i> NIGHT SHIFT &nbsp; / &nbsp; ' + routeName
@@ -169,6 +183,8 @@ function retryMission() {
   shift = attempt.retry()
   attempt = new Attempt(campaign, shift)
   climb.reset()
+  lift.reset()
+  liftChoice = undefined
   Object.assign(player, firstConsole)
   leg = routeId = -1
   mapDirty = true
@@ -203,7 +219,7 @@ let lastNearby = -1
 function talk(turn?: Turn) {
   if (mode === 'play') {
     speaker = city.staff.nearest(player)
-    if (speaker < 0 || climb.moving) return
+    if (speaker < 0 || climb.moving || lift.moving) return
     const id = city.staff.actors[speaker].id
     chat = conversation(id, campaign, shift.index, shift.phase, met.has(id), heard)
     met.add(id)
@@ -307,7 +323,7 @@ function load() {
     player.x = s.x
     player.z = s.z
     player.floor = city.floor(player.x, player.z)
-    const p = city.nav.route(player, shift.targetId)[5] ?? shift.target
+    const p = city.nav.route(player, shift.targetId, 6, viaLift())[5] ?? shift.target
     player.yaw = Math.atan2(player.x - p.x, player.z - p.z)
     returning = true
   } catch {}
@@ -386,6 +402,7 @@ let leg = -1
 const departure = { ...player }
 const resume = () => {
   if (shift.targetId !== leg) {
+    liftChoice = undefined
     leg = shift.targetId
     Object.assign(departure, player)
   }
@@ -393,8 +410,10 @@ const resume = () => {
 }
 function returnToRoute() {
   climb.reset()
+  lift.reset()
+  liftChoice = undefined
   Object.assign(player, departure, { height: 0, velocity: 0, pitch: 0.035 })
-  const next = city.nav.route(player, shift.targetId, 6)[5] ?? shift.target
+  const next = city.nav.route(player, shift.targetId, 6, viaLift())[5] ?? shift.target
   player.yaw = Math.atan2(player.x - next.x, player.z - next.z)
   city.path.reset()
   if (wide) toggleMap()
@@ -477,10 +496,11 @@ function help() {
     <p>Choose mission on the title screen or press P during play. Start a full campaign or pick one mission for a separate score out of 200. Single missions leave your campaign checkpoint intact.</p>
     <p>Press T near a crew member. Ask follow-up questions or reach a second voice by radio (↗). Each person has a story and remembers your reply this run. Dispatch replays the current assignment.</p>
     <p>Read explainer opens a solved mission’s field notes and sources. Reopen them under Choose mission. Reading is optional and costs no points.</p>
-    <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
+    <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
+    <p>Storage is 52 m below Query Lane. Walk down the seven flights at the east end or press C at the service lift farther west. For a trip between levels, L switches the gold route between stairs and lift. Hold R to follow it, including boarding the lift.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second mission, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
-    <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative.</p>
+    <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative. Underground, Q shows readings from PGSimCity’s model. Use the console for mission evidence.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
     <p>The opening PG19 mission is free to retry. Elsewhere, ◆ marks a decision. A rejected decision costs one chance and 25 points. Both consoles share the mission budget. Hints, previews and optional street exercises are free. The rooftop relay protects one decision.</p>
     <p>At zero chances the mission ends. Retry from its first console with the same evidence and your earlier score. Each mission earns up to 200 points. Campaign progress saves after each completed mission.</p>
@@ -500,6 +520,8 @@ function startRun(key: Campaign, mission?: number, restore = true) {
   broadcast = ''
   lastNearby = -1
   climb.reset()
+  lift.reset()
+  liftChoice = undefined
   relay = 0
   shift = makeRun(key, mission)
   if (wide) toggleMap()
@@ -517,7 +539,7 @@ function startRun(key: Campaign, mission?: number, restore = true) {
     else save()
     // A refresh should resume the selected campaign. A new visit to the root stays on PG19.
     const url = new URL(location.href)
-    for (const id of [...Object.keys(campaigns), 'missions']) url.searchParams.delete(id)
+    for (const id of [...Object.keys(campaigns), 'missions', 'mission']) url.searchParams.delete(id)
     if (key !== 'pg19') url.searchParams.set(key, '')
     history.replaceState(null, '', url)
   }
@@ -704,7 +726,7 @@ function recoveryTerminal(r: Recovery) {
     guide(attempt, relay === 1) + recoveryView(r),
     [
       [
-        'Back to street',
+        toStorage() ? 'Back to storage' : 'Back to street',
         () => {
           resume()
           brief = 0
@@ -817,7 +839,7 @@ function terminal(reason = '', wrong = -1, protectedAttempt = false) {
     <div class="meta">PGSimCity model · ${shift.score} pts · ${shift.phase ? 'Diagnosis +75' : 'Select an action'}</div>`,
     [
       [
-        'Back to street',
+        toStorage() ? 'Back to storage' : 'Back to street',
         () => {
           resume()
           brief = 0
@@ -882,7 +904,7 @@ function use() {
   }
 }
 function jump() {
-  if (climb.moving || climb.onDeck) return
+  if (lift.moving || climb.moving || climb.onDeck) return
   if (mode === 'play' && city.path.fire(shift.seconds)) {
     pulses++
     chime([440, 660, 880])
@@ -984,7 +1006,7 @@ el('pause').onclick = pause
 el('use').onclick = use
 el('jump').onpointerdown = jump
 const doClimb = () => {
-  if (mode === 'play' && climb.start(player)) {
+  if (mode === 'play' && (lift.start(player) || climb.start(player))) {
     chime([440, 620])
     city.path.clear()
   }
@@ -1058,6 +1080,7 @@ addEventListener('keydown', (e) => {
   } else if (mode === 'play') {
     if (e.code === 'KeyT') talk()
     if (e.code === 'KeyC') doClimb()
+    if (e.code === 'KeyL') switchAccess()
     if (e.code === 'KeyQ') scope.click()
     if (e.code === 'KeyE') use()
     if (e.code === 'Space') jump()
@@ -1163,7 +1186,18 @@ function simulate(dt: number) {
   const dx = down('KeyD') - down('KeyA') + mx,
     dz = down('KeyW') - down('KeyS') + down('ArrowUp') - down('ArrowDown') - my
   const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(mx, my) > 0.82
-  const speed = city.path.boost(shift.seconds) ? 23 : 13.5
+  const stair = inStair(p)
+  const follow = (keys.has('KeyR') || steering) && !nearby() && !dx && !dz
+  if (follow && changeLevel() && viaLift() && dockAt(p) && !p.height) doClimb()
+  if (lift.tick(p, dt)) {
+    if (!lift.moving) {
+      routeId = -1
+      city.path.reset()
+      chime(lift.up ? [392, 523] : [523, 392])
+    }
+    return
+  }
+  const speed = stair ? 8.4 : city.path.boost(shift.seconds) ? 23 : 13.5
   const v = (dt * (run || speed > 14 ? speed : 6.3)) / Math.max(1, Math.hypot(dx, dz))
   const x = p.x + v * (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw))
   const z = p.z - v * (dz * Math.cos(p.yaw) + dx * Math.sin(p.yaw))
@@ -1178,14 +1212,15 @@ function simulate(dt: number) {
       p.pitch = -0.1
     }
     if (Math.floor(vertical * 2) !== Math.floor(p.floor * 2)) footstep('rung')
-  } else if ((keys.has('KeyR') || steering) && !nearby() && !dx && !dz) {
-    const route = city.nav.route(p, shift.targetId, 6)
+  } else if (follow) {
+    const route = city.nav.route(p, shift.targetId, 6, viaLift())
     const next = route[1] ?? shift.target
-    const ahead = route[5] ?? shift.target
+    const ahead = route[5] ?? (changeLevel() ? route.at(-1) : undefined) ?? shift.target
     const yaw = Math.atan2(p.x - ahead.x, p.z - ahead.z)
     const change = Math.atan2(Math.sin(yaw - p.yaw), Math.cos(yaw - p.yaw))
     p.yaw += change * Math.min(1, dt * 6)
-    p.pitch += (0.035 - p.pitch) * dt * 4
+    const pitch = stair ? Math.atan2((ahead.y ?? p.floor) - p.floor, 5) - 0.085 : 0.035
+    p.pitch += (pitch - p.pitch) * dt * 5
     const f = Math.min(1, (dt * speed) / Math.max(0.01, Math.hypot(next.x - p.x, next.z - p.z)))
     traverse(
       city.collision,
@@ -1202,9 +1237,10 @@ function simulate(dt: number) {
   p.stride += Math.min(Math.hypot(ox - p.x, oz - p.z) * 1.49, dt * cadence * Math.PI)
   if (airborne && !p.height) footstep('landing')
   else if (!climb.moving && !p.height && Math.floor(old / Math.PI) !== Math.floor(p.stride / Math.PI))
-    footstep(climb.onDeck ? 'rung' : 'street')
+    footstep(climb.onDeck || stair ? 'rung' : 'street')
 }
-let routeX = NaN,
+let routeY = NaN,
+  routeX = NaN,
   routeZ = NaN,
   routeId = -1,
   lastYaw = NaN,
@@ -1217,7 +1253,7 @@ function hud() {
     p = player
   const close = nearby(),
     distance = Math.hypot(c.x - p.x, c.z - p.z)
-  const actor = climb.moving ? -1 : city.staff.nearest(p)
+  const actor = climb.moving || lift.moving ? -1 : city.staff.nearest(p)
   const t = el('talk')
   t.hidden = actor < 0
   if (actor >= 0) {
@@ -1238,10 +1274,24 @@ function hud() {
     el('relay').textContent = relay
       ? 'Relay connected · One penalty covered'
       : 'Reach the cyan relay in the middle'
+  const dock = !lift.moving && !p.height && dockAt(p)
+  const transfer = el('transfer')
+  transfer.hidden = !changeLevel() || !!dock || wide
+  if (!transfer.hidden) {
+    const access =
+      (mobile || innerWidth <= 760 ? 'Use ' : 'L · Switch to ') + (viaLift() ? 'stairs' : 'lift')
+    if (transfer.textContent !== access) transfer.textContent = access
+  }
   const how = climb.prompt(p),
     b = el('climb')
-  b.hidden = !how
-  if (how) {
+  b.hidden = !how && !dock
+  if (dock) {
+    const label =
+      (mobile || innerWidth <= 760 ? '' : 'C · ') +
+      (dock === topDock ? 'Lift to storage' : 'Lift to street')
+    if (b.textContent !== label) b.textContent = label
+    ;(b as HTMLButtonElement).disabled = false
+  } else if (how) {
     const label = how === 1 ? 'C · Climb' : how === 2 ? 'C · Descend' : 'Walk to ladder'
     if (b.textContent !== label) b.textContent = label
     ;(b as HTMLButtonElement).disabled = how === 3
@@ -1251,16 +1301,27 @@ function hud() {
   field.update(run, wide || (brief > 0 && (mobile || innerWidth <= 760) && run?.state === 'idle'))
   el('brief').hidden = brief <= 0 || close || wide
   el('use').hidden = !close
-  beacon.hidden = close
+  beacon.hidden = close || lift.moving
   const clock = timer() + '   •   ' + shift.score + ' PT' + (relay === 1 ? '   •   RELAY' : '')
   if (el('clock').textContent !== clock) el('clock').textContent = clock
   const xCell = Math.round(p.x),
     zCell = Math.round(p.z)
-  if (routeX !== xCell || routeZ !== zCell || routeId !== shift.targetId) {
-    const here = streetAt(p.x, p.z)
+  const yCell = Math.round(p.floor)
+  if (routeY !== yCell || routeX !== xCell || routeZ !== zCell || routeId !== shift.targetId) {
+    routeY = yCell
+    const flight = Math.min(7, Math.floor(Math.max(0, -p.floor) / rise) + 1)
+    const here = lift.moving
+      ? 'Lift ' + (lift.up ? '↑ ' : '↓ ') + yCell + ' m'
+      : inStair(p) && p.x >= 65
+        ? 'Stairs ' + flight + '/7 · ' + yCell + ' m'
+        : p.floor < -5
+          ? 'Storage · −52 m'
+          : streetAt(p.x, p.z)
+    const title = p.floor < -5 ? 'PGSimCity / Storage' : 'PGSimCity / Streets'
+    if (el('atlasTitle').textContent !== title) el('atlasTitle').textContent = title
     if (el('street').textContent !== here) el('street').textContent = here
     if (routeId !== shift.targetId) el('mapGoal').textContent = '◆ ' + shift.target.area
-    points = city.nav.route(p, shift.targetId)
+    points = lift.moving ? [] : city.nav.route(p, shift.targetId, 4000, viaLift())
     routeX = xCell
     routeZ = zCell
     routeId = shift.targetId
@@ -1279,24 +1340,24 @@ function hud() {
     lastYaw = p.yaw
     mapDirty = false
   }
-  if (close || climb.moving || climb.onDeck) city.path.clear()
+  if (close || lift.moving || climb.moving || climb.onDeck) city.path.clear()
   else city.path.update(p, points, shift.targetId, shift.seconds)
   const boost = el('boost')
-  boost.hidden = close || (!city.path.ready && !city.path.boost(shift.seconds))
+  boost.hidden = close || lift.moving || inStair(p) || (!city.path.ready && !city.path.boost(shift.seconds))
   boost.textContent = city.path.ready
     ? mobile
       ? 'Tap ↑ to boost'
       : 'SPACE  /  Boost now'
     : '»  SPEED BOOST  × ' + pulses
   el('guide').hidden = close
-  if (close) return
-  const target = points.length > 18 ? points[13] : c
+  if (close || lift.moving) return
+  const target = points.length > 18 ? points[inStair(p) ? 6 : 13] : changeLevel() ? (points.at(-1) ?? c) : c
   const delta = Math.atan2(target.x - p.x, p.z - target.z) + p.yaw
   const angle = Math.atan2(Math.sin(delta), Math.cos(delta))
   projection
     .set(
       target.x,
-      target === c ? city.stations[shift.targetId].group.position.y + 3.4 : p.floor + 1.2,
+      target === c ? city.stations[shift.targetId].group.position.y + 3.4 : (target.y ?? p.floor) + 1.2,
       target.z,
     )
     .project(city.camera)
@@ -1304,9 +1365,16 @@ function hud() {
   const x = edge ? Math.sign(angle) * 0.84 : projection.x
   beacon.style.left = 50 + x * 50 + '%'
   beacon.style.top = MathUtils.clamp(50 - projection.y * 50, 34, 83) + '%'
+  const toAccess = changeLevel()
+  const meters = toAccess
+    ? viaLift()
+      ? points.length
+      : points.findIndex((a) => (p.floor < -5 ? a.y !== bottom : a.y !== undefined))
+    : Math.max(distance, points.length + 1)
   el('meters').textContent =
     (edge && x < 0 ? '◀ ' : '') +
-    Math.ceil(Math.max(distance, points.length + 1)) +
+    (toAccess ? (viaLift() ? 'Lift · ' : 'Stairs · ') : '') +
+    Math.ceil(Math.max(1, meters)) +
     ' m' +
     (edge && x > 0 ? ' ▶' : '')
 }
@@ -1332,7 +1400,21 @@ const seen = new Vector3()
 function flightLabels() {
   let shown = 0
   const { camera, flights } = city
-  if (reading && !wide) {
+  const below = player.floor < -5
+  const scan = el('storageScan')
+  if (scope.dataset.level !== (below ? 'storage' : 'street')) {
+    scope.dataset.level = below ? 'storage' : 'street'
+    scope.innerHTML = '<kbd>Q</kbd> ' + (below ? 'Inspect storage' : 'Traffic')
+  }
+  scan.hidden = !reading || wide || !below
+  if (!scan.hidden) {
+    const component = city.registry.get(storageReading(player))
+    const name = 'City model  /  ' + (component?.name ?? 'Storage')
+    const data = component?.readout?.(city.sim.state) ?? ''
+    if (scan.children[0].textContent !== name) scan.children[0].textContent = name
+    if (scan.children[1].textContent !== data) scan.children[1].textContent = data
+  }
+  if (reading && !wide && !below) {
     for (let i = 0; i < flights.count && shown < tags.length; i++) {
       const p = flights.locations[i]
       if (p.pos.distanceToSquared(camera.position) > 72 * 72) continue
@@ -1357,7 +1439,7 @@ function flightLabels() {
     }
   }
   for (let i = shown; i < tags.length; i++) tags[i].hidden = true
-  el('legend').hidden = !reading || wide
+  el('legend').hidden = !reading || wide || below
 }
 function draw() {
   if (mode === 'play') {
@@ -1401,6 +1483,11 @@ function draw() {
     if (portrait) cameraPose(0, 1.3, -176, Math.PI - 0.09 + sway * 0.05, 0.24, 81)
     else cameraPose(-3.45 + sway * 0.55, 1.72, -176, Math.PI + 0.394 + sway * 0.018, 0.135, 63)
   }
+  // While the player takes the stairs the empty cage answers the
+  // approaching level, without popping between docks in the distance.
+  city.cage.position.y = lift.moving
+    ? lift.y
+    : MathUtils.lerp(shaft.y, bottom, MathUtils.smoothstep(-player.floor, 14, 38))
   city.render(now, shift.index, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
   if (!film && mode !== 'loading') {
     hearCity(now, city.camera.position, city.sim.state)
@@ -1450,6 +1537,7 @@ export async function init(loader: Loader) {
         city,
         cameraPose,
         climb,
+        lift,
         talk,
         study: (index: number, seed = 42) => (shift = new Recovery(index, seed, false, true)),
         lab: (index: number, seed = 42) => (shift = new Recovery(index, seed)),
@@ -1474,7 +1562,10 @@ export async function init(loader: Loader) {
     return
   }
   await loader.stage('render', 'Rendering Backend Row')
-  load()
+  if (!shift.single) load()
+  else
+    el('menu').querySelector('p')!.textContent =
+      shift.current.name + ' · ' + campaigns[campaign].topics[shift.index]
   if (advanced)
     city.stations[shift.targetId].assign(
       shift.current.name + ' / ' + shift.alarm,
@@ -1485,19 +1576,21 @@ export async function init(loader: Loader) {
   draw()
   await new Promise(requestAnimationFrame)
   start.disabled = false
-  start.children[0].textContent = advanced
-    ? returning
-      ? pg19
-        ? 'Resume PG19'
-        : 'Resume'
-      : pg19
-        ? 'Start PG19'
-        : rush
-          ? 'Start rush'
-          : 'Start lab'
-    : returning
-      ? 'Resume shift'
-      : 'Start shift'
+  start.children[0].textContent = shift.single
+    ? 'Play mission ' + zero(shift.index + 1)
+    : advanced
+      ? returning
+        ? pg19
+          ? 'Resume PG19'
+          : 'Resume'
+        : pg19
+          ? 'Start PG19'
+          : rush
+            ? 'Start rush'
+            : 'Start lab'
+      : returning
+        ? 'Resume shift'
+        : 'Start shift'
   el('fresh').hidden = !returning
   if (mode === 'loading') {
     paintSound()

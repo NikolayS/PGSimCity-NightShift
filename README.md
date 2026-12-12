@@ -57,6 +57,14 @@ You start on **Arrivals Ave** facing Backend Row. The street on the other side o
 
 Read the green street signs at intersections or check the name under the minimap. Press **Tab** or tap the map to show all six streets. The current street is highlighted in cyan. Follow the gold route to your active console.
 
+### Down to storage
+
+[The last swap](https://nikolays.github.io/PGSimCity-NightShift/?mission=5) and [Ghost passengers](https://nikolays.github.io/PGSimCity-NightShift/?recovery&mission=3) start with a trip 52 metres below Query Lane. The links open single missions without spending a campaign checkpoint. The first takes PGSimCity’s seven flights of stairs by default. The second takes Night Shift’s service lift. Both return to Backend Row.
+
+* Hold **R** or **Hold to follow** to take the marked route. **L** or the route button switches between the two approaches before boarding or entering the stairs.
+* On foot, look for the **Storage** signs along Query Lane. The stairs are east of the lift. Press **C** or tap the lift prompt at either end. The original I/O carriers still transport pages.
+* Use **Tab** for the storage plan and **Q** to inspect the nearest warehouse or the layer you’re passing. The readings come from PGSimCity’s live model. The quest console uses its own fixed evidence.
+
 ## Your shift
 
 * Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.

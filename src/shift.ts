@@ -5,6 +5,7 @@ import { ANCHOR, CITY, backendPid, backendX } from '../upstream/src/world/layout
 export interface Point {
   x: number
   z: number
+  y?: number
 }
 type Step = { prompt: string; evidence: string; options: [string, string?][] }
 
@@ -59,12 +60,14 @@ export const cases = [
   },
 ]
 
-export const sites = [
+export const storageSite = 7
+export const sites: (Point & { face: number; area: string })[] = [
   ...cases,
   { x: backendX(0), z: CITY.backend.z - 10, face: 2, area: 'PID ' + backendPid(0) },
   { x: ANCHOR.archiveStore[0] - 12, z: ANCHOR.archiveStore[2] + 13, face: 0, area: 'Archive destination' },
+  { x: 30, z: -38, y: CITY.storage.y, face: 2, area: 'Data Directory' },
 ]
-export const siteCase = [0, 1, 2, 3, 4, 0, 3]
+export const siteCase = [0, 1, 2, 3, 4, 0, 3, 4]
 export const budgets = [1, 2, 4, 8, 16]
 
 const mib = (n: number) => (n / 1048576).toFixed(2) + ' MiB'

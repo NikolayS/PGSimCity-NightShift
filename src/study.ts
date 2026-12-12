@@ -1,3 +1,4 @@
+import { storageSite } from './shift'
 import { Scanner, contentMask } from './scanner'
 import { Surge } from './surge'
 // The query and catalog fixtures are checked in tools/rehearse.sh. Rates,
@@ -42,9 +43,9 @@ export const chapters = [
   {
     name: 'The last swap',
     alarm: 'REPACK',
-    route: [1, 0],
+    route: [storageSite, 0],
     messages: [
-      'Reclaim disk before the morning trains arrive. Check the native REPACK job against table, space and change limits.',
+      'Take the Query Lane stairs or service lift down to storage. Check the native REPACK job against table, space and change limits.',
       'A dump, a vacuum and a stale snapshot threaten the swap. Rehearse a safe rewrite window at Backend Row.',
     ],
   },

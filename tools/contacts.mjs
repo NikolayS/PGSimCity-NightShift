@@ -46,7 +46,7 @@ export async function runSequence({ send, logs }) {
      shift.phase=phase
      const q=shift.target
      let n=0
-     while(Math.hypot(p.x-q.x,p.z-q.z)>3 && n++<4800){
+     while((Math.hypot(p.x-q.x,p.z-q.z)>3 || Math.abs(p.floor-city.stations[shift.targetId].group.position.y)>=1.4) && n++<4800){
        simulate(.02)
        if(n%4===0){
          camera.set(p.x,p.floor+p.height+1.7,p.z)
@@ -57,7 +57,30 @@ export async function runSequence({ send, logs }) {
    }
    key('KeyR',false)
  }
- return {close,gap,failed,patrol}
+ // Reach storage without the route guide. C should board only at the
+ // landing. Then follow the alternate route up the original switchback.
+ reset(40,-108)
+ const test=studio.study(4)
+ studio.play()
+ key('KeyC');key('KeyC',false)
+ for(let n=0;n<380;n++)simulate(.02)
+ const landed=[p.x,p.floor,p.z]
+ key('KeyR')
+ for(let n=0;n<360;n++)simulate(.02)
+ key('KeyR',false)
+ const arrived=Math.hypot(p.x-test.target.x,p.z-test.target.z)<=3&&p.floor===-52
+ test.phase=1
+ studio.play()
+ key('KeyL');key('KeyL',false);key('KeyR')
+ let climbed=false,rode=false
+ for(let n=0;n<2900;n++){
+  simulate(.02)
+  if(p.x>70&&p.x<86&&p.floor<-15&&p.floor>-35)climbed=true
+  if(studio.lift.moving)rode=true
+ }
+ key('KeyR',false)
+ const returned=Math.hypot(p.x-test.target.x,p.z-test.target.z)<=3&&Math.abs(p.floor)<1
+ return {close,gap,failed,patrol,landed,arrived,climbed,rode,returned}
  })()`)
   console.log(JSON.stringify(result))
   for (const [i, gap, nearest] of result.close) {
@@ -66,5 +89,7 @@ export async function runSequence({ send, logs }) {
   }
   assert.ok(result.gap >= 0.75, 'Patrol must stop short of the player')
   assert.deepEqual(result.failed, [])
+  assert.deepEqual(result.landed, [39, -52, -83])
+  assert.ok(result.arrived && result.climbed && !result.rode && result.returned)
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')))
 }

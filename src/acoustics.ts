@@ -1,7 +1,7 @@
 import { ANCHOR, CITY } from '../upstream/src/world/layout'
 import cues from './cues.json'
 import { carriageX, railZ, trainPhase } from './rail'
-import { sites } from './shift'
+import { sites, storageSite } from './shift'
 
 export type Ear = { x: number; y: number; z: number }
 export type Activity = {
@@ -20,7 +20,7 @@ type Source = {
   gap: number
   trigger?: Trigger
 }
-const consoleAt = (n: number): Anchor => [sites[n].x, 1.4, sites[n].z]
+const consoleAt = (n: number): Anchor => [sites[n].x, (sites[n].y ?? 0) + 1.4, sites[n].z]
 const { backend, deck } = CITY
 
 // Each group shares one cooldown, even when running across adjacent storefronts.
@@ -97,7 +97,14 @@ export const sources = {
     trigger: 'vacuum',
   },
   vault: {
-    at: [ANCHOR.walVault, ANCHOR.walWriter, ANCHOR.logicalDecoder, ANCHOR.dataDir, ANCHOR.indexRow],
+    at: [
+      consoleAt(storageSite),
+      ANCHOR.walVault,
+      ANCHOR.walWriter,
+      ANCHOR.logicalDecoder,
+      ANCHOR.dataDir,
+      ANCHOR.indexRow,
+    ],
     radius: 56,
     clips: ['shutter', 'gears', 'slider'],
     volume: 0.53,
