@@ -8,11 +8,12 @@ export class LocalRuntime {
   private pending?: (r: Reply) => void
   private timer = 0
   banner = ''
+  progress = ''
   constructor(private pane: Pane) {}
   stop(reason = 'Session reset. Local changes discarded.') {
     this.worker?.terminate()
     this.worker = undefined
-    this.banner = ''
+    this.banner = this.progress = ''
     this.done({ code: 1, output: '', stderr: reason })
   }
   private done(r: Reply) {
@@ -30,24 +31,29 @@ export class LocalRuntime {
       this.worker!.postMessage(data)
     })
   }
-  async start(setup: Workstation) {
+  async start(setup: Workstation, update?: () => void) {
     if (this.worker) return
     const worker = (this.worker =
       this.pane === 0
         ? new Worker(new URL('./sql.worker.ts', import.meta.url), { type: 'module' })
         : new Worker(new URL('./shell.worker.ts', import.meta.url), { type: 'module' }))
-    worker.onmessage = (e: MessageEvent<Reply>) => {
-      if (worker === this.worker) this.done(e.data)
+    worker.onmessage = (e: MessageEvent<Reply | { stage: string }>) => {
+      if (worker !== this.worker) return
+      if ('stage' in e.data) {
+        this.progress = e.data.stage
+        update?.()
+      } else this.done(e.data)
     }
     worker.onerror = (e) => {
       if (worker === this.worker)
         this.stop(e.message || 'Could not load this WASM runtime. Retry with Reset.')
     }
-    const result = await this.request({ setup }, 60000)
+    const result = await this.request({ setup }, 120000)
     if (result.code || !result.banner) {
       this.stop()
       throw Error(result.stderr || 'Could not start WASM')
     }
+    this.progress = ''
     this.banner = result.banner
   }
   verify(line: string, verify: NonNullable<Workstation['puzzle']>) {

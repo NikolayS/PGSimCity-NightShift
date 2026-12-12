@@ -1,6 +1,7 @@
 import { Bash, initBashkit } from '@everruns/bashkit-wasm'
 import binary from '@everruns/bashkit-wasm/bashkit_wasm_bg.wasm?url'
 import { failure, report, type Request } from './lab'
+import { runtimeFiles, stage } from './runtimeFiles'
 import { hostTools } from './hostTools'
 let shell: Bash,
   status = 0
@@ -8,7 +9,10 @@ onmessage = async ({ data }: MessageEvent<Request>) => {
   try {
     if ('setup' in data) {
       const w = data.setup
-      await initBashkit(binary)
+      stage('Bashkit · Loading…')
+      const module = await runtimeFiles('Bashkit', stage).compile(binary)
+      stage('Bashkit · Preparing files…')
+      await initBashkit(module)
       const home = '/home/dba',
         base = '/data/' + w.shellHost
       const files: Record<string, string> = {

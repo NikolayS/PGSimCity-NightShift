@@ -64,7 +64,7 @@ export async function runSequence({ send, logs, output, url }) {
     await hit('[data-op="' + what + '"]' + (n == null ? '' : '[data-n="' + n + '"]'))
     await sleep(85)
   }
-  await until(title)
+  await until(title, 800)
   if (new URL(url).searchParams.has('brief')) {
     const sizes = finger
       ? [
@@ -394,7 +394,7 @@ export async function runSequence({ send, logs, output, url }) {
   }
   if (new URL(url).searchParams.has('mux')) {
     const idle = async () => {
-      await until('mux.dataset.busy==="false"', 700)
+      await until('mux.dataset.busy==="false"', 1600)
     }
     const last = async () => await ev("mux.querySelector('.muxLog>div:last-child')?.innerText")
     const typeLine = async (text) => {

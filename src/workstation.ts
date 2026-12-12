@@ -221,7 +221,9 @@ function open(a: Attempt, initial: Tab, panel?: HTMLElement, commit?: Commit) {
     const verifier = (win.verifier = new LocalRuntime(0))
     render()
     try {
-      await verifier.start(w)
+      await verifier.start(w, () => {
+        if (windows[0] === win && active === 0) refreshPane?.()
+      })
       const result = await verifier.verify(sql, puzzle)
       Object.assign(line, result)
       if (result.verified === puzzle.kind) {
@@ -283,7 +285,7 @@ function open(a: Attempt, initial: Tab, panel?: HTMLElement, commit?: Commit) {
     q('.muxSession span').textContent =
       active === 2
         ? 'PG' + w.version + ' · simulation'
-        : runtime?.banner || (win.busy ? 'Starting WASM…' : 'Offline · Reset to retry')
+        : runtime?.banner || runtime?.progress || (win.busy ? 'Starting WASM…' : 'Offline · Reset to retry')
     input.placeholder =
       active === 2
         ? 'Pick a reading or open 0:psql'
@@ -326,7 +328,9 @@ function open(a: Attempt, initial: Tab, panel?: HTMLElement, commit?: Commit) {
     }
     if (!win.lines.length) log.textContent = win.busy ? 'Loading the local runtime…' : tips[active]
     note.textContent = win.verifier
-      ? 'Checking in a separate, read-only session. Ctrl+C to cancel.'
+      ? win.verifier.progress
+        ? win.verifier.progress + ' · Checking on fresh data.'
+        : 'Checking in a separate, read-only session. Ctrl+C to cancel.'
       : submitted
         ? 'Queued. Your command will run when this window is ready.'
         : win.busy
@@ -389,7 +393,9 @@ function open(a: Attempt, initial: Tab, panel?: HTMLElement, commit?: Commit) {
       const engine = engines[tab]
       render()
       try {
-        await engine.start(w)
+        await engine.start(w, () => {
+          if (windows[tab] === win && active === tab) refreshPane?.()
+        })
         if (windows[tab] !== win) return
         const result = await engine.execute(raw, win.expanded)
         Object.assign(entry, result)
