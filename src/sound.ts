@@ -1,7 +1,8 @@
 import { audioDevice, audible, toggleMaster } from './audioDevice'
 import { locationAudio, preloadDistricts } from './locations'
-import type { Activity, Ear } from './acoustics'
-import { shoes, type Step } from './foley'
+import type { Activity, Ear, Ride, Fleet } from './acoustics'
+import { shoes, preloadShoes } from './foley'
+import type { Motion, Surface } from './footing'
 let ctx: AudioContext, bus: GainNode, ambience: GainNode
 let locations: ReturnType<typeof locationAudio> | undefined
 let playShoe: ReturnType<typeof shoes>
@@ -57,33 +58,50 @@ export function switchAudio() {
 }
 export function chime(notes: number[]) {
   if (!audible || ctx?.state !== 'running') return
+  // A low, short double tap for a rejected choice, a glassy click at
+  // a console and a longer bell tail when an incident is resolved.
+  const descending = notes.at(-1)! < notes[0]
+  const spacing = descending ? 0.155 : notes.length > 2 ? 0.109 : 0.084
   notes.forEach((n, i) => {
     const tone = ctx.createOscillator(),
       gain = ctx.createGain(),
-      t = ctx.currentTime + i * 0.12
+      t = ctx.currentTime + i * spacing
     tone.frequency.value = n
-    tone.type = 'sine'
-    gain.gain.setValueAtTime(0.001, t)
-    gain.gain.exponentialRampToValueAtTime(0.085, t + 0.035)
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6)
+    const tail = descending ? 0.26 : notes.length > 2 && i === notes.length - 1 ? 0.79 : 0.37
+    tone.type = descending ? 'triangle' : 'sine'
+    gain.gain.setValueAtTime(0.0001, t)
+    gain.gain.exponentialRampToValueAtTime(i ? 0.073 : 0.079, t + 0.018)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + tail)
     tone.connect(gain).connect(bus)
     tone.start(t)
-    tone.stop(t + 0.65)
+    tone.stop(t + tail + 0.01)
+    if (!descending) {
+      const bell = ctx.createOscillator(),
+        tap = ctx.createGain()
+      bell.frequency.value = n * (notes.length > 2 ? 3 : 2)
+      tap.gain.setValueAtTime(0.0001, t)
+      tap.gain.exponentialRampToValueAtTime(0.023, t + 0.008)
+      tap.gain.exponentialRampToValueAtTime(0.0001, t + 0.13)
+      bell.connect(tap).connect(bus)
+      bell.start(t)
+      bell.stop(t + 0.14)
+    }
   })
 }
-export function footstep(kind: Step = 'street') {
+export function footstep(surface: Surface, motion: Motion = 'walk') {
   if (!audible || !footstepsOn || ctx?.state !== 'running') return
   const t = ctx.currentTime
-  if (t - lastStep < 0.23) return
+  if (t - lastStep < 0.21 && motion !== 'land') return
   lastStep = t
-  playShoe(bus, kind)
+  playShoe(bus, surface, motion, 0.83)
+  if (motion === 'land') playShoe(bus, 'scuff', 'walk', 0.46, 0.078)
 }
 
 type Position = { x: number; y: number; z: number }
 export function passingStep(at: Position, eye: Position) {
   if (!audible || !footstepsOn || ctx?.state !== 'running' || trailer) return
   const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z)
-  if (distance < 9) playShoe(bus, 'street', 0.3 * (1 - distance / 9))
+  if (distance < 9) playShoe(bus, 'crew', 'pass', 0.38 * (1 - distance / 9))
 }
 
 // Pre-rendered performances. Only the selected line and the next nearby
@@ -116,7 +134,7 @@ function mix() {
   bus.gain.setTargetAtTime(trailer || !audible ? 0 : 1, t, 0.018)
   ambience.gain.cancelScheduledValues(t)
   ambience.gain.setTargetAtTime(
-    !ambienceOn ? 0 : utterance ? 0.57 : 1,
+    !ambienceOn ? 0 : utterance ? 0.8 : 1.4,
     t,
     !ambienceOn || utterance ? 0.045 : 0.16,
   )
@@ -215,12 +233,13 @@ export function trailerAudio(playing: boolean) {
 }
 
 export function loadCityAudio() {
+  if (footstepsOn && audible) void preloadShoes()
   if (ambienceOn && audible) void preloadDistricts()
 }
 export function quietCity() {
   locations?.quiet()
 }
-export function hearCity(t: number, eye: Ear, sim: Activity) {
+export function hearCity(t: number, eye: Ear, sim: Activity, ride?: Ride, fleet?: Fleet) {
   if (!audible || !ambienceOn || trailer || ctx?.state !== 'running') return
-  locations?.update(t, eye, sim)
+  locations?.update(t, eye, sim, ride, fleet)
 }

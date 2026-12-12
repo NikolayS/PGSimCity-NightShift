@@ -1,3 +1,4 @@
+import { footing, type Surface } from './footing'
 import { streetAt } from './streets'
 import type { Loader } from './boot'
 import { cast, conversation, greeting, linesFor, script, type Campaign, type Turn } from './dialogue'
@@ -1177,6 +1178,19 @@ el('guide').onpointerdown = (e) => {
   el('guide').setPointerCapture(e.pointerId)
 }
 el('guide').onlostpointercapture = () => (steering = false)
+// Advance bob and shoe strikes together. Keep a small, uneven left/right
+// gait even on long guided runs at constant speed. Never catch up missed audio.
+let strideScale = 1
+function stride(distance: number, dt: number, running: boolean, landing = false, surface?: Surface) {
+  const old = player.stride
+  const cadence = running ? 3.04 : 1.93
+  player.stride += Math.min(distance * 1.49, dt * cadence * Math.PI) * strideScale
+  const step = Math.floor(player.stride / Math.PI)
+  if (landing || (step !== Math.floor(old / Math.PI) && !player.height)) {
+    strideScale = 0.936 + Math.random() * 0.13 + (step % 2 ? 0.028 : -0.028)
+    footstep(surface ?? footing(player, city.wetAt), landing ? 'land' : running ? 'run' : 'walk')
+  }
+}
 function simulate(dt: number) {
   const p = player
   shift.seconds += dt
@@ -1189,7 +1203,10 @@ function simulate(dt: number) {
   const stair = inStair(p)
   const follow = (keys.has('KeyR') || steering) && !nearby() && !dx && !dz
   if (follow && changeLevel() && viaLift() && dockAt(p) && !p.height) doClimb()
+  const ox = p.x,
+    oz = p.z
   if (lift.tick(p, dt)) {
+    stride(Math.hypot(p.x - ox, p.z - oz), dt, true, false, 'deck')
     if (!lift.moving) {
       routeId = -1
       city.path.reset()
@@ -1201,8 +1218,6 @@ function simulate(dt: number) {
   const v = (dt * (run || speed > 14 ? speed : 6.3)) / Math.max(1, Math.hypot(dx, dz))
   const x = p.x + v * (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw))
   const z = p.z - v * (dz * Math.cos(p.yaw) + dx * Math.sin(p.yaw))
-  const ox = p.x,
-    oz = p.z
   const vertical = p.floor
   const airborne = p.height > 0
   const wasClimbing = climb.moving
@@ -1211,7 +1226,7 @@ function simulate(dt: number) {
       p.yaw = (Math.sign(p.x) * Math.PI) / 2
       p.pitch = -0.1
     }
-    if (Math.floor(vertical * 2) !== Math.floor(p.floor * 2)) footstep('rung')
+    if (Math.floor(vertical * 2) !== Math.floor(p.floor * 2)) footstep('ladder')
   } else if (follow) {
     const route = city.nav.route(p, shift.targetId, 6, viaLift())
     const next = route[1] ?? shift.target
@@ -1231,13 +1246,8 @@ function simulate(dt: number) {
       city.staff.positions,
     )
   } else traverse(city.collision, p, x, z, dt, city.staff.positions)
-  const old = p.stride
-  // Keep the running cadence human even during fast travel and boost gates.
-  const cadence = speed > 14 ? 3.3 : run || steering || keys.has('KeyR') ? 3.05 : 1.98
-  p.stride += Math.min(Math.hypot(ox - p.x, oz - p.z) * 1.49, dt * cadence * Math.PI)
-  if (airborne && !p.height) footstep('landing')
-  else if (!climb.moving && !p.height && Math.floor(old / Math.PI) !== Math.floor(p.stride / Math.PI))
-    footstep(climb.onDeck || stair ? 'rung' : 'street')
+  if (!climb.moving)
+    stride(Math.hypot(ox - p.x, oz - p.z), dt, run || follow || speed > 14, airborne && !p.height)
 }
 let routeY = NaN,
   routeX = NaN,
@@ -1490,7 +1500,9 @@ function draw() {
     : MathUtils.lerp(shaft.y, bottom, MathUtils.smoothstep(-player.floor, 14, 38))
   city.render(now, shift.index, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
   if (!film && mode !== 'loading') {
-    hearCity(now, city.camera.position, city.sim.state)
+    const ride =
+      lift.moving && lift.y < shaft.y && lift.y > bottom ? (lift.up ? 'rise' : 'lower') : undefined
+    hearCity(now, city.camera.position, city.sim.state, ride, city.flights)
     for (const step of city.staff.steps) passingStep(step, city.camera.position)
   }
   if (mode === 'play') flightLabels()

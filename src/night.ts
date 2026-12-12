@@ -120,6 +120,14 @@ export async function nightlife(
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = 4
   }
+  // Read the street shader's repeating rain mask once at shoe scale.
+  // The same patch remains wet on the return trip. No GPU reads in play.
+  const rainMap = surface(128, 128)
+  rainMap.drawImage(stone.image as HTMLImageElement, 0, 0, 128, 128)
+  const red = rainMap.getImageData(0, 0, 128, 128).data
+  const cell = (v: number) => Math.floor(v * 0.061 * 128) & 127
+  const wetAt = (x: number, z: number) => red[(cell(x) + (127 - cell(z)) * 128) * 4] >= 141
+
   const sky = new T.Mesh(
     new T.SphereGeometry(1510, 48, 32),
     new T.MeshBasicMaterial({ map: dusk, color: 0x4876a2, fog: false, side: T.BackSide }),
@@ -861,5 +869,5 @@ export async function nightlife(
     mist.visible = !reduceMotion.matches && level !== 'low'
     rain.visible = elevation > -5 && !reduceMotion.matches
   }
-  return { night, occlusion, light, cage }
+  return { night, occlusion, light, cage, wetAt }
 }

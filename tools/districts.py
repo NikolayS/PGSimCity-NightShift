@@ -23,7 +23,10 @@ cues = {}
 
 @lru_cache(None)
 def recording(name):
-    if name.startswith("keys"):
+    if name.startswith("chain"):
+        with ZipFile(source / "winch.zip") as z:
+            data = z.read("winch - Marker #" + name[5:] + ".wav")
+    elif name.startswith("keys"):
         with ZipFile(next(source.glob("unicae_games_keyboard_soundpack*.zip"))) as z:
             data = z.read("Human Typing/human_vel-" + name[4:] + ".wav")
     else:
@@ -90,6 +93,53 @@ cue("drip", cut("water_drops_1.ogg", 1.92, 1.24, 1.15), (270, 5300), .05, .35)
 cue("drops", cut("water_drops_1.ogg", 3.32, 2.55, 1.23), (205, 5500), .07, .31)
 cue("gull", cut("Seagull Ambient 3.wav", 0, 1.12, .82), (680, 3400), .14, .27)
 cue("call", cut("Seagull Ambient 6.wav", 0, 1.07, .78), (590, 3150), .12, .29)
+
+# More than one take per machine, with separate sounds for the street,
+# archive, WAL writer and data directory. Never tile a section of room tone.
+cue("viaduct", cut("metro", 8.66, 5.62), (84, 2470), .76, 1.21)
+cue("crossing", cut("pass", .45, 4.43), (95, 2550), .76, 1.14)
+cue("tyres", cut("car", .16, 3.67, .93), (93, 2350), .52, 1.04)
+cue("cycle", cut("bike", 3.98, 1.52, .72), (350, 2980), .075, .42)
+cue("awning", cut("drop", 10.84, 3.92, .88), (173, 3470), .48, .91)
+cue("gutter", cut("drop", 37.51, 2.88), (209, 3980), .31, .7)
+cue("rainpipe", cut("drop", 81.31, 3.81, 1.05), (195, 4110), .56, .86)
+cue("ferry", cut("horn", 1.42, 4.43), (100, 1660), .56, 1.26)
+cue("tide", cut("harbor", 24.06, 4.34, 1.08), (140, 4650), .63, .96)
+cue("trolley", cut("trolley", 4.12, 3.01, .79), (100, 2520), .44, .65)
+cue("waggon", cut("trolley", 14.06, 2.89, .65), (123, 2170), .48, .92)
+cue("queue", cut("cafe", 64.21, 4.6), (190, 2760), .73, 1.01)
+cue("punch", cut("press", 1.04, 1.29, 1.08), (109, 3230), .11, .35)
+cue("bolt", cut("lift", 23.1, 2.21, .83), (147, 3000), .13, .38)
+cue("clutch", cut("chain5", .03, 1.67, .59), (103, 2230), .13, .39)
+cue("winch", cut("chain6", .03, 1.86, .67), (118, 2090), .2, .41)
+cue("rack", cut("robot", 1.56, 1.28, .74), (141, 3290), .14, .33)
+cue("spindle", cut("disk", 7.25, 1.93, .78), (118, 2410), .34, .49)
+cue("seek", cut("seek", .35, 1.47, .88), (146, 2850), .1, .32)
+cue("pages", cut("seek", 5.16, 1.88, .69), (106, 2770), .22, .35)
+cue("cartridge", cut("disk", 52.78, 1.98, .93), (123, 2460), .21, .53)
+cue("spool", cut("disk", 65.94, 1.08, .86), (108, 2550), .12, .39)
+cue("clicks", cut("keys006", .21, 1.71, .82), (162, 3120), .17, .25)
+cue("pod", cut("robot", .02, .92, 1.15), (133, 2670), .13, .18)
+cue("rotor", cut("robot", 4.22, 1.26, 1.04), (127, 2420), .19, .34)
+cue("latch", cut("rattle1.wav", 0, .76, .66), (123, 2740), .09, .27)
+cue("cable", cut("lift", 27.34, 4.91, .89), (98, 1960), .24, .64)
+cue("canopy", cut("drop", 116.52, 3.34, .77), (167, 2410), .29, .63)
+cue("pipe", cut("water_drops_1.ogg", 4.97, 2.04, .86), (136, 3500), .08, .17)
+cue("sump", cut("harbor", 30.1, 2.79, .73), (112, 2310), .37, .62)
+cue("relay", cut("lightclunk1.wav", 0, .37, .55), (148, 2630), .07, .15)
+cue("bracket", cut("lightclunk2.wav", 0, .3, .39), (94, 1810), .06, .14)
+cue("pulley", cut("chain7", 0, 1.81, .44), (87, 1370), .22, .38)
+cue("sluice", cut("lift", 8.37, 2.48, 1.12), (106, 2310), .25, .57)
+cue("motor", cut("motor", 64.73, 3.88, .82), (73, 1490), .74, .42)
+# Ride starts and stops are synchronized to the moving platform. Leave
+# space between the motor engaging and the brake catching.
+for name, speed in (("rise", .91), ("lower", .73)):
+    x = cut("motor", .36, 1.07, speed)
+    y = cut("motor", 66.61, 1.37, speed)
+    x[-2000:] *= np.linspace(1, 0, 2000)
+    y[:3200] *= np.linspace(0, 1, 3200)
+    cue(name, np.concatenate([x, np.zeros(round(sr*3.6)-len(x)-len(y)), y]),
+        (86, 1900), .25, .29)
 
 run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
      "-i", "pipe:0", "-b:a", "80k", str(out / "districts.mp3")],

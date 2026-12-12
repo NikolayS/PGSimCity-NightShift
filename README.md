@@ -70,7 +70,7 @@ Read the green street signs at intersections or check the name under the minimap
 * Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
 * Follow the gold arrows. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
 * Walk around the crew. A direct approach stops at arm’s length. You can slide past a shoulder, and passing workers wait if you stand in their way. The guide takes you around patrol routes.
-* Press **P** for separate **Steps**, **Ambience** (local sounds) and **Voices** switches. The game remembers each choice. Walking and running use six [recorded footsteps](https://opengameart.org/content/footsteps-0) by GboxMikeFozzy (CC0). **V** silences speech alone. **M** mutes the entire game.
+* Press **P** for separate **Steps**, **Ambience** (local sounds) and **Voices** switches. The game remembers each choice. Listen for wet patches, loose stone, the ring of the footbridges and a change in echo halfway down the storage stairs. Crew members have their own footsteps. **V** silences speech alone. **M** mutes the entire game.
 * Listen for the train above Backend Row, typing at the Query Lab, water at the buffer pool, and gulls by Standby B. Sounds fade as you move away. The ticket printer samples commits in the street simulation, the archive printer follows archived WAL segments, and the maintenance motor waits for an active autovacuum worker. These cues illustrate activity. Use the mission consoles for diagnostic evidence.
 * Mara calls over the radio once at each new objective. **V** switches spoken dialogue on or off while running or talking. **P** shows the full dispatch.
 * Press **T** near the crew or tap their name. Choose a question or a reply. Each one names the person who will answer. End the conversation with **T** or Escape. Each of the eight characters has a pre-rendered synthetic voice. Every line has subtitles. Use **Replay** to hear the line again, or press **V** for text only. The game saves this preference separately from the city audio. Red mechanical mites mark a faulty terminal.
@@ -157,7 +157,9 @@ The entry script synthesizes the 16-bar score in `src/introScore.ts` using Web A
 
 ### District sounds
 
-The browser loads one compressed file in the background. Short recordings play once with quiet intervals. Distance controls level and filtering. All gameplay audio stays centered. The [credits](public/NOTICE.txt) list the sources. To rebuild the included MP3 and cue offsets, run `python3 tools/districts.py /path/to/recordings` with NumPy, SciPy and FFmpeg installed. Use `tools/mix.mjs` to check the separate layers, quiet intervals and left/right balance in Chrome.
+The browser loads two compressed files in the background. Footsteps follow the surface, speed and wet patches in the pavement texture. Each group shuffles its samples and avoids recent repeats. Short local sounds play once with quiet intervals. Distance controls level and filtering. Listen for passing query pods, the lift starting and braking, and disk activity in storage. All gameplay audio stays centered.
+
+The [credits](public/NOTICE.txt) list the sources. To rebuild the MP3 files and cue offsets, install NumPy, SciPy and FFmpeg and run `python3 tools/districts.py /path/to/recordings` and `python3 tools/footsteps.py /path/to/recordings`. Use `tools/mix.mjs` to check the separate layers, quiet intervals and left/right balance in Chrome.
 
 ### Crew voices
 

@@ -1,0 +1,17 @@
+{
+  "slot": 0.48,
+  "banks": {
+    "crew": [0, 6],
+    "asphalt": [6, 12],
+    "pavers": [18, 10],
+    "tile": [28, 7],
+    "puddle": [35, 9],
+    "grit": [44, 10],
+    "deck": [54, 10],
+    "ladder": [64, 7],
+    "stairs": [71, 10],
+    "lowerStairs": [81, 10],
+    "storage": [91, 10],
+    "scuff": [101, 6]
+  }
+}

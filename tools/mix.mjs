@@ -1,6 +1,7 @@
 // Measure only this game's Web Audio nodes, before the device volume control.
 // The first destination connection is the city bus. Voices have their own channel.
 import assert from 'node:assert/strict'
+import library from '../src/footfalls.json' with { type: 'json' }
 export async function runSequence({ send, logs }) {
   const ev = async (expression) => {
     const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
@@ -98,9 +99,22 @@ export async function runSequence({ send, logs }) {
   assert.ok(await ev('taps.length>1'), 'Opening radio clip did not start')
   const distance = await ev('parseInt(meters.innerText)')
   const idle = await ev('measure(660)')
+  const beginRun = await ev('events.length')
   await key('r')
   const running = await ev('measure(1350)')
   await key('r', false)
+  // Check individual shoe takes in the actual mix, excluding passing crew.
+  const slots = Object.values(library.banks).reduce((sum, [, count]) => sum + count, 0)
+  const runningTakes = (await ev('events.slice(' + beginRun + ')'))
+    .filter((e) => Math.abs(e.length - slots * library.slot) < 0.1)
+    .map((e) => Math.round(e.offset / library.slot))
+    .filter((i) => i >= library.banks.crew[1])
+  console.log('Shoe takes on the station approach', runningTakes)
+  assert.ok(new Set(runningTakes).size >= 2, 'Running repeated the same shoe')
+  assert.ok(
+    runningTakes.every((take, i) => !i || take !== runningTakes[i - 1]),
+    'Consecutive shoe repeat',
+  )
   assert.ok((await ev('parseInt(meters.innerText)')) < distance, 'Runner did not move')
   await tap('v')
   await wait(300)

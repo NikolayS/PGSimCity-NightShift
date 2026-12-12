@@ -88,3 +88,55 @@ test('stationary listening has distinct variations and quiet gaps', () => {
   }
   assert.ok(heard.length >= 4)
 })
+
+test('the lift motor follows travel direction once per ride', () => {
+  const score = track()
+  const eye = consoleAt(7)
+  for (const [t, ride] of [
+    [0, 'lower'],
+    [8, 'rise'],
+  ]) {
+    assert.equal(score.update(t, eye, model(), ride)?.cue, ride)
+    for (let i = 1; i < 35; i++) assert.equal(score.update(t + i / 10, eye, model(), ride), undefined)
+    score.update(t + 4, eye, model())
+  }
+})
+
+test('the disk sampler needs a new model read and excludes street listeners', () => {
+  const at = consoleAt(7)
+  const score = track()
+  const activity = model()
+  activity.stats.blksRead = 5
+  assert.equal(score.update(1, at, activity)?.place, 'disks')
+  assert.notEqual(score.update(18, at, activity)?.place, 'disks')
+  activity.stats.blksRead++
+  assert.equal(score.update(34, at, activity)?.place, 'disks')
+  assert.notEqual(track().update(38, { ...at, y: 1.7 }, activity)?.place, 'disks')
+})
+
+test('query pods have a short, local flyby cue and silent lock markers', () => {
+  const ear = { x: 0, y: 1.7, z: 122 }
+  const pod = { label: 'SQL request', pos: { ...ear, y: 6 } }
+  const fleet = { locations: [pod], count: 1 }
+  const next = () => track().update(9, ear, model(), undefined, fleet)
+  assert.equal(next()?.place, 'flights')
+  pod.label = 'Lock wait'
+  assert.equal(next(), undefined)
+  pod.label = 'Result'
+  pod.pos.x = 18
+  assert.equal(next(), undefined)
+})
+
+test('district emitters have distinct audio and hear all takes before any repeat', () => {
+  const used = new Set()
+  for (const source of Object.values(sources))
+    for (const key of source.clips) {
+      assert.ok(!used.has(key), key)
+      used.add(key)
+    }
+  const score = track(),
+    heard = new Set()
+  for (let i = 0; i < sources.pool.clips.length; i++)
+    heard.add(score.update(18 * i, ear(ANCHOR.plaza), model()).cue)
+  assert.deepEqual(heard, new Set(sources.pool.clips))
+})

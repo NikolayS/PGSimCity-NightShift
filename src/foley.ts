@@ -1,33 +1,55 @@
 /// <reference types="vite/client" />
-import steps from './steps.mp3?inline'
+import steps from './steps.mp3?url'
+import { ShoeLibrary, type Motion, type Bank } from './footing'
 
-// Six real shoe sounds, 400 ms per slot. See the CC0 credit in NOTICE.txt.
-// The small bank ships in the game bundle so the first stride needs no network.
-export type Step = 'street' | 'rung' | 'landing'
+// Fetch independently of the main bundle. Decoding starts on audio unlock.
+// Never queue missed steps for replay after the player has stopped.
+let request: Promise<ArrayBuffer | undefined> | undefined
+export function preloadShoes() {
+  return (request ??= fetch(steps)
+    .then((response) => {
+      if (!response.ok) throw Error('Footsteps unavailable')
+      return response.arrayBuffer()
+    })
+    .catch(() => {
+      request = undefined
+      return undefined
+    }))
+}
+
 export function shoes(ctx: AudioContext) {
   let bank: AudioBuffer | undefined
-  const data = atob(steps.slice(steps.indexOf(',') + 1))
-  const bytes = Uint8Array.from(data, (c) => c.charCodeAt(0))
-  void ctx
-    .decodeAudioData(bytes.buffer)
-    .then((buffer) => {
-      bank = buffer
-    })
-    .catch(() => {})
-  let last = -1
-  return (out: GainNode, kind: Step, volume = 1) => {
-    if (!bank) return
+  let retry = 0
+  async function load() {
+    retry = Infinity
+    try {
+      const bytes = await preloadShoes()
+      if (bytes) bank = await ctx.decodeAudioData(bytes)
+    } catch {
+      // An interrupted download can recover without refreshing the game.
+    } finally {
+      request = undefined
+      retry = ctx.currentTime + 12
+    }
+  }
+  void load()
+  const takes = new ShoeLibrary()
+  return (out: GainNode, group: Bank, motion: Motion, volume = 1, delay = 0) => {
+    if (!bank) {
+      if (ctx.currentTime >= retry) void load()
+      return
+    }
+    const hit = takes.contact(group, motion)
     const src = ctx.createBufferSource(),
       gain = ctx.createGain()
-    const n = kind === 'rung' ? 2 : 4
-    const first = kind === 'rung' ? 0 : 2
-    let slot = first + Math.floor(Math.random() * n)
-    if (slot === last) slot = first + ((slot - first + 1) % n)
-    last = slot
     src.buffer = bank
-    src.playbackRate.value = (kind === 'landing' ? 0.86 : 0.96) + Math.random() * 0.07
-    gain.gain.value = volume * (kind === 'landing' ? 1.12 : 1)
+    src.playbackRate.value = hit.rate
+    gain.gain.value = volume * hit.weight
     src.connect(gain).connect(out)
-    src.start(0, 0.4 * slot, 0.395)
+    src.onended = () => {
+      src.disconnect()
+      gain.disconnect()
+    }
+    src.start(ctx.currentTime + delay, hit.offset, hit.duration)
   }
 }
