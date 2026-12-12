@@ -35,6 +35,14 @@ The rehearsal compresses ten minutes into 24 seconds. In this exercise the subsc
 
 In **A silent pager**, press **B** or tap **Pager intercept** after submitting the new alarm rule. Press again for each buffer content wait. Let cleanup and mapping pass. Catch all three content modes to unlock a block-level clue from the lab replay. Each sample stays up for three seconds. A missed sample or false alarm gives a free retry. Opening the full map pauses both street exercises.
 
+## Finding your way
+
+**Backend Row** comes from [PGSimCity’s city plan](https://github.com/NikolayS/PGSimCity/blob/27195803d3978148d32bad4763f93eb710400d4e/src/spine/city-architecture.ts). The sixteen buildings represent backend process slots. In Night Shift, the street in front of them shares the name. Look for the amber gantry with two gold ladders.
+
+You start on **Arrivals Ave** facing Backend Row. The street on the other side of the backend buildings is **Query Lane**. **Vacuum Way** runs along the west side of shared memory and **WAL Boulevard** runs along the east. **Replica Drive** crosses the southern approach to the standbys. Night Shift adds these labels to the existing pavement. The original north, east, south and west causeways still lead to the central plaza.
+
+Read the green street signs at intersections or check the name under the minimap. Press **Tab** or tap the map to show all six streets. The current street is highlighted in cyan. Follow the gold route to your active console.
+
 ## Your shift
 
 * Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
@@ -100,7 +108,7 @@ The PG18 checks also reproduce a reader queued behind waiting DDL and examine th
 
 Use Node.js 22.18 or newer. Clone with `--recurse-submodules` or run `git submodule update --init --depth 1` in this checkout. Run `npm ci`, then `npm run dev`. Run `npm test`, `npm run typecheck` and `npm run build` before publication. The static build uses relative URLs. GitHub Pages serves the build and the MP4 from the root of the separate **gh-pages** branch. Keep the MP4 and the street directory when refreshing the build.
 
-The initial HTML shows Backend Row before the main bundle loads. The five segments track engine startup, district geometry, texture downloads, lighting and the first render. They indicate stages, each of which can take a different amount of time. **Reload game** appears on failure or after 15 seconds of loading. The desktop and portrait covers are WebP captures of the game's title camera with the menu hidden.
+The Night Express loading screen shows the [original game illustration](public/night-express.webp) with a small inline preview while the full artwork downloads. The illustration was made with OpenAI image generation. Its [prompt](tools/night-express.txt) is included for reference. The five stops track engine startup, district geometry, texture downloads, lighting and first render. No timer delays entry. Reduced motion turns off the rain, pulse and crossfade. **Reload game** appears on failure or after 15 seconds of loading. Include `dist/night-express.webp` when publishing the site.
 
 The browser checks use the gated Chrome driver in the original PGSimCity checkout. Set `CHROME_BIN` to the browser executable and `PGSIMCITY` to the absolute path of the upstream submodule. The optional integration check `bash tools/rehearse.sh` uses local PostgreSQL 18 and 19 binaries (set `PG18_BIN` and `PG19_BIN` outside Apple Silicon Homebrew). The PG18 installation must include the pg_surgery contrib extension. It creates its own temporary socket-only primary, derives a standby, converts it with 18, upgrades it with 19, checks apply and sequence drift, prints the two query plans and tests a blocked concurrent REPACK followed by a successful retry. The fixture has 10,000 initial rows. It uses no existing data directory and removes its own test clusters on exit.
 

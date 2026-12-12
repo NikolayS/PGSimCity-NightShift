@@ -1,3 +1,4 @@
+import { streetAt } from './streets'
 import type { Loader } from './boot'
 import { cast, linesFor, script, type Campaign } from './dialogue'
 import { campaigns, checkpoint, initialCampaign, makeRun } from './missions'
@@ -450,7 +451,7 @@ function help() {
     `
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Convert it, upgrade the subscriber, then learn what changes on 19 across five missions. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Choose mission on the title screen or press P during play. Start a full campaign or pick one mission for a separate score out of 200. Single missions leave your campaign checkpoint intact.</p>
-    <p>Follow the gold route. Tap the map or press Tab for an overview. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
+    <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second mission, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
     <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative.</p>
@@ -935,10 +936,30 @@ el('watch').onclick = () => {
   modal(
     'Official trailer',
     'Night Shift',
-    '<video controls playsinline preload="metadata" aria-label="Night Shift trailer"></video>',
+    `<div class="screening">
+      <video controls playsinline poster="./night-express.webp" preload="metadata" aria-label="Night Shift trailer"></video>
+      <div role="status" class="screeningStatus">Loading trailer</div>
+    </div>`,
     [['Back', leaveTrailer]],
   )
   const clip = panel.querySelector('video')!
+  const status = panel.querySelector<HTMLElement>('.screeningStatus')!
+  clip.onplaying =
+    clip.onended =
+    clip.onpause =
+      () => {
+        if (!clip.error) status.hidden = true
+      }
+  clip.onwaiting = () => {
+    if (clip.paused) return
+    status.textContent = clip.currentTime ? 'Buffering trailer' : 'Loading trailer'
+    status.hidden = false
+  }
+  clip.onerror = () => {
+    status.hidden = false
+    status.classList.add('offline')
+    status.textContent = 'Trailer unavailable · Reopen to retry'
+  }
   clip.src = import.meta.env.DEV
     ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4'
     : './night-shift.mp4?v=pg19'
@@ -947,6 +968,7 @@ el('watch').onclick = () => {
   trailerAudio(true)
   clip.play().catch(() => {
     clip.controls = true
+    if (!clip.error) status.hidden = true
   })
 }
 function sound() {
@@ -993,7 +1015,7 @@ el('climb').onclick = doClimb
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
-  if (mode === 'play' && e.code === 'Tab') {
+  if (mode === 'play' && (e.code === 'Tab' || (wide && e.code === 'Escape'))) {
     e.preventDefault()
     if (!e.repeat) toggleMap()
     return
@@ -1126,8 +1148,19 @@ let points: Point[] = []
 function toggleMap() {
   wide = !wide
   el('map').classList.toggle('wide', wide)
+  el('map').setAttribute('aria-expanded', String(wide))
 }
-el('map').onclick = toggleMap
+el('map').onclick = () => {
+  el('map').blur()
+  toggleMap()
+}
+el('map').onkeydown = (e) => {
+  if (e.code === 'Enter' || e.code === 'Space') {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.repeat) toggleMap()
+  }
+}
 let steering = false
 el('guide').onpointerdown = (e) => {
   e.preventDefault()
@@ -1238,6 +1271,9 @@ function hud() {
   const xCell = Math.round(p.x),
     zCell = Math.round(p.z)
   if (routeX !== xCell || routeZ !== zCell || routeId !== shift.targetId) {
+    const here = streetAt(p.x, p.z)
+    if (el('street').textContent !== here) el('street').textContent = here
+    if (routeId !== shift.targetId) el('mapGoal').textContent = '◆ ' + shift.target.area
     points = city.nav.route(p, shift.targetId)
     routeX = xCell
     routeZ = zCell
@@ -1377,7 +1413,7 @@ function draw() {
     const portrait = innerWidth / innerHeight < 0.89
     const sway = reduced ? 0 : Math.sin(now * 0.22)
     if (portrait) cameraPose(0, 1.3, -176, Math.PI - 0.09 + sway * 0.05, 0.24, 81)
-    else cameraPose(1.5 + sway * 1.25, 1.72, -176, Math.PI + 0.314 + sway * 0.024, 0.135, 63)
+    else cameraPose(-3.45 + sway * 0.55, 1.72, -176, Math.PI + 0.394 + sway * 0.018, 0.135, 63)
   }
   city.render(now, shift.index, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
   if (!film && mode !== 'loading') {

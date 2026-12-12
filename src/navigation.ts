@@ -1,3 +1,4 @@
+import { streetAt, streets, streetLabels } from './streets'
 import { Box3, Ray, Vector3 } from 'three'
 import type { CollisionWorld } from '../upstream/src/engine/collision'
 import { createMoveResult } from '../upstream/src/engine/collision'
@@ -132,6 +133,15 @@ export function navigation(collision: CollisionWorld) {
       }
   }
   mesh.geometry.dispose()
+  // Add the street markings to the map without painting over a building,
+  // cutting across a pit or changing a single cell in the route planner.
+  for (const s of streets) {
+    for (let u = s.from; u <= s.to; u++)
+      for (let v = -4; v <= 4; v++) {
+        const i = s.axis === 'x' ? index(u, s.at + v) : index(s.at + v, u)
+        if (pass[i]) raster.data.set(v === 0 ? [132, 201, 213, 255] : [57, 110, 130, 255], i * 4)
+      }
+  }
   ctx.putImageData(raster, 0, 0)
   const next = new Int32Array(w * h),
     queue = new Int32Array(w * h)
@@ -207,7 +217,9 @@ export function navigation(collision: CollisionWorld) {
     recovery = false,
   ) {
     const scale = wide ? Math.min(304 / w, 304 / h) : 1.05
-    m.setTransform(1, 0, 0, 1, 0, 0)
+    const ratio = wide ? 3 : 1
+    if (m.canvas.width !== 372 * ratio) m.canvas.width = m.canvas.height = 372 * ratio
+    m.setTransform(ratio, 0, 0, ratio, 0, 0)
     m.clearRect(0, 0, 372, 372)
     m.translate(186, 186)
     m.scale(scale, scale)
@@ -227,9 +239,11 @@ export function navigation(collision: CollisionWorld) {
       m.arc(cases[j].x, cases[j].z, (j === goal ? 7 : 4) / scale, 0, Math.PI * 2)
       m.fill()
     }
+    if (wide) streetLabels(m, streetAt(p.x, p.z))
     m.translate(p.x, p.z)
     m.rotate(-p.yaw)
-    m.scale(1 / scale, 1 / scale)
+    const iconScale = (wide ? 0.68 : 1) / scale
+    m.scale(iconScale, iconScale)
     m.fillStyle = '#fff'
     m.strokeStyle = '#02172a'
     m.lineWidth = 2

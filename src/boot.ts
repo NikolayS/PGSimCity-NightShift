@@ -16,6 +16,7 @@ function report(message: string) {
 async function stage(name: keyof typeof stageNumbers, message: string) {
   current = name
   const n = stageNumbers[name]
+  cover.style.setProperty('--done', String(n / (steps.length - 1)))
   steps.forEach((step, i) => {
     step.classList.toggle('passed', i < n)
     if (i === n) step.setAttribute('aria-current', 'step')

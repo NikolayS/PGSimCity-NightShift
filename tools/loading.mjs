@@ -66,7 +66,7 @@ export async function runSequence({ send, output, logs }) {
     uploadThroughput: 600000,
   })
   await reload()
-  await until("document.querySelector('#arrival picture img')?.naturalWidth>0")
+  await until("document.querySelector('#arrival picture img.ready')?.naturalWidth>0")
   assert.equal(
     await ev("document.querySelector('#boarding li[aria-current]').innerText.toLowerCase()"),
     'engine',
@@ -74,6 +74,7 @@ export async function runSequence({ send, output, logs }) {
   assert.equal(await ev("document.getElementById('menu').offsetWidth"), 0)
   await snap('engine')
   await until("document.querySelector('#activity')?.textContent.includes('Textures loaded')")
+  assert.equal(await ev("document.querySelector('#arrival').style.getPropertyValue('--done')"), '0.5')
   await snap('texture')
   await ready()
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')))

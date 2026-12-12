@@ -1070,7 +1070,43 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
 #panel:has(video) > small {
   display: none;
 }
+#panel .screening {
+  position: relative;
+}
+#panel .screeningStatus {
+  position: absolute;
+  top: 6%;
+  left: 4%;
+  max-width: 90%;
+  padding: 9px 13px;
+  background: #05131eeb;
+  color: var(--amber);
+  font: 800 clamp(15px, 2.8vw, 23px)/1.15 var(--cond);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.screeningStatus:not(.offline)::before {
+  content: '';
+  display: inline-block;
+  width: 2em;
+  height: 0.65em;
+  margin-right: 10px;
+  background: repeating-linear-gradient(115deg, transparent 0px 4px, var(--amber) 4px 9px);
+  background-size: 20px 100%;
+  animation: express 1s linear infinite;
+}
+@keyframes express {
+  to {
+    background-position: 20px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screeningStatus:not(.offline)::before {
+    animation: none;
+  }
+}
 #panel video {
+  aspect-ratio: 16/9;
   width: 100%;
   max-height: 70vh;
   background: black;
@@ -1766,5 +1802,86 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
     float: none;
     display: inline-block;
     margin-left: 12px;
+  }
+}
+
+#map {
+  overflow: visible;
+}
+#map canvas {
+  display: block;
+  border-radius: inherit;
+}
+#map #street {
+  position: absolute;
+  left: 50%;
+  bottom: -19px;
+  transform: translateX(-50%);
+  width: max-content;
+  font: 800 17px/1.1 var(--cond);
+  letter-spacing: 0.035em;
+  background: #052836f7;
+  padding: 3px 11px 4px;
+  border: 1px solid #79d3df8a;
+  border-radius: 4px;
+  color: #e5ffff;
+}
+#map #street:empty,
+#map:not(.wide) :is(#atlasTitle, #mapGoal) {
+  display: none;
+}
+#map.wide {
+  overflow: hidden;
+  bottom: auto;
+  width: min(94vw, 85dvh);
+  background: #06131ffb;
+  box-shadow: 0 0 0 100vmax #010813ac;
+}
+#map.wide #street {
+  bottom: 8.5%;
+  font-size: clamp(15px, 2.2vh, 22px);
+}
+#map.wide span {
+  top: 3%;
+  color: #a9f2ef;
+}
+#map.wide #atlasTitle,
+#map.wide #mapGoal {
+  position: absolute;
+  top: 3%;
+  font: 800 clamp(14px, 2.25vh, 24px)/1.1 var(--cond);
+  text-transform: uppercase;
+}
+#atlasTitle {
+  left: 4%;
+  color: #bbebff;
+}
+#mapGoal {
+  right: 4%;
+  color: var(--amber);
+}
+#map.wide::after {
+  content: 'Tap or Tab to close';
+  bottom: 3%;
+  font-size: 12px;
+  color: #b1cddd;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  #map:not(.wide) #street {
+    font-size: 14px;
+    padding: 3px 6px;
+    bottom: -13px;
+  }
+  #map.wide #mapGoal,
+  #map.wide #atlasTitle {
+    font-size: min(4vw, 17px);
+  }
+}
+@media (max-height: 540px) {
+  #map.wide #street {
+    font-size: 13px;
+  }
+  #map.wide::after {
+    font-size: 10px;
   }
 }

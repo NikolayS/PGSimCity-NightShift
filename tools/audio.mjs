@@ -38,6 +38,7 @@ export async function runSequence({ send, logs, url }) {
       "(()=>{const v=document.querySelector('video');return [v.muted,v.volume,v.paused,v.currentTime,v.videoWidth]})()",
     )
     console.log('Trailer', result)
+    assert.ok(await ev("panel.querySelector('.screeningStatus').hidden"))
     assert.deepEqual(result.slice(0, 3), [false, 1, false])
     assert.ok(result[3] > 0.1 && result[4] === 1920)
     await ev("panel.querySelector('button').click()")

@@ -1,3 +1,4 @@
+import { streetSigns } from './streetSigns'
 import { lampMist, reflectionLayer, type Lamp } from './streetLight'
 import type { Loader } from './boot'
 import { carriageX, railZ } from './rail'
@@ -25,7 +26,17 @@ class Batch {
   frame(x = 0, z = 0, face = 0) {
     this.base.makeRotationY(face * half).setPosition(x, 0, z)
   }
-  box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, power = 0, angle = 0) {
+  box(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+    power = 0,
+    angle = 0,
+  ) {
     const mat = new T.Matrix4()
       .makeRotationZ(angle)
       .scale(new T.Vector3(w, h, d))
@@ -609,8 +620,9 @@ export async function nightlife(
     }
     for (let x = -110; x < 117; x += 19) lamp(x, 124 + side * 6, 1 - side, side < 0)
   }
-  // Overhead rail and utility lines leave the crossings clear at street level.
   b.frame()
+  streetSigns(scene, box, footprint)
+  // Overhead rail and utility lines leave the crossings clear at street level.
   for (const z of [railZ]) {
     box(0, 9.56, z, 245, 0.48, 4.58, concrete)
     for (const s of [-1, 1]) {
