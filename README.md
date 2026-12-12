@@ -6,11 +6,11 @@
 
 The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default mission takes you through five incidents and ten stops. Each mission and difficulty has its own checkpoint.
 
-**First time here?** [Open PG19 Study](https://nikolays.github.io/PGSimCity-NightShift/?pg19), choose **Play PG19**, then click **Walk to Backend Row**. The gold button changes to **Inspect spares**. Try any of the three and compare its major version, replication type and system ID with Blue. You can inspect all three safely.
+**First time here?** [Preview the help desk](public/first-request.png) or [open PG19 Study](https://nikolays.github.io/PGSimCity-NightShift/?pg19), read **Request 01**, and choose **Navigate** for controls or **Hint** for a clue. Select **Start solving**, then **Walk to Backend Row**. When the gold button changes to **Inspect spares**, compare the three servers with Blue. Inspecting them is safe. You can reopen **Request** on the street or at the console without losing your selections.
 
 [Open the PostgreSQL lab](https://nikolays.github.io/PGSimCity-NightShift/?lab) to see results and test scripts for every incident, without starting a shift. The tests used small, disposable PostgreSQL clusters. The 50 TiB database, 45,000 orders per second and time limits are part of the simulation.
 
-**PG19 Study** opens by default. The four missions contain 16 incidents in total. Any incident can be played on Easy, Medium or Hard. Select [Choose mission](https://nikolays.github.io/PGSimCity-NightShift/?missions) while the city loads, open any of the four mission rows on the title screen or press **P → Choose mission** on the street. Pick a mission to start or resume it, or select any of the 16 individual incidents for a separate score out of 200. Playing a single incident keeps your mission checkpoint. Switching mid-incident discards unfinished work after you confirm.
+**PG19 Study** opens by default. The four missions contain 16 requests in total. Each request takes you through one database incident. Any incident can be played on Easy, Medium or Hard. Select [Choose mission](https://nikolays.github.io/PGSimCity-NightShift/?missions) while the city loads, open any of the four mission rows on the title screen or press **P → Choose mission** on the street. Pick a mission to start or resume it, or select any of the 16 individual incidents for a separate score out of 200. Playing a single incident keeps your mission checkpoint. Switching mid-incident discards unfinished work after you confirm.
 
 | Mission | What you’ll do |
 | --- | --- |
@@ -195,6 +195,7 @@ The launch check runs the opening upgrade with the keyboard, or with clicks when
 With the game running on port 5173, run the following commands from this repository.
 
 ```sh
+CDP_PORT=9648 CDP_SEQUENCE=tools/launch.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19&brief' /tmp/brief.png 3000 1366 768
 CDP_PORT=9649 CDP_SEQUENCE=tools/launch.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19&click' /tmp/launch.png 3000 1366 768
 CDP_PORT=9650 CDP_SEQUENCE=tools/advanced.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19' /tmp/campaign.png 3000 1280 800
 CDP_PORT=9651 CDP_SEQUENCE=tools/life.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?film' /tmp/crew.png 4000 1280 800

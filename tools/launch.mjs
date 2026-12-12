@@ -65,6 +65,91 @@ export async function runSequence({ send, logs, output, url }) {
     await sleep(85)
   }
   await until(title)
+  if (new URL(url).searchParams.has('brief')) {
+    const sizes = finger
+      ? [
+          [320, 568],
+          [320, 640],
+          [360, 740],
+          [390, 844],
+          [768, 1024],
+          [568, 320],
+          [667, 375],
+          [844, 390],
+          [390, 844],
+        ]
+      : [
+          [1366, 768],
+          [800, 600],
+          [1024, 768],
+          [1280, 720],
+          [1512, 900],
+          [1366, 768],
+        ]
+    for (const [w, h] of sizes) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: w,
+        height: h,
+        deviceScaleFactor: 1,
+        mobile: finger,
+      })
+      await sleep(160)
+      await snap('title' + w)
+      const issues = await ev(`(() => {
+        const controls = document.querySelectorAll('#welcome button,#start,#choose,#help,#watch,#lab,#titleLevel button,#dispatchDock button')
+        const covered = [...controls].filter(el=>{
+          if(!el.offsetWidth) return !el.closest("#dispatchDock")
+          const r=el.getBoundingClientRect()
+          return !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }).map(el=>el.id||el.innerText)
+        const a=firstTicket.getBoundingClientRect(), b=dispatchDock.getBoundingClientRect()
+        if (a.right>b.left && b.width && a.top < b.bottom && a.bottom > b.top)covered.push("request text")
+        return covered
+      })()`)
+      assert.deepEqual(issues, [], w + 'x' + h + ' covered controls ' + issues.join(', '))
+    }
+    assert.match(await ev('firstTicket.textContent'), /50 TiB/)
+    await click('welcome-navigate')
+    assert.match(await ev('firstTicket.textContent'), /Backend Row/)
+    assert.match(await ev('firstTicket.textContent'), finger ? /swipe/ : /WASD/)
+    await click('welcome-hint')
+    assert.match(await ev('firstTicket.textContent'), /system ID/)
+    await snap('clue')
+    await click('welcome-request')
+    await click('start')
+    await until(is('play'))
+    await snap('street')
+    await click('street-request')
+    assert.match(await ev('ticket.innerText'), /50 TiB/i)
+    await snap('ticket')
+    await click('ticket-hint')
+    await snap('hint')
+    await click('ticket-navigate')
+    await snap('nav')
+    assert.ok(await ev('ticket.querySelector("canvas").width>0'))
+    await click('ticketAction')
+    await until('!document.querySelector("#use").hidden')
+    await click('street-navigate')
+    await snap('near')
+    await click('ticketAction')
+    await until(is('terminal'))
+    await snap('console')
+    const matched = await ev(
+      '[...panel.querySelectorAll("[data-op=select]")].findIndex(el=>el.innerText.includes("7D2"))',
+    )
+    await op('select', matched)
+    const saved = await ev('panel.innerHTML')
+    await hit('#consoleRequest')
+    await click('ticket-hint')
+    assert.match(await ev('ticket.innerText'), /schema changes/i)
+    await snap('clue2')
+    await click('ticketAction')
+    assert.equal(await ev('panel.innerHTML'), saved)
+    assert.equal(await ev('document.body.dataset.mode'), 'terminal')
+    assert.ok(!logs.some((l) => /EXCEPTION|\[error\]/i.test(l)))
+    console.log('Briefing, request, hint, route, console and retained choices passed')
+    return
+  }
   await snap('menu')
   await ev(
     'window.lockRequests=0;document.addEventListener("pointerlockchange",()=>{if(document.pointerLockElement)window.lockRequests++})',

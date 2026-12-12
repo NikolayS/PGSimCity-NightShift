@@ -209,12 +209,26 @@ const decisions = new Set([
 export function graded(a: Attempt, op: string) {
   return !a.guided && decisions.has(op)
 }
+export function ticketHint(a: Attempt) {
+  if (a.gate) return a.gate.current.hint
+  if (a.key === 'pg19' && a.index === 0 && !a.run.phase && a.run instanceof Recovery) {
+    const s = a.run.study
+    if (s.step)
+      return 'Green is already stopped. Check extension binaries and replication state. PG19 no longer accepts the old io_workers setting.'
+    if (!s.matchedSpare)
+      return 'Blue is on PG18. Look for a physical standby with the same system ID. You can inspect all three spares safely.'
+    if (!(s.flags & 1))
+      return 'Freeze schema changes on Blue. Ticket purchases can continue while you hold changes to table definitions.'
+    return 'Preview the conversion on Green. Both servers are still on PG18, so match the tool to that version.'
+  }
+  return advice(a.key, a.index, a.run.phase)
+}
 export function guide(a: Attempt, relay: boolean) {
   const label = a.guided ? a.label : a.label + (relay ? ' · Relay ready' : '')
   return (
     `<details class="fieldNotes">
   <summary><span>${label}</span><b>Get a hint</b></summary>
-  <p>${a.gate?.current.hint ?? advice(a.key, a.index, a.run.phase)}</p>
+  <p>${ticketHint(a)}</p>
   <small>${a.guided ? 'Experiment freely. Unlimited tries here. Mistakes cost no points.' : 'A rejected decision costs 25 points and one chance. At zero, retry this incident. Hints and previews are free.'}</small>
   </details>` +
     (a.guided

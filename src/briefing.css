@@ -1,0 +1,491 @@
+/* The briefing stays on the title. No motion, deadline or separate tour. */
+#menu {
+  width: min(49vw, 570px);
+  top: 51.5%;
+}
+#menu h1 {
+  font-size: min(12.2vw, 13.1vh, 154px);
+  margin-top: 1.2vh;
+}
+#welcome {
+  margin: 2.1vh 0 1.9vh;
+  max-width: 100%;
+  width: 470px;
+  text-shadow: 0 1px 8px #04111f;
+}
+#welcome h2 {
+  font: 800 clamp(22px, 3.5vh, 34px)/1.1 var(--cond);
+  text-transform: none;
+  letter-spacing: 0.15px;
+}
+.deskRole {
+  color: #daebf8;
+  font:
+    500 clamp(15px, 2.13vh, 18px)/1.25 Barlow,
+    sans-serif;
+  margin-top: 5px;
+}
+.ticketTabs {
+  display: flex;
+  align-items: stretch;
+  pointer-events: auto;
+}
+.ticketTabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #a6e2f6;
+  font:
+    700 16px/1.1 Barlow,
+    sans-serif;
+  padding: 10px 14px;
+  min-height: 38px;
+  background: #081a2ce8;
+  border: 1px solid #8ecae747;
+  flex: 1;
+}
+.ticketTabs button + button {
+  border-left: 0;
+}
+.ticketTabs button:first-child {
+  flex: 1.35;
+}
+.ticketTabs button[aria-pressed='true'] {
+  color: #ffd889;
+  box-shadow: inset 0 -2px 0 var(--amber);
+  background: #302924f5;
+}
+.ticketTabs button:hover,
+.ticketTabs button:focus-visible {
+  background: #164665;
+  color: white;
+}
+#welcome .ticketTabs {
+  margin-top: 1.6vh;
+}
+#firstTicket {
+  background: linear-gradient(110deg, #071a2bfa, #071625da);
+  border: 1px solid #72b1d042;
+  border-top: 0;
+  padding: 10px 14px;
+  font-size: clamp(15px, 2.08vh, 18px);
+  line-height: 1.34;
+  min-height: calc(4.02em + 21px);
+  color: #f2f7fb;
+  text-wrap: pretty;
+}
+#menu #titleLevel {
+  margin-bottom: 1.5vh;
+}
+#menu .routes {
+  margin-top: 1.4vh;
+}
+#streetDesk .ticketTabs {
+  margin: 9px 0 2px;
+  gap: 4px;
+}
+#streetDesk button {
+  flex: auto;
+  font:
+    700 14px Barlow,
+    sans-serif;
+  gap: 5px;
+  padding: 6px 8px;
+  min-height: 32px;
+  background: #0d293df5;
+  border: 1px solid #96d5ee4d;
+  border-radius: 3px;
+}
+#streetDesk button:first-child {
+  color: #ffcf75;
+}
+#streetDesk button:hover {
+  color: white;
+  background: #1d4f6e;
+}
+#streetDesk svg {
+  width: 15px;
+  height: 15px;
+}
+#hud #fieldRun {
+  top: calc(4vh + 198px);
+}
+#panel .requestLink {
+  border-color: #ffd27e80;
+  background: #30281f;
+  color: #ffda92;
+}
+#ticket {
+  color: white;
+  border: 1px solid #71b8db9e;
+  border-top: 3px solid #ffc35b;
+  border-radius: 3px;
+  background: linear-gradient(125deg, #102b41, #050f20 90%);
+  width: min(94vw, 530px);
+  max-height: 92dvh;
+  padding: clamp(15px, 3vw, 26px);
+  box-shadow: 0 18px 80px #000a;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#ticket::backdrop {
+  background: #010716a6;
+  backdrop-filter: blur(4px);
+}
+#ticket h2 {
+  font-size: clamp(26px, 6vw, 38px);
+  margin: 6px 0 21px;
+}
+#ticket > small {
+  display: block;
+  max-width: calc(100% - 30px);
+  letter-spacing: 0.65px;
+}
+#ticketExit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 38px;
+  height: 38px;
+  color: #b4e8ff;
+  font-size: 29px;
+}
+#ticketCopy {
+  font-size: 18px;
+  line-height: 1.4;
+  padding: 20px 0;
+  min-height: 10em;
+  display: flow-root;
+}
+#ticketCopy p {
+  font-size: 16px;
+  color: #c2daed;
+  line-height: 1.42;
+  margin: 12px 0 0;
+}
+#ticketCopy canvas {
+  width: 32%;
+  max-width: 144px;
+  float: right;
+  margin: 0 0 8px 14px;
+  border: 1px solid #86c1df4a;
+  border-radius: 50%;
+}
+.ticketActions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+#ticket .ticketActions button {
+  min-height: 46px;
+  font-size: 17px;
+  padding: 11px 15px;
+}
+#ticket > span {
+  display: block;
+  color: var(--amber);
+  font: 13px var(--mono);
+  margin-top: 14px;
+}
+@media (min-width: 761px) and (min-height: 551px) and (max-aspect-ratio: 6/5) {
+  #menu h1 {
+    font-size: min(13vh, 11.5vw);
+  }
+  #menu {
+    width: 46vw;
+  }
+}
+@media (max-width: 1000px) {
+  #welcome .ticketTabs button {
+    font-size: 15px;
+    padding: 8px 5px;
+  }
+  #menu .routes {
+    font-size: 15px;
+  }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  #streetDesk .ticketTabs {
+    margin: 6px 0 0;
+    gap: 3px;
+  }
+  #streetDesk button {
+    font-size: 12px;
+    padding: 5px;
+    min-height: 29px;
+  }
+  #streetDesk svg {
+    display: none;
+  }
+  #hud #fieldRun {
+    top: 165px;
+  }
+}
+@media (max-width: 760px) and (min-height: 551px), (max-aspect-ratio: 4/5) {
+  #menu {
+    width: 88vw;
+    top: auto;
+    bottom: calc(8vh + 145px);
+  }
+  #menu h1 {
+    font-size: min(20vw, 8.6vh);
+  }
+  #menu h1 span {
+    display: inline-block;
+  }
+  #menu h1 span + span {
+    margin-left: 0.1em;
+  }
+  #welcome {
+    margin: 1.8vh 0 1.5vh;
+    width: 100%;
+  }
+  #welcome h2 {
+    font-size: clamp(22px, 6.4vw, 29px);
+  }
+  #welcome .ticketTabs {
+    margin-top: 1.4vh;
+  }
+  #firstTicket {
+    min-height: calc(4.05em + 19px);
+    padding: 9px 11px;
+    font-size: 15px;
+  }
+  #welcome .ticketTabs button {
+    font-size: 14px;
+    padding: 7px 5px;
+    gap: 4px;
+  }
+  #hud:not(:has(#poolScan:not([hidden]))) #brief:not([data-radio]) {
+    top: 165px;
+  }
+  #hud #task {
+    min-width: 0;
+  }
+  #ticket .ticketTabs button {
+    font-size: 14px;
+    padding: 9px 5px;
+    gap: 4px;
+  }
+}
+@media (max-width: 760px) and (max-height: 755px) and (min-height: 551px) {
+  #menu {
+    bottom: calc(4vh + 123px);
+  }
+  #dispatchDock {
+    bottom: 3.5vh;
+  }
+  #dispatchDock button {
+    padding: 8px;
+  }
+  #welcome {
+    margin: 10px 0;
+  }
+  #menu .eyebrow {
+    display: none;
+  }
+  #menu h1 {
+    font-size: min(14.6vw, 7.6vh);
+  }
+  #welcome h2 {
+    font-size: 22px;
+  }
+  #welcome .deskRole {
+    font-size: 14px;
+  }
+  #firstTicket {
+    font-size: 14px;
+    min-height: calc(4.1em + 13px);
+    padding: 6px 10px;
+  }
+  #welcome .ticketTabs button {
+    min-height: 32px;
+  }
+  #menu .routes {
+    font-size: 14px;
+    gap: 12px;
+  }
+}
+@media (max-width: 359px) {
+  #welcome .ticketTabs svg,
+  #ticket .ticketTabs svg {
+    display: none;
+  }
+  #menu .actions button {
+    font-size: 14px;
+    gap: 6px;
+    padding-inline: 8px;
+    min-height: 40px;
+  }
+  #menu .routes {
+    gap: 9px;
+    font-size: 13px;
+  }
+  #hud #task {
+    max-width: 58vw;
+    padding-inline: 6px;
+  }
+  #streetDesk button {
+    padding-inline: 4px;
+    font-size: 11.5px;
+  }
+}
+@media (min-width: 761px) and (max-height: 739px) {
+  #menu h1 {
+    font-size: min(13.4vw, 12vh);
+  }
+  #menu h1 span {
+    display: inline-block;
+  }
+  #menu h1 span + span {
+    margin-left: 0.12em;
+  }
+  #menu .actions button {
+    min-height: 44px;
+    padding: 10px 19px;
+  }
+  #welcome {
+    margin: 1.6vh 0;
+  }
+}
+@media (max-width: 760px) and (max-height: 755px) {
+  footer {
+    display: none;
+  }
+}
+@media (max-height: 550px) {
+  footer {
+    display: none;
+  }
+  .brand::after {
+    content: '/ Night Shift';
+    font: 800 16px var(--cond);
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+  #dispatchDock {
+    left: auto;
+    right: 3.5vw;
+    width: 38vw;
+    bottom: auto;
+    top: 57%;
+    transform: translateY(-50%);
+  }
+  #dispatchDock nav {
+    display: block;
+  }
+  #dispatchDock button {
+    display: grid;
+    grid-template-columns: 20px 1fr 13px;
+  }
+  #dispatchDock button small {
+    display: none;
+  }
+  #menu .actions {
+    gap: 7px;
+  }
+  #menu #welcome h2 {
+    font-size: clamp(19px, 3.2vw, 22px);
+  }
+  #menu #firstTicket {
+    font-size: 13.5px;
+    line-height: 1.24;
+    min-height: calc(3.72em + 13px);
+  }
+  #menu {
+    top: 55%;
+    left: 4vw;
+    width: 50vw;
+    max-width: 50vw;
+    transform: translateY(-50%);
+    max-height: 86dvh;
+    overflow: auto;
+    touch-action: pan-y;
+    bottom: auto;
+  }
+  #menu .eyebrow,
+  #menu h1 {
+    display: none;
+  }
+  #welcome {
+    margin: 0 0 8px;
+  }
+  #welcome h2 {
+    font-size: 22px;
+  }
+  #welcome .deskRole {
+    font-size: 14px;
+  }
+  #welcome .ticketTabs {
+    margin-top: 7px;
+  }
+  #welcome .ticketTabs button {
+    font-size: 14px;
+    padding: 6px 5px;
+    min-height: 31px;
+  }
+  #firstTicket {
+    font-size: 14px;
+    min-height: calc(4.05em + 13px);
+    padding: 6px 10px;
+  }
+  #menu .routes {
+    font-size: 13px;
+    gap: 12px;
+  }
+  #menu .actions button {
+    min-height: 35px;
+    padding: 8px 11px;
+    font-size: 15px;
+    gap: 7px;
+  }
+  #hud #fieldRun {
+    top: 10px;
+  }
+}
+@media (max-width: 700px) and (max-height: 550px) {
+  #welcome .ticketTabs svg {
+    display: none;
+  }
+  #menu .actions button {
+    padding-inline: 8px;
+    font-size: 14px;
+    gap: 5px;
+  }
+}
+
+@media (max-height: 350px) {
+  #titleLevel > span {
+    display: none;
+  }
+  #menu .routes {
+    margin-top: 1px;
+  }
+  #menu #firstTicket {
+    min-height: calc(2.48em + 13px);
+  }
+  #welcome .deskRole {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+  #welcome {
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 620px) and (max-height: 610px) {
+  #dispatchDock {
+    display: none;
+  }
+  #menu {
+    top: 55%;
+    transform: translateY(-50%);
+    left: 5vw;
+    bottom: auto;
+    width: 90vw;
+    max-width: 90vw;
+    max-height: 86dvh;
+    overflow: auto;
+    touch-action: pan-y;
+  }
+}

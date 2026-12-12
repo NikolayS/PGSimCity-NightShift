@@ -392,7 +392,7 @@
     <main id="menu">
       <div class="eyebrow"><i></i> PG19 STUDY &nbsp; / &nbsp; FIRST-PERSON DBA GAME</div>
       <h1><span>NIGHT</span><span>SHIFT</span></h1>
-      <p>Upgrade 50 TiB from PG18 to PG19 live.</p>
+      <section id="welcome" aria-label="Shift briefing"></section>
       <div class="levelPicker" id="titleLevel"></div>
       <div class="actions">
         <button id="start" class="primary" disabled><span>Loading city</span> <b>❯❯</b></button>
@@ -405,7 +405,7 @@
         <button id="fresh" hidden>Start over</button>
       </div>
     </main>
-    <aside id="dispatchDock" aria-label="Select a mission"><div><small>Mission board</small><span>4 missions · 16 incidents</span></div><nav aria-label="Browse missions"></nav></aside>
+    <aside id="dispatchDock" aria-label="Select a mission"><div><small>Mission board</small><span>4 missions · 16 requests</span></div><nav aria-label="Browse missions"></nav></aside>
     <footer>
       <span><strong>●</strong> &nbsp; 00:00 &nbsp; / &nbsp; BACKEND ROW</span>
       <a href="https://nikolays.github.io/PGSimCity/" target="_blank" rel="noopener">Explore PGSimCity ↗</a>
@@ -415,6 +415,7 @@
         <small id="number"></small>
         <h3 id="mission"></h3>
         <div id="go"></div>
+        <div id="streetDesk"></div>
         <button id="scope" aria-pressed="false"><kbd>Q</kbd> Traffic</button>
         <button id="fieldAI" aria-haspopup="dialog" aria-keyshortcuts="I"><kbd>I</kbd> AI desk</button>
       </div>
@@ -462,6 +463,7 @@
       </div>
       <button id="use" class="primary" hidden>Open terminal <kbd>E</kbd></button>
     </section>
+    <dialog id="ticket" aria-labelledby="ticketTitle"></dialog>
     <div id="overlay" hidden>
       <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading"></section>
     </div>

@@ -101,9 +101,12 @@ export async function runSequence({ send, logs, output, url }) {
     assert.match(await ev('dryResult.innerText'), /Still a physical standby/)
     assert.ok(await ev('panel.scrollWidth<=panel.clientWidth+1'))
     await snap('convert')
-    await ev('tick(199000)')
+    await ev('consoleRequest.click();tick(199000)')
+    assert.ok(await ev('ticket.open'))
+    assert.equal(await ev("ticket.querySelector('time').textContent"), '0:22')
     assert.ok(await ev("deadline.classList.contains('urgent')"))
     await ev('tick(23000)')
+    assert.ok(!(await ev('ticket.open')))
     assert.match(await ev('panel.innerText'), /deadline passed/)
     await snap('deadline')
     await panelAction('Retry incident')
@@ -119,9 +122,9 @@ export async function runSequence({ send, logs, output, url }) {
     return
   }
   await ready()
-  assert.match(await ev('start.innerText'), /Play PG19/i)
+  assert.match(await ev('start.innerText'), /Start solving/i)
   await wait(350)
-  assert.match(await ev('dispatchDock.textContent'), /4 missions · 16 incidents/)
+  assert.match(await ev('dispatchDock.textContent'), /4 missions · 16 requests/)
   await snap('title')
   assert.equal(await ev("document.querySelectorAll('#dispatchDock [data-route]').length"), 4)
   await ev("document.querySelector('[data-route=rush]').click()")
@@ -218,6 +221,6 @@ export async function runSequence({ send, logs, output, url }) {
   assert.ok(await ev(`!!panel.querySelector('[data-mission="4"] + details')`))
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')), logs.join('\n'))
   console.log(
-    'PG19 default, 4 missions with 16 incidents, paused switch, failure, retry, single REPACK, separate score, resume and all campaigns passed',
+    'PG19 default, 4 missions with 16 requests, paused switch, failure, retry, single REPACK, separate score, resume and all campaigns passed',
   )
 }

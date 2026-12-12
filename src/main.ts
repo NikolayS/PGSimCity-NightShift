@@ -21,7 +21,8 @@ import { labResult } from './labResults'
 import { explainer, firstNote, missionNotes, streetNote, unlock } from './explainers'
 import { notes } from './fieldNotes'
 import { difficultyFrom, levelName, levelPicker, type Difficulty } from './difficulty'
-import { Attempt, advice, countdown, graded, guide } from './attempt'
+import { Attempt, advice, countdown, graded, guide, ticketHint } from './attempt'
+import { welcome, deskTabs, tabs, requestText, type Topic } from './briefing'
 import { missionBoard } from './missionBoard'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -29,6 +30,7 @@ import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-700.css'
 import './style.css'
 import './launch.css'
+import './briefing.css'
 import { Vector3, MathUtils } from 'three'
 import { fieldDisplay } from './surgeView'
 import { chapters } from './study'
@@ -67,6 +69,7 @@ const el = (id: string) => document.getElementById(id)!
 const world = el('world') as HTMLDivElement
 let display: ReturnType<typeof graphics> | undefined
 const panel = el('panel')
+const ticket = el('ticket') as HTMLDialogElement
 panel.addEventListener(
   'toggle',
   (event) => {
@@ -130,11 +133,6 @@ el('transfer').onclick = switchAccess
 document.title = routeName + ' • PGSimCity Night Shift'
 if (!pg19) {
   el('menu').querySelector('.eyebrow')!.innerHTML = '<i></i> NIGHT SHIFT &nbsp; / &nbsp; ' + routeName
-  el('menu').querySelector('p')!.textContent = rush
-    ? 'Locks · pg_repack · 50 TiB upgrade'
-    : advanced
-      ? 'Corruption · pg_resetwal · pg_surgery'
-      : 'Five incidents. One DBA on call.'
   if (advanced) {
     document.body.classList.add('advanced')
     el('menu').querySelector('h1')!.innerHTML = rush
@@ -458,6 +456,7 @@ function inspectStation() {
   lastRender = 0
 }
 function setMode(next: string) {
+  if (ticket.open) ticket.close()
   display?.reset()
   const old = mode
   if (stationView && !['terminal', 'notes', 'failed'].includes(next)) {
@@ -557,6 +556,121 @@ function consult() {
   })
 }
 el('fieldAI').onclick = consult
+el('streetDesk').innerHTML = deskTabs('street')
+tabs(el('streetDesk'), openTicket)
+function openTicket(selected: Topic) {
+  if (ticket.open || deskOpen() || !['play', 'terminal'].includes(mode)) return
+  const consoleOpen = mode === 'terminal'
+  if (!consoleOpen && wide) toggleMap()
+  if (document.pointerLockElement === world) document.exitPointerLock()
+  resetInput()
+  const yard = gardenStop >= 0
+  const pool = !yard && inBasin(player)
+  const upgrade = pg19 && !shift.index && !shift.phase && shift instanceof Recovery ? shift.study : null
+  const first = upgrade && !upgrade.step
+  const area = destination().area
+  const close = yard ? withinYard(player) === gardenStop : nearby()
+  const navigate = pool
+    ? 'Swim out'
+    : yard
+      ? 'Walk to ' + (gardenStop ? 'marker ' + zero(gardenStop) : 'the arch')
+      : 'Walk to ' + area
+  const inspect = yard
+    ? gardenStop
+      ? 'Inspect marker'
+      : 'Open contest register'
+    : first
+      ? 'Inspect spares'
+      : 'Open terminal'
+  const current = yard ? 'Patch Graveyard' : area
+  const count = yard
+    ? 'Patch Graveyard'
+    : routeName + ' · Request ' + zero(shift.index + 1) + ' · Step ' + (shift.phase + 1) + '/2'
+  const header = yard ? 'Scary Patch Contest' : shift.current.name
+  const budget =
+    consoleOpen && difficulty === 'hard'
+      ? '<span>Console time left <time>' + countdown(attempt.remaining) + '</time></span>'
+      : ''
+  const action = consoleOpen ? 'Back to console' : close ? inspect : navigate
+  ticket.innerHTML = `<button id="ticketExit" aria-label="Close briefing">×</button>
+ <small>${count}</small><h2 id="ticketTitle">${header}</h2>
+ ${deskTabs('ticket')}
+ <div id="ticketCopy" aria-live="polite"></div>
+ <div class="ticketActions"><button id="ticketAction" class="primary">${action}</button>
+ ${consoleOpen ? '' : '<button id="ticketBack" class="secondary">Back to street</button>'}
+ </div>${budget}`
+  const exit = () => ticket.close()
+  el('ticketExit').onclick = exit
+  if (!consoleOpen) el('ticketBack').onclick = exit
+  el('ticketAction').onclick = () => {
+    exit()
+    if (consoleOpen) return
+    if (close) use()
+    else trip.route = true
+  }
+  const note = yard
+    ? 'Read the register at the arch, inspect each stone and pick the fate of six proposed changes.'
+    : pool
+      ? 'Swim across the Buffer Pool to inspect the pages in shared memory.'
+      : requestText(campaign, shift.index)
+  const step = yard
+    ? 'Follow the next marker. Reopen the map to resume your mission.'
+    : pool
+      ? 'Choose Swim out to return to your request. ' + requestText(campaign, shift.index)
+      : first
+        ? 'At Backend Row, inspect the three spare servers. You need one with a complete copy of the live database.'
+        : upgrade
+          ? 'You converted Green on PG18. Prepare its upgrade to PG19 while Blue keeps taking orders.'
+          : shift.dispatch
+  const tip = yard
+    ? 'Read the clue on the marker. Compare the proposal with the change that reached the release.'
+    : pool
+      ? 'The readout shows the frame below you. The mean waterline tracks the share of occupied frames in the sample.'
+      : ticketHint(attempt)
+  const road = consoleOpen
+    ? 'You’re already at the console. Choose Back to console to continue with your current selections.'
+    : pool
+      ? 'Swim out follows a ramp back to the street and rejoins the route. ' +
+        (mobile ? 'Hold Dive to go under or ↑ to rise.' : 'Hold C to dive and Space to rise.')
+      : close
+        ? 'You’ve arrived. Choose ' +
+          inspect +
+          (mobile ? ' to begin.' : ' or press E on the street to begin.')
+        : 'Choose ' + navigate + ' to follow the gold route. At the destination, choose ' + inspect + '.'
+  const help = mobile
+    ? 'Move with the stick and swipe to look. Tap the map to see the route.'
+    : 'Click the street to walk. Drag to look, or move with WASD. Hold R to follow the route. Tab opens the map.'
+  tabs(
+    ticket,
+    (topic) => {
+      el('ticketCopy').innerHTML =
+        topic === 'request'
+          ? '<strong>' + note + '</strong><p>' + step + '</p>'
+          : topic === 'hint'
+            ? '<strong>' +
+              tip +
+              '</strong><p>' +
+              (yard || pool
+                ? 'You can explore here without losing your mission progress.'
+                : attempt.guided
+                  ? 'You can retry this request without losing points.'
+                  : 'Reading a hint costs no points or chances.') +
+              '</p>'
+            : '<strong>' + road + '</strong><p>' + help + '</p>'
+      if (topic === 'navigate' && !consoleOpen) {
+        const route = document.createElement('canvas')
+        route.setAttribute('aria-label', 'Gold route from your position toward ' + current)
+        const path = city.nav.route(player, destinationId(), 4000, viaLift())
+        city.nav.draw(route.getContext('2d')!, player, destinationId(), path, false, advanced)
+        el('ticketCopy').prepend(route)
+      }
+    },
+    selected,
+  )
+  ticket.showModal()
+  el('ticket-' + selected).focus({ preventScroll: true })
+}
+
 function modal(title: string, label: string, body: string, actions: [string, () => void][]) {
   panel.innerHTML =
     '<small>' + label + '</small><h2 id="heading">' + title + '</h2>' + body + '<div class="actions"></div>'
@@ -588,6 +702,15 @@ function modal(title: string, label: string, body: string, actions: [string, () 
     button.textContent = mode === 'dialogue' ? 'AI desk with ' + cast[deskActor][0] + ' · I' : 'AI desk · I'
     button.onclick = consult
     panel.querySelector(':scope > small')!.before(button)
+    if (mode === 'terminal') {
+      const view = document.createElement('button')
+      view.className = 'deskLink requestLink'
+      view.id = 'consoleRequest'
+      view.textContent = 'Request'
+      view.setAttribute('aria-haspopup', 'dialog')
+      view.onclick = () => openTicket('request')
+      button.after(view)
+    }
   }
   if (reply) {
     crewNote(panel, campaign, shift.index, reply, heard)
@@ -725,6 +848,7 @@ function help() {
     'Night Shift / ' + routeName,
     `
     <p><strong>Click the gold button to walk to your next stop.</strong> Click again to inspect the console and choose an action. You can also click the gold diamond. Click Stop or use the movement keys to take over.</p>
+    <p>Each request is a database incident. Choose <strong>Request</strong> on the street or at the console to read it again. <strong>Navigate</strong> shows the route. <strong>Hint</strong> gives you a clue for the current step. Hints cost no points. On Hard, the console timer keeps running while you read the request or a hint.</p>
     <p>Click a spot on the street to walk a short distance. Drag to look around. On touchscreens use the left stick and swipe on the right. For hands-free mouse look, choose Resume with mouse lock from Pause. Escape releases the cursor.</p>
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Use pg_createsubscriber on the matching PG18 standby, upgrade the subscriber, then learn what changes on 19 across five incidents. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Choose mission on the title screen or press P during play. Choose one of four missions or practice a single incident for a separate score out of 200. Single incidents leave your mission checkpoint intact.</p>
@@ -1447,6 +1571,13 @@ const doClimb = () => {
 el('climb').onclick = doClimb
 
 addEventListener('keydown', (e) => {
+  if (ticket.open) {
+    if (e.code === 'Escape') {
+      e.preventDefault()
+      ticket.close()
+    }
+    return
+  }
   if (mode === 'loading' || deskOpen() || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.code === 'KeyI' && !e.repeat) {
     consult()
@@ -2281,6 +2412,13 @@ function frame(t: number) {
     return
   }
   consoleClock(t)
+  if (ticket.open) {
+    const clock = ticket.querySelector('time')
+    if (clock) clock.textContent = countdown(attempt.remaining)
+    previous = t
+    requestAnimationFrame(frame)
+    return
+  }
   // Keep the field station in view without charging the player's movement,
   // rehearsal or adaptive resolution clocks for time spent reading.
   if (stationView && !document.hidden && stationLayout(innerWidth, innerHeight) !== 'compact') {
@@ -2379,9 +2517,6 @@ export async function init(loader: Loader) {
   }
   await loader.stage('render', 'Rendering Backend Row')
   if (!shift.single) load()
-  else
-    el('menu').querySelector('p')!.textContent =
-      shift.current.name + ' · ' + campaigns[campaign].topics[shift.index]
   if (advanced)
     city.stations[shift.targetId].assign(
       shift.current.name + ' / ' + shift.alarm,
@@ -2398,37 +2533,19 @@ export async function init(loader: Loader) {
   function titleButtons() {
     const resumeSlot = !shift.single && checkpoint(campaign, difficulty)
     returning = !!resumeSlot
-    el('menu').querySelector('p')!.textContent = shift.single
-      ? shift.current.name + ' · ' + campaigns[campaign].topics[shift.index]
-      : resumeSlot
-        ? 'Resume · ' + campaigns[campaign].list[resumeSlot.index].name
-        : pg19
-          ? 'Upgrade 50 TiB from PG18 to PG19 live.'
-          : campaigns[campaign].intro
-    start.children[0].textContent = shift.single
-      ? 'Play incident ' + zero(shift.index + 1)
-      : advanced
-        ? returning
-          ? pg19
-            ? 'Resume PG19'
-            : 'Resume'
-          : pg19
-            ? 'Play PG19'
-            : rush
-              ? 'Start rush'
-              : 'Start lab'
-        : returning
-          ? 'Resume shift'
-          : 'Start shift'
-    if (visitGarden) {
-      start.children[0].textContent = 'Visit graveyard'
-      el('menu').querySelector('p')!.textContent = 'PG19 · Scary Patch Contest · Six markers'
-    }
-    if (visitPool && shift.single) {
-      start.children[0].textContent = 'Visit Buffer Pool'
-      el('menu').querySelector('p')!.textContent =
-        'North ramp · ' + shift.current.name + ' · Single incident'
-    }
+    const index = resumeSlot ? resumeSlot.index : shift.single ? shift.index : 0
+    const detour = visitGarden ? 'graveyard' : visitPool && shift.single ? 'pool' : undefined
+    welcome(el('welcome'), campaign, index, shift.single, detour)
+    start.children[0].textContent =
+      detour === 'graveyard'
+        ? 'Visit graveyard'
+        : detour === 'pool'
+          ? 'Visit Buffer Pool'
+          : returning
+            ? 'Resume shift'
+            : shift.single
+              ? 'Start request ' + zero(index + 1)
+              : 'Start solving'
     el('fresh').hidden = !returning
   }
   levelPicker(el('titleLevel'), difficulty, (level) => {
@@ -2449,7 +2566,7 @@ export async function init(loader: Loader) {
       campaigns[key].title +
       '</strong><small>' +
       campaigns[key].list.length +
-      ' incidents</small><b>↗</b>'
+      ' requests</small><b>↗</b>'
     b.onclick = () => chooseMission(key)
     dock.append(b)
   }
