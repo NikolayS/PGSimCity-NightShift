@@ -27,7 +27,7 @@ function timeline(s: Study) {
   return `<div class="timeline"><div><i style="width:${percent(wait)}%"></i><i style="width:${percent(hold)}%"></i></div>
  ${wait} ms waiting · ${hold ? hold + ' ms ACCESS EXCLUSIVE' : 'rewrite aborted'} · ${Math.ceil(s.queueDelay * 45).toLocaleString('en-US')} delayed</div>`
 }
-export function studyView(s: Study, job: number, phase: number) {
+export function studyView(s: Study, job: number, phase: number, guided = false) {
   const key = (op: string, label: string, n = -1, enabled = true, active = false) =>
     `<button data-op="${op}" data-n="${n}" ${enabled ? '' : 'disabled'} ${active ? 'aria-pressed="true"' : ''}>${label}</button>`
   const panel = (label: string, value: string, detail: string) =>
@@ -69,12 +69,33 @@ export function studyView(s: Study, job: number, phase: number) {
           (s.matchedSpare
             ? ''
             : prompt(
-                'Match the major version and system ID on a physical standby. IDs are shortened. Inspection is free.',
+                (guided ? '3 / 3 · ' : '') +
+                  'Pick a spare to compare with Blue. Match PG18, physical standby and ID 7D2. IDs are shortened. Inspection is free.',
               )) +
           pick(
-            s.targets.map(
-              (x, i) => '<kbd>' + (i + 1) + '</kbd> Spare ' + (i + 1) + '<span>PG' + x + '</span>',
-            ),
+            s.targets.map((x, i) => {
+              const checked = !!(s.inspected & (1 << i))
+              const fields = x.split(' · ')
+              const match = fields.map((v, j) => v === ['18', 'physical', '7D2'][j])
+              const icon = checked ? (match.every(Boolean) ? '✓ ' : '× ') : ''
+              const parts = fields.map((v, j) => {
+                const text = (j === 0 ? 'PG' : '') + v
+                return checked
+                  ? '<em class="' + (match[j] ? 'equal' : 'diff') + '">' + text + '</em>'
+                  : text
+              })
+              return (
+                '<kbd>' +
+                (i + 1) +
+                '</kbd> ' +
+                icon +
+                'Spare ' +
+                (i + 1) +
+                '<span>' +
+                parts.join(' · ') +
+                '</span>'
+              )
+            }),
             true,
           ) +
           (!selected
@@ -85,7 +106,7 @@ export function studyView(s: Study, job: number, phase: number) {
                   ? 'Empty cluster. A newer version cannot supply Blue’s missing rows.'
                   : 'Different system ID. This standby belongs to another cluster.') +
                 ' Try another spare.</p>'
-              : '<p class="reading">Source matched. WAL retention, slots, senders and workers checked. Keep orders flowing. Logical replication won’t copy schema changes.</p>' +
+              : '<p class="reading">✓ All three match. No initial copy needed. WAL retention, slots, senders and workers checked. Freeze DDL next. Logical replication won’t copy schema changes.</p>' +
                 toggles(['Freeze schema changes (DDL) on Blue'])[0] +
                 (s.flags & 1
                   ? (s.dryRun

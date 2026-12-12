@@ -594,3 +594,203 @@ body[data-mode='play'] #world.dragging {
     max-width: 32vw;
   }
 }
+
+#panel .departure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-block: 1px solid #6faba84a;
+  padding: 12px 0;
+  margin-bottom: 14px;
+  color: #b2cbd7;
+  font:
+    500 13px/1.4 'IBM Plex Mono',
+    monospace;
+}
+.departure > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #f0fbff;
+  text-transform: uppercase;
+  font:
+    800 22px/1.06 'Barlow Condensed',
+    sans-serif;
+}
+.departure > span {
+  text-align: right;
+}
+#panel .departure b {
+  display: grid;
+  place-items: center;
+  background: #ffc765;
+  color: #071629;
+  height: 45px;
+  width: 45px;
+  font-size: 32px;
+}
+#panel .departure small {
+  display: block;
+  margin-top: 4px;
+  color: #8af3cd;
+  font:
+    500 12px/1.2 'IBM Plex Mono',
+    monospace;
+}
+@media (max-width: 999px), (max-height: 599px) {
+  body[data-departure] #overlay {
+    align-items: flex-end;
+    padding: 0;
+    background: linear-gradient(180deg, transparent, #030b1a66);
+    backdrop-filter: none;
+  }
+  body[data-departure] #panel {
+    max-height: 70dvh;
+    width: 100%;
+    padding: 14px;
+  }
+  #panel .departure {
+    font-size: 11px;
+  }
+}
+
+#recovery .labGrid button span em {
+  font-style: normal;
+  font-weight: 700;
+}
+#recovery .labGrid button span .equal {
+  color: #98efd6;
+}
+#recovery .labGrid button span .diff {
+  color: #ffb39c;
+  border-bottom: 2px solid #ff927e;
+}
+
+#diveLog {
+  border-top: 1px solid #91e4ff37;
+  margin-top: 3px;
+  padding-top: 6px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  line-height: 1.24;
+}
+#diveLog b {
+  color: #9ceace;
+  white-space: nowrap;
+  font: 500 12px var(--mono);
+}
+#diveLog span {
+  max-width: 16rem;
+}
+@media (max-width: 760px), (pointer: coarse), (max-height: 540px) {
+  #diveLog {
+    display: block;
+  }
+  #diveLog b {
+    display: block;
+    margin-bottom: 3px;
+  }
+}
+
+.handoffRadio {
+  margin: 8px 0 0;
+  background: #12304780;
+  border: 1px solid #2e4859;
+  border-left: 3px solid #85eac0;
+}
+.handoffRadio summary {
+  padding: 10px 14px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.handoffRadio summary::before {
+  content: 'Radio  /  ';
+  font: 500 12px var(--mono);
+  text-transform: uppercase;
+  color: #98edcb;
+}
+.handoffRadio div {
+  display: flex;
+  gap: 8px;
+  padding: 0 12px 8px;
+}
+.handoffRadio button {
+  font-size: 15px;
+  color: #c6def0;
+  background: #142c42;
+  border: 1px solid #487387;
+  padding: 6px 10px;
+}
+.handoffRadio button[aria-pressed='true'] {
+  border-color: #72d9b1;
+  color: #95f5d5;
+  background: #0a3d38;
+}
+#panel .handoffRadio p:not(:empty) {
+  margin: 3px 14px 14px;
+  font-size: 16px;
+  line-height: 1.35;
+  color: #ecf8ff;
+}
+.handoffRadio p:empty {
+  display: none;
+}
+
+@media (max-width: 660px) {
+  body[data-departure] #panel {
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+  }
+  body[data-departure] #panel h2 {
+    font-size: clamp(22px, 7vw, 32px);
+    margin: 5px 0;
+  }
+  body[data-departure] #panel .actions {
+    flex-flow: row wrap;
+    margin-top: 9px;
+    gap: 6px;
+  }
+  body[data-departure] #panel .actions button {
+    padding: 8px 7px;
+    font-size: 14px;
+    width: auto;
+    min-height: 36px;
+    flex: 1;
+  }
+  body[data-departure] #panel .departure {
+    padding-block: 6px;
+    margin-bottom: 6px;
+  }
+  body[data-departure] #panel .meta {
+    padding-top: 5px;
+    font-size: 11px;
+  }
+  body[data-departure] #panel > small:first-of-type {
+    letter-spacing: 0.06em;
+    font-size: 11px;
+  }
+  body[data-departure] #panel .handoffRadio summary {
+    padding: 8px;
+    font-size: 14px;
+  }
+}
+
+@media (max-height: 640px) and (max-width: 660px) {
+  body[data-departure] #panel .meta {
+    display: none;
+  }
+  body[data-departure] #panel .departure > div {
+    font-size: 18px;
+  }
+  body[data-departure] #panel .departure b {
+    font-size: 25px;
+    height: 36px;
+    width: 36px;
+  }
+  body[data-departure] #panel .actions button {
+    padding: 7px 5px;
+    font-size: 13px;
+  }
+}

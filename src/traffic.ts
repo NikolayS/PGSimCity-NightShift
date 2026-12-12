@@ -199,12 +199,15 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   }
   let zone: T.Object3D | undefined,
     status: Flow = 'flow',
-    clock = 0
+    clock = 0,
+    previousStatus: Flow = 'flow',
+    transition = 0
   // The miniature lane is separate from PGSimCity's real sampled flights.
   // Use spare instances, never emit a synthetic PID, route, sound or query.
   function localFleet(dt: number) {
     if (!zone || !zone.visible || (eye && eye.distanceToSquared(zone.position) > 80 * 80)) return
     clock += dt / trafficScale
+    transition += dt / trafficScale
     const held = status === 'wait' || status === 'offline',
       retry = status === 'retry'
     const tint = {
@@ -222,11 +225,27 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
       const release = reduced.matches
         ? 0
         : T.MathUtils.smoothstep((clock / 1.5 + j * 0.044) % 1, 0.45, 0.95)
-      const x = held || retry ? 1.45 - j * 0.53 + (retry ? release * 0.47 : 0) : 4 * u - 2
-      pose.position.set(x, 3.07 + (reduced.matches ? 0 : 0.046 * Math.sin(clock * 4 + j)), 0)
+      const stop = 1.45 - j * 0.53
+      let x = 4 * u - 2,
+        scale = Math.min(1, 12 * u, 12 * (1 - u))
+      if (held || retry) {
+        const join = reduced.matches ? 1 : T.MathUtils.smoothstep(transition - j * 0.32, 0, 0.7)
+        x = -2 + (2 + stop) * join + (retry ? release * 0.47 : 0)
+        scale = Math.min(1, join * 4) * (retry ? 1 - release : 1)
+      } else if (
+        !reduced.matches &&
+        (previousStatus === 'wait' || previousStatus === 'offline' || previousStatus === 'retry')
+      ) {
+        const exit = transition - j * 0.16
+        if (exit < 0.9) {
+          x = stop + (2 - stop) * T.MathUtils.smoothstep(exit, 0, 0.9)
+          scale = Math.min(1, (2 - x) * 4)
+        } else scale *= T.MathUtils.smoothstep(exit, 0.9, 1.45)
+      }
+      pose.position.set(x, 3.07 + (reduced.matches ? 0 : 0.025 * Math.sin(clock * 4 + j)), 0)
       pose.position.applyMatrix4(zone.matrixWorld)
       pose.rotation.set(0, zone.rotation.y + Math.PI / 2, 0)
-      pose.scale.setScalar(0.186 * (held ? 1 : retry ? 1 - release : Math.min(1, 12 * u, 12 * (1 - u))))
+      pose.scale.setScalar(0.17 * scale)
       // These quarter-size craft keep their coloured beacons on approach.
       // Only draw the full duct and fan assemblies near the console.
       instance(tint, 18, 0.26)
@@ -281,6 +300,10 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   return {
     receive,
     mission(target?: T.Object3D, state: Flow = 'flow') {
+      if (zone !== target || status !== state) {
+        previousStatus = zone === target ? status : 'flow'
+        transition = 0
+      }
       zone = target
       status = state
     },

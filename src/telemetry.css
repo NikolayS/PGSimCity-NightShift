@@ -220,3 +220,17 @@
   cursor: pointer;
   font: 700 16px/1.25 Barlow;
 }
+
+.lagForecast {
+  margin: 10px 0 0;
+  color: var(--wave);
+  font:
+    500 12px/1.6 'IBM Plex Mono',
+    monospace;
+}
+.lagForecast svg {
+  height: 44px;
+  width: 100%;
+  background: repeating-linear-gradient(to right, #aadfff20 0 1px, transparent 1px 25%);
+  border-block: 1px solid #aadfff26;
+}

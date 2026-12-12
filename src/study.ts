@@ -60,6 +60,8 @@ export class Study {
     this.extensionSwap = true
     this.step = 2
   }
+  // A verified query selected by the player is an alternative to the canned filters.
+  manifestVerified = false
   message = ''
   step = 0
   flags = 0
@@ -67,6 +69,7 @@ export class Study {
   rate = 0
   buffer = 0
   sync = false
+  inspected = 0
   probes = 0
   cache = ''
   readonly scanner: Scanner
@@ -164,6 +167,8 @@ export class Study {
         name: names[id],
         detail: ['vacuum · 2 TiB', 'analyze · 6 GiB', 'vacuum · 90 GiB', 'neither · disabled'][id],
         eligible: id !== 3,
+        doVacuum: id === 0 || id === 2,
+        doAnalyze: id === 1,
         score: id === 3 ? 4.7 : scores[(id + (this.seed >> 4)) % 3],
         index: i,
       }
@@ -182,8 +187,9 @@ export class Study {
     // Each eligible index belongs to one process per phase. Include the leader.
     return 40 + 40 * Math.ceil(3 / (1 + Math.min(this.workers, 2)))
   }
+  readonly updateRates = [110000, 80000, 26000]
   get mutations() {
-    return [110000, 80000, 26000][this.choice] ?? 0
+    return this.updateRates[this.choice] ?? 0
   }
   get changes() {
     return this.mutations * 1200
@@ -225,6 +231,7 @@ export class Study {
     this.choice = -1
     this.cache = ''
     this.sync = false
+    this.manifestVerified = false
     this.dryRun = false
     this.extensionSwap = false
   }
@@ -261,7 +268,10 @@ export class Study {
       )
     }
     if (op === 'select' && n >= 0 && n < [3, 0, 0, 3, 0, 0, 4, 4, 3, 4][at]) {
-      if (at === 0) this.dryRun = false
+      if (at === 0) {
+        this.dryRun = false
+        if (!this.step) this.inspected |= 1 << n
+      }
       this.choice = n
       return ok()
     }
@@ -437,6 +447,7 @@ export class Study {
                 : '9,999 rows · one blocked ticket, one unknown ignored'
           return 'ok' as const
         }
+        if (op === 'release' && this.manifestVerified) return cross()
         if (op === 'release' && this.choice >= 0) {
           if (!(this.probes & 1)) return 'skip' as const
           if (this.choice !== 2)

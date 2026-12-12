@@ -170,3 +170,65 @@ export function poolReading(x: number, z: number, sim: Pick<SimState, 'tables' |
       frame + state + (b.pinned[tile] ? ' · Pinned' : '') + ' · ' + block + 'usage_count ' + b.usage[tile],
   }
 }
+
+// A dive log follows the active part of PGSimCity's representative grid.
+// A pin can coexist with either page state. It never counts as its own class.
+const observations = [
+  ['free', 'No valid page occupies this frame.'],
+  ['clean', 'No write is needed to discard this page.'],
+  ['dirty', 'This page must be written before eviction.'],
+] as const
+const pageClass = (b: BufferPool, i: number) => (!b.valid[i] ? 0 : b.dirty[i] ? 2 : 1)
+export class DiveLog {
+  seen = 0
+  note = ''
+  until = 0
+  read(x: number, z: number, yaw: number, under: boolean, b: BufferPool, now: number) {
+    const tile = column(z) * grid + column(x)
+    let found = false
+    if (under && tile < b.sampleFrames) {
+      const kind = pageClass(b, tile)
+      const mask = 1 << kind
+      if (!(this.seen & mask)) {
+        this.seen |= mask
+        this.note = observations[kind][1]
+        found = true
+        this.until = now + 2.6
+      }
+    }
+    const count = (this.seen & 1) + ((this.seen >> 1) & 1) + ((this.seen >> 2) & 1)
+    const title = count === 3 ? '✓ Dive log complete' : 'Dive log · ' + count + '/3'
+    if (under && now < this.until) return { title, detail: this.note, found }
+    if (tile < b.sampleFrames && b.valid[tile] && b.pinned[tile])
+      return { title, detail: 'Pinned · This frame cannot be recycled yet.', found }
+    if (count === 3)
+      return { title, detail: 'Free, clean and dirty frames logged. Pins prevent reuse.', found }
+    let best = Infinity,
+      angle = 0,
+      kind = -1
+    for (let i = 0; i < b.sampleFrames; i++) {
+      const c = pageClass(b, i)
+      if (this.seen & (1 << c)) continue
+      const tx = ((i % grid) - (grid - 1) / 2) * pitch,
+        tz = (Math.floor(i / grid) - (grid - 1) / 2) * pitch
+      // Keep the goal away from entry ramps and the sloping walls.
+      if (Math.max(Math.abs(tx), Math.abs(tz)) > inner) continue
+      const dx = tx - x,
+        dz = tz - z
+      const d2 = dx * dx + dz * dz
+      if (d2 < best) {
+        best = d2
+        angle = Math.atan2(dx, -dz) + yaw
+        kind = c
+      }
+    }
+    if (kind < 0) return { title, detail: 'Waiting for a new page state in the sample.', found }
+    const dir = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8]
+    const target = observations[kind][0] + ' frame'
+    const detail =
+      best < 2.1 && !under
+        ? 'Dive here to log a ' + target
+        : dir + ' ' + Math.ceil(Math.sqrt(best)) + ' m · ' + target + (under ? '' : ' · Dive to log')
+    return { title, detail, found }
+  }
+}

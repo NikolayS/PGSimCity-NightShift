@@ -34,6 +34,34 @@ export function instrument(attempt: Attempt, panel: HTMLElement) {
   }
   panel.querySelector('h2')!.after(details)
   const run = attempt.run
+  if (
+    'study' in run &&
+    run.pg19 &&
+    !run.index &&
+    run.phase === 1 &&
+    !run.study.step &&
+    !run.recovered &&
+    run.study.rate &&
+    run.study.surge.state === 'idle'
+  ) {
+    const chart = document.createElement('figure')
+    chart.className = 'lagForecast'
+    const { rate, lag } = run.study
+    const end = lag + ((180 - rate) * 60) / 1024
+    const height = (n: number) => 52 - (48 * n) / Math.max(lag, end)
+    const plot = '0,' + height(lag) + ' 240,' + height(end)
+    chart.innerHTML =
+      '<svg viewBox="0 0 240 53" preserveAspectRatio="none" aria-hidden="true"><polygon fill="currentColor" opacity=".16" points="0,53 ' +
+      plot +
+      ' 240,53"/><polyline points="' +
+      plot +
+      '" fill="none" stroke="currentColor" stroke-width="2"/></svg><figcaption>Projected backlog · 60 s<br>' +
+      lag +
+      ' → ' +
+      end.toFixed(1) +
+      ' GiB</figcaption>'
+    details.querySelector('.traceBody p')!.after(chart)
+  }
   if ('study' in run && run.pg19 && !run.index && run.phase && run.study.step === 2) {
     const s = run.study
     const format = (n: number) => n.toLocaleString('en-US')

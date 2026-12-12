@@ -5,7 +5,7 @@ import { streetSigns } from './streetSigns'
 import { lampMist, reflectionLayer, type Lamp } from './streetLight'
 import { reflectionScale } from './performance'
 import type { Loader } from './boot'
-import { carriageX, railZ } from './rail'
+import { carriageX, railZ, departure } from './rail'
 import { railX, deckZ, deckY } from './climb'
 import * as T from 'three'
 import { makeStreet, marquee, offices, sign, texture, surface, random as rand } from './materials'
@@ -690,8 +690,10 @@ export async function nightlife(
     for (const s of [-1, 1]) {
       box(0, 9.56, z + s * 2.34, 245, 0.87, 0.16, dark)
       box(0, 9.63, z + s * 2.44, 245, 0.066, 0.055, ice, 2.1)
-      box(0, 10.38, z + s * 2.1, 245, 0.064, 0.073, metal)
-      for (let j = -82; j <= 82; j += 2) box(j, 10.0, z + s * 2.1, 0.055, 0.8, 0.055, metal)
+      if (s < 0) box(0, 10.38, z + s * 2.1, 245, 0.064, 0.073, metal)
+      else for (const x of [-67.75, 67.75]) box(x, 10.38, z + 2.1, 109.5, 0.064, 0.073, metal)
+      for (let j = -82; j <= 82; j += 2)
+        if (s < 0 || Math.abs(j) > 13) box(j, 10.0, z + s * 2.1, 0.055, 0.8, 0.055, metal)
     }
     for (let j = -80; j <= 80; j += 16) {
       if (j === 0) continue
@@ -714,14 +716,120 @@ export async function nightlife(
     trainBox(0, 10.35, 0, 11.79, 0.26, 2.43, metal)
     trainBox(0, 8.37, 0, 12.02, 0.18, 2.76, gold, 2)
     trainBox(0, 9.32, 0, 12.04, 1.28, 2.76, dark)
+    trainBox(0, 7.93, 1.35, 12, 0.22, 0.05, 0x173044)
+    trainBox(0, 10.03, 1.36, 12, 0.051, 0.05, 0x97d6ec, 0.75)
+    for (const s of [-1, 1]) {
+      if (j * s === 2) {
+        trainBox(s * 6.082, 9.28, 0, 0.05, 1.2, 2.58, 0x081724)
+        for (const side of [-1, 1]) {
+          trainBox(s * 6.116, 9.29, side * 0.62, 0.03, 0.97, 1.07, 0x2d556c, 0.6)
+          trainBox(s * 6.134, 9.65, side * 0.62, 0.024, 0.08, 1, 0xffbf70, 0.85)
+          trainBox(s * 6.095, 8.57, side * 1.07, 0.08, 0.095, 0.29, 0xff3e19, 1.1)
+          trainBox(s * 6.085, 8.12, side * 0.86, 0.05, 0.13, 0.63, dark)
+        }
+      }
+      trainBox(s * 5.93, 9, 0, 0.22, 2.45, 2.85, metal)
+      trainBox(s * 6.06, 8.3, 0, 0.065, 0.16, 2.33, 0xff6547, 0.88)
+      trainBox(s * 2.47, 8.9, 1.4, 1.58, 2.35, 0.11, 0x12344e)
+      for (const v of [-1, 1]) {
+        const a = s * 2.47 + v * 0.385
+        trainBox(a, 8.91, 1.466, 0.735, 2.3, 0.068, 0xc1d6de)
+        trainBox(a, 9.26, 1.509, 0.52, 1.03, 0.023, dark)
+        trainBox(a, 9.38, 1.523, 0.42, 0.59, 0.014, 0xffcb99, 0.7)
+        trainBox(a, 8.19, 1.51, 0.734, 0.09, 0.025, gold, 1)
+      }
+    }
     for (let k = -5; k <= 5; k++) {
-      trainBox(k, 9.37, 0, 0.8, 0.88, 2.8, rand() > 0.33 ? 0xffcd84 : 0xe5edf5, 1.42)
+      trainBox(k, 9.37, 0, 0.8, 0.88, 2.8, rand() > 0.33 ? 0xffcd84 : 0xe5edf5, 0.84)
       trainBox(k, 9.06, 0, 0.76, 0.22, 2.82, metal)
+      if (Math.abs(k) === 2 || Math.abs(k) === 3) continue
+      trainBox(k, 9.735, 1.408, 0.76, 0.04, 0.015, 0xfff2da, 1.3)
+      trainBox(k + 0.25, 9.41, 1.408, 0.025, 0.53, 0.02, 0x564f42)
+      // Small commuter robots visible behind the glass.
+      if ((k + j) % 4 !== 0) {
+        const x = k - 0.093,
+          y = 9.47 + (j % 2) * 0.044
+        trainBox(x, 9.24, 1.417, 0.45, 0.23, 0.025, 0x182432)
+        trainBox(x, y, 1.42, 0.36, 0.269, 0.03, 0x122434)
+        trainBox(x, y + 0.14, 1.423, 0.235, 0.054, 0.028, 0x253143)
+        trainBox(x, y, 1.443, 0.245, 0.051, 0.019, 0x74dcff, 0.87)
+      }
     }
   }
   train.finish(rail, detail)
 
   rail.position.z = railZ
+
+  // An elevated concourse cantilevered out from the existing viaduct.
+  // The camera on this deck never moves through a building or a coach.
+  const deck = new Batch()
+  const part = deck.box.bind(deck)
+  deck.frame(0, railZ)
+  part(0, 9.88, 6.25, 26, 0.62, 9.6, concrete)
+  part(0, 10.203, 6.25, 26, 0.03, 9.6, 0x526779)
+  for (let i = -12; i <= 12; i++) {
+    part(i, 10.22, 6.25, 0.018, 0.01, 9.6, dark)
+    for (let n = 0; n < 5; n++) part(i + n * 0.2, 10.237, 2.28, 0.15, 0.032, 0.36, gold, 0.75)
+    if (i % 4 === 0) {
+      part(i, 9.14, 6.59, 0.21, 0.46, 9, metal, 0, 0.015)
+      for (const s of [3, 10]) part(i, 12.32, s, 0.17, 4.37, 0.17, metal)
+      part(i, 14.42, 6.5, 0.19, 0.24, 8, metal)
+      part(i, 14.27, 7.23, 0.085, 0.055, 5, 0xffdea5, 1.08)
+    }
+  }
+  for (let n = 2; n <= 11; n++) part(0, 10.22, n, 26, 0.01, 0.018, dark)
+  for (const z of [1.6, 2.9, 8.85]) part(0, 10.231, z, 26, 0.015, 0.045, 0xffe4b4, 0.87)
+  for (const z of [3.05, 10.1]) part(0, 14.38, z, 26, 0.29, 0.2, metal)
+  part(0, 14.6, 6.55, 26, 0.18, 7.4, dark)
+  part(0, 14.255, 3.14, 26, 0.035, 0.095, ice, 0.91)
+  part(0, 14.18, 6.7, 26, 0.06, 0.12, 0xffc68a, 1.19)
+  part(0, 13.36, 4.58, 5.5, 0.92, 0.18, 0x0b1b25)
+  for (const x of [-2.45, 2.45]) part(x, 14.05, 4.58, 0.06, 0.59, 0.06, metal)
+  const railPlate = new T.Mesh(
+    new T.PlaneGeometry(5.35, 0.82),
+    new T.MeshBasicMaterial({
+      map: sign(
+        '03   /   NIGHT EXPRESS',
+        6.52,
+        '#ffcc74',
+        '#081a29',
+        'BACKEND  ROW     •     QUERY  LAB     •     SOUTH  CAUSEWAY',
+      ),
+    }),
+  )
+  railPlate.position.set(0, 13.36, railZ + 4.68)
+  scene.add(railPlate)
+  const paddles = new T.Group()
+  scene.add(paddles)
+  for (let i = -5; i <= 5; i++) {
+    const x = i * 1.62 + 0.09
+    part(x, 10.35, 5.55, 0.5, 0.26, 1.37, dark)
+    part(x, 10.79, 5.55, 0.41, 0.91, 1.26, 0xa4b4c6)
+    part(x, 11.23, 5.55, 0.45, 0.15, 1.3, dark)
+    part(x, 11.322, 5.93, 0.27, 0.041, 0.27, 0x82dcfc, 0.54)
+    part(x, 11.346, 5.93, 0.22, 0.014, 0.22, 0x0b4255, 0.66)
+    for (let k = -1; k <= 1; k++)
+      part(x, 11.355, 5.93 + k * 0.042, 0.12 - k * 0.023, 0.012, 0.015, 0x63fdef, 0.92)
+    for (let k = 0; k < 4; k++) part(x, 10.415 + k * 0.056, 6.185, 0.27, 0.023, 0.05, 0x13222b)
+    part(x, 10.49, 5.55, 0.425, 0.024, 1.282, 0x6ddfea, 0.26)
+    part(x, 11.152, 5.55, 0.433, 0.04, 1.306, 0xfcca7a, 0.75)
+    part(x, 10.89, 6.195, 0.29, 0.49, 0.05, 0x081622)
+    for (const s of [-1, 1]) {
+      part(x + s * 0.064, 10.94, 6.23, 0.05, 0.171, 0.02, 0x4ce9ab, 1, s * 0.73)
+      part(x + s * 0.2, 10.78, 6.172, 0.03, 0.9, 0.06, 0x50c6ff, 0.53)
+    }
+    if (i === 5) continue
+    const g = new T.Group(),
+      gate = new Batch()
+    gate.box(0.565, 0, 0, 1.13, 0.48, 0.048, 0x255b68)
+    gate.box(0.565, 0.22, 0, 1.13, 0.045, 0.054, 0x65f9ce, 0.92)
+    for (let j = 1; j < 13; j++) gate.box(0.082 * j, -0.045, 0.029, 0.023, 0.27, 0.031, 0x75deec, 0.36)
+    gate.finish(g, detail)
+    paddles.add(g)
+    g.position.set(x + 0.215, 10.93, railZ + 5.54)
+  }
+  deck.finish(scene, detail)
+
   // One draw for backlit vapour along the grates. Local coordinates and a
   // camera-facing quad keep the plumes anchored when the player turns.
   b.frame()
@@ -913,11 +1021,21 @@ export async function nightlife(
   shafts.layers.disable(reflectionLayer)
   mist.layers.disable(reflectionLayer)
   rain.layers.disable(reflectionLayer)
-  function night(t: number, level: string, holder: number, elevation: number, submerged: boolean) {
+  function night(
+    t: number,
+    level: string,
+    holder: number,
+    elevation: number,
+    submerged: boolean,
+    express?: number,
+  ) {
     full = level === 'ultra'
-    optics.tick(t, level)
+    optics.tick(t, level, submerged)
     rainMat.uniforms.time.value = clock.value = t
-    rail.position.x = carriageX(t)
+    const trainView = express === undefined ? undefined : departure(express)
+    rail.position.x = trainView?.x ?? carriageX(t)
+    paddles.visible = !!trainView
+    if (trainView) for (const flap of paddles.children) flap.rotation.y = trainView.open * half
     boards.forEach((q, i) =>
       q.material.color.copy(original[i]).multiplyScalar(i === holder ? 2.5 + Math.sin(t * 6) : 1),
     )

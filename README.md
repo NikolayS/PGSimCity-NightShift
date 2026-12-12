@@ -10,6 +10,8 @@ The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a sp
 
 [Open the PostgreSQL lab](https://nikolays.github.io/PGSimCity-NightShift/?lab) to see results and test scripts for every incident, without starting a shift. The tests used small, disposable PostgreSQL clusters. The 50 TiB database, 45,000 orders per second and time limits are part of the simulation.
 
+[**Try the passenger gate in SQL**](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=3&sql). Ten thousand tickets sold. The station is empty. Open the SQL challenge, choose **Starter**, then **Run**. Inspect `TABLE blocked;`. Fix the filter, choose **Test SQL**, then **Open passenger gate** to dispatch the Night Express.
+
 **PG19 Study** opens by default. The four missions contain 16 requests in total. Each request takes you through one database incident. Any incident can be played on Easy, Medium or Hard. Select [Choose mission](https://nikolays.github.io/PGSimCity-NightShift/?missions) while the city loads, open any of the four mission rows on the title screen or press **P → Choose mission** on the street. Pick a mission to start or resume it, or select any of the 16 individual incidents for a separate score out of 200. Playing a single incident keeps your mission checkpoint. Switching mid-incident discards unfinished work after you confirm.
 
 | Mission | What you’ll do |
@@ -50,6 +52,24 @@ Each engine downloads only when you open its window. Type `help` for shortcuts. 
 - After matching a spare and freezing schema changes, choose **Dry run** in Green’s shell. This records the same free rehearsal as the desk button. The conversion still requires your decision.
 - In [The empty train](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=3), run **Original** and compare the two passenger filters in PostgreSQL. If your count matches the incident, the selection carries back to the desk. The sample resets at the next stop.
 - During offline recovery the shell opens first. The local practice database remains separate from the unavailable mission server.
+
+### Solve a request with your own query
+
+Each PG19 incident offers a SQL decision at its first stop. Choose **0:psql**. **Enter** runs SQL, **Shift+Enter** inserts a line break and **Ctrl+Enter** tests your answer. The checker uses your current text or your last query. A failed check costs no points or attempts. The Hard clock runs at a desk. You can also test from the street with **~** and bring your result to the desk. The ordinary buttons remain available.
+
+| Direct challenge | What to return | Effect |
+| --- | --- | --- |
+| [The crossing](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=1&sql) | The matching physical standby’s slot from `spares` | Stage the spare for inspection. You still control the conversion. |
+| [A silent pager](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=2&sql) | Three content wait names from `pg_wait_events` | Wire the pager and unlock the next stop. |
+| [The empty train](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=3&sql) | Admitted order IDs or their count | Open the gates and send the train on its way. |
+| [The night crew](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=4&sql) | Two eligible names in order from `worker_queue` | Dispatch the simulated worker. |
+| [The last swap](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=5&sql) | One rate from `rewrite_windows` within both budgets | Stage that rate for the rewrite simulation. |
+
+**Test SQL** runs one read-only query against fresh data in a separate PostgreSQL 19 worker. It compares results, so different SQL formulations can pass. The train checks five passenger lists including duplicate bans, unknown IDs and every ticket blocked. Returning IDs tests membership, while returning a count tests only the total. The fixtures cannot prove arbitrary queries correct. The pager reads the local PostgreSQL catalog. Other challenge tables contain scenario data. Your scratch tables, edits and transaction state stay in your working session.
+
+[![The Night Express leaving the elevated platform above Backend Row](public/departure.png)](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=3&sql)
+
+At each first-stop report, open **Radio** to ask three crew members about the next task. On the upgrade’s second stop, try different apply rates and check the projected backlog over 60 seconds in **City traffic**.
 
 To check the SQL on local throwaway PostgreSQL 17, 18 and 19 instances, run `bash tools/check-console.sh`. The script checks the replay-pause function with EXPLAIN on a primary. A live result requires a standby.
 
@@ -123,6 +143,8 @@ Read the green street signs at intersections or check the name under the minimap
 
 Walk down a ramp to start swimming. Use **WASD** to steer and **Shift** for a faster stroke. Tap **C** or **Dive** to stay underwater. Press **Space** or **↑** to surface. Hold the dive control and release for a short dive. Move past the shallow ramp before diving. Swim up a ramp under a gold exit sign, or tap **Swim out** or hold **R** to return to your mission.
 
+Follow the dive log’s arrow while submerged to record a free frame, a clean page and a dirty page. A pin can coexist with a clean or dirty page. The log is optional and resets when you start a new run.
+
 The mean waterline tracks occupied frames in PGSimCity’s representative sample. The amber ring marks the position of the model’s clock hand. The waves and rain are visual effects. It does not measure the cache hit ratio. The readout follows the tile beneath you. The simulation shows clean and dirty pages, pins and `usage_count`. Heights, swimming, and block labels are illustrative. Tiles outside the current sample have no page to inspect.
 
 ### Down to storage
@@ -172,7 +194,7 @@ Recovery Lab runs the PGSimCity restore drill, then uses two isolated salvage mo
 
 Every original case starts from a reproducible PGSimCity scenario. The visual world runs a slower copy of the workload for ambient activity. Each terminal samples an isolated model so time spent walking cannot clear the incident. You can compare two readings five model seconds apart and run repeatable trials of a fixed plan. At recovery, the game changes a simulation setting or submits a scenario decision, advances the simulation, and checks the result.
 
-No SQL executes. The examples use PostgreSQL 18 terminology. In particular, the lock scenario models one direct blocker, the memory trial changes the model workload globally while the SQL answer scopes the real setting to a transaction, and the standby gap measures local replay backlog. The route arrows and boost rings are game controls.
+The original mission buttons operate the PGSimCity model. You can experiment separately in the SQL window. The examples use PostgreSQL 18 terminology. In particular, the lock scenario models one direct blocker, the memory trial changes the model workload globally while the SQL answer scopes the real setting to a transaction, and the standby gap measures local replay backlog. The route arrows and boost rings are game controls.
 
 | District | Investigation | PostgreSQL 18 reference |
 | --- | --- | --- |

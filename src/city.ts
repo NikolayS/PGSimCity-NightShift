@@ -209,6 +209,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     preview = false,
     recovery = false,
     inspection?: number,
+    express?: number,
   ) {
     const dt = Math.min(0.1, Math.max(0.001, t - last))
     last = t
@@ -272,6 +273,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
       camera.position.y,
       camera.position.y < bufferPoolSurfaceY(sim.state.buffers) &&
         inPool(camera.position.x, camera.position.z),
+      express,
     )
     // The play loop manages resolution from wall time. Avoid a second,
     // independent preset switch in PGSimCity when running at native refresh.

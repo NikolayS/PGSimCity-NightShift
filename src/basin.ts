@@ -2,7 +2,7 @@ import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { BUFFER_POOL_GATES, CITY } from '../upstream/src/world/layout'
 import { reflectionLayer } from './streetLight'
-import { poolVertex, poolFragment, copingFragment } from './waterShader'
+import { poolVertex, poolFragment, copingFragment, diveVertex, diveFragment } from './waterShader'
 
 import { waveField, waterBudget, Wake } from './ripples'
 
@@ -28,6 +28,28 @@ export function basin(scene: T.Scene, surface: T.Mesh<T.PlaneGeometry, T.ShaderM
   const wake = new Wake()
   const impacts = Array.from({ length: 4 }, () => new T.Vector4(0, 0, -20, 0))
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const shafts = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      blending: T.AdditiveBlending,
+      uniforms: {
+        waves: { value: wave },
+        elapsed: { value: 0 },
+        level: { value: 0 },
+        bed: { value: CITY.buf.baseY },
+      },
+      vertexShader: diveVertex,
+      fragmentShader: diveFragment,
+    }),
+  )
+  shafts.frustumCulled = false
+  shafts.visible = false
+  shafts.renderOrder = 450
+  shafts.name = 'pool.dappled.light'
+  scene.add(shafts)
   let cursor = 0
   const canvas = new T.Vector2()
   const at = (side: string) => BUFFER_POOL_GATES.find((g) => g.side === side)!.at
@@ -160,11 +182,19 @@ export function basin(scene: T.Scene, surface: T.Mesh<T.PlaneGeometry, T.ShaderM
     mirror.dispose()
     plane.dispose()
     capture?.dispose()
+    shafts.removeFromParent()
+    shafts.geometry.dispose()
+    shafts.material.dispose()
     wave.dispose()
     lining.dispose()
   })
   return {
-    tick(t: number, level: string) {
+    tick(t: number, level: string, underwater: boolean) {
+      shafts.visible = underwater && level !== 'low'
+      if (shafts.visible) {
+        shafts.material.uniforms.elapsed.value = reduced.matches ? 0 : t
+        shafts.material.uniforms.level.value = surface.position.y
+      }
       time = t
       preset = level
       u.uLevel.value = surface.position.y

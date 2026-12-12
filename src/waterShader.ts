@@ -283,3 +283,35 @@ void main(){
  #include <colorspace_fragment>
 }
 `
+
+// Integrate a few samples of the existing wave field along the sight line.
+// Sunken tile edges stay visible between the narrow shafts of light.
+export const diveVertex = `
+ varying vec3 ray;
+ void main(){
+   vec4 p=inverse(projectionMatrix)*vec4(position.xy,1.,1.);
+   ray=p.xyz*mat3(viewMatrix);
+   gl_Position=vec4(position.xy,0.,1.);
+ }
+`
+export const diveFragment = `
+ varying vec3 ray;
+ uniform sampler2D waves;
+ uniform float level, bed, elapsed;
+ void main(){
+   vec3 dir=normalize(ray);
+   float sum=0.;
+   for(int i=0;i<6;i++){
+     float r=0.65+float(i)*1.1;
+     vec3 p=cameraPosition+dir*r;
+     float depth=level-p.y;
+     float water=smoothstep(.0,.25,depth)*smoothstep(0.,.23,p.y-bed);
+     vec2 uv=(p.xz+vec2(.57,.19)*depth)*.029 + vec2(.004,-.002)*elapsed;
+     vec2 n=texture2D(waves,uv).rg;
+     float shaft=smoothstep(.58,.81,n.x*.78+n.y*.22);
+     sum+=water*shaft*(1.-r*.103);
+   }
+   gl_FragColor=vec4(vec3(.022,.40,.44),min(.185,sum*.061));
+   #include <colorspace_fragment>
+ }
+`

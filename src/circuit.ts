@@ -1,3 +1,4 @@
+import { contentMask } from './scanner'
 import type { Attempt } from './attempt'
 import { Shift } from './shift'
 import { waits } from './operations'
@@ -167,8 +168,10 @@ export function circuit(attempt: Attempt): Circuit {
             'Wait events',
             'Pager',
             s.coverage + ' samples',
-            s.unrelated + ' outside the content lock group.',
-            'slow',
+            s.flags === contentMask
+              ? 'Content waits isolated. Connect the repaired pager.'
+              : s.unrelated + ' outside the content lock group.',
+            s.flags === contentMask ? 'ready' : 'slow',
           )
     if (i === 2)
       return b
@@ -182,9 +185,11 @@ export function circuit(attempt: Attempt): Circuit {
         : line(
             'Tickets',
             'Gate',
-            '0 admitted',
-            'Trace the exclusion list through SQL three-valued logic.',
-            'wait',
+            s.choice === 2 ? '9,999 eligible' : '0 admitted',
+            s.choice === 2
+              ? 'Preview only. One known ban remains. Release the gate when ready.'
+              : 'Trace the exclusion list through SQL three-valued logic.',
+            s.choice === 2 ? 'ready' : 'wait',
           )
     if (i === 3)
       return b

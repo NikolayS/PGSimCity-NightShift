@@ -1,5 +1,6 @@
 import type { Attempt } from './attempt'
 import { Shift } from './shift'
+import { puzzle } from './challenge'
 import { waits } from './operations'
 import { backendPid } from '../upstream/src/world/layout'
 
@@ -441,6 +442,7 @@ export function workstation(a: Attempt) {
     host,
     shellHost,
     gate: r instanceof Shift ? 17 : r.study.gate,
+    puzzle: !(r instanceof Shift) && r.pg19 && !second && !r.recovered ? puzzle(r.study, i) : undefined,
     cleanGate: a.key === 'pg19' && i === 2 && second,
     version,
     offline,

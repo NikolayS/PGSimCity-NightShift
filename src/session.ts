@@ -50,6 +50,9 @@ export class LocalRuntime {
     }
     this.banner = result.banner
   }
+  verify(line: string, verify: NonNullable<Workstation['puzzle']>) {
+    return this.request({ line, expanded: false, verify }, 12000)
+  }
   execute(line: string, expanded: boolean) {
     return this.request({ line, expanded }, 10000)
   }

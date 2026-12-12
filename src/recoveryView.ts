@@ -113,7 +113,7 @@ function surgery(r: Recovery) {
 }
 export function recoveryView(r: Recovery, guided = r.pg19 && r.index === 0) {
   const body = r.pg19
-    ? studyView(r.study, r.index, r.phase)
+    ? studyView(r.study, r.index, r.phase, guided)
     : r.rush
       ? rushView(r)
       : r.index === 0

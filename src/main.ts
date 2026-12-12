@@ -4,13 +4,15 @@ import { readMarker, souvenir } from './contestUI'
 import { gardenStart } from './navigation'
 import { circuit, type Flow } from './circuit'
 import { streetAim, Trip } from './streetInput'
+import { departure as expressState, railZ } from './rail'
 import { stationLayout, stationLens, signalColor } from './stationView'
 import { instrument } from './telemetry'
+import { acceptQuery } from './commitQuery'
 import { mountWorkstation, mux, muxKey, openStreetLab } from './workstation'
 import { station, crewNote } from './radio/player'
 import type { Reaction } from './radio'
 import { footing, type Surface } from './footing'
-import { Swim, inPool, inBasin, poolReading, poolStart } from './pool'
+import { Swim, DiveLog, inPool, inBasin, poolReading, poolStart } from './pool'
 import { streetAt } from './streets'
 import type { Loader } from './boot'
 import { brief as agentBrief } from './consult'
@@ -35,7 +37,17 @@ import './briefing.css'
 import { Vector3, MathUtils } from 'three'
 import { fieldDisplay } from './surgeView'
 import { chapters } from './study'
-import { storageReading, ServiceLift, inStair, dockAt, topDock, shaft, rise, bottom } from './descent'
+import {
+  lowerDock,
+  storageReading,
+  ServiceLift,
+  inStair,
+  dockAt,
+  topDock,
+  shaft,
+  rise,
+  bottom,
+} from './descent'
 import { Climb } from './climb'
 import { graphics } from './performance'
 import { buildCity } from './city'
@@ -56,6 +68,7 @@ import {
   wakeAudio,
   hearCity,
   quietCity,
+  departTrain,
   loadCityAudio,
   voice,
   stopVoice,
@@ -91,6 +104,7 @@ const map = (el('map').firstElementChild as HTMLCanvasElement).getContext('2d')!
 const search = new URLSearchParams(location.search)
 const visitPool = search.has('pool')
 const visitGarden = search.has('graveyard') && !visitPool
+const sqlEntry = () => search.has('sql') && !visitPool && !visitGarden && pg19 && shift.single
 let gardenStop = -1
 const destinationId = () => (gardenStop < 0 ? shift.targetId : gardenStart + gardenStop)
 const destination = () => (gardenStop < 0 ? shift.target : stops[gardenStop])
@@ -432,6 +446,12 @@ function resetInput() {
 let trafficState: Flow = 'flow'
 let stationView: { site: number; flow: Flow; light: number } | undefined
 let lastRender = 0
+let platform: { start: number; stop?: () => void; label: HTMLElement } | undefined
+function showPlatform() {
+  platform?.stop?.()
+  platform = { start: now, stop: reduced ? undefined : departTrain(), label: el('departureStatus') }
+  document.body.dataset.departure = 'true'
+}
 function inspectStation() {
   if (film || !['terminal', 'notes', 'failed'].includes(mode)) return
   // A handoff already points to the next stop. Keep the view on the
@@ -463,6 +483,11 @@ function setMode(next: string) {
   if (mux.open) mux.close()
   display?.reset()
   const old = mode
+  if (platform) {
+    platform.stop?.()
+    platform = undefined
+    delete document.body.dataset.departure
+  }
   if (stationView && !['terminal', 'notes', 'failed'].includes(next)) {
     const station = city.stations[stationView.site]
     if (!station.resolved) station.clearSignal()
@@ -473,7 +498,7 @@ function setMode(next: string) {
   if (next !== old) {
     clockStart = undefined
     radioStation.off()
-    if (old === 'terminal' || old === 'failed') stopVoice()
+    if (old === 'terminal' || old === 'failed' || old === 'notes') stopVoice()
   }
   mode = document.body.dataset.mode = next
   if (next === 'play' || next === 'film') {
@@ -749,7 +774,15 @@ function modal(title: string, label: string, body: string, actions: [string, () 
       view.setAttribute('aria-haspopup', 'dialog')
       view.onclick = () => openTicket('request')
       button.after(view)
-      if (!film && attempt.run === shift) mountWorkstation(attempt, panel)
+      if (!film && attempt.run === shift)
+        mountWorkstation(attempt, panel, (kind) => {
+          if (mode !== 'terminal' || !(shift instanceof Recovery) || attempt.failed) return
+          const before = shift.targetId
+          if (!acceptQuery(shift, kind)) return
+          chime([392, 523, 784])
+          if (shift.phase) firstReport(before === shift.targetId)
+          else recoveryTerminal(shift)
+        })
     }
   }
   if (reply) {
@@ -908,6 +941,7 @@ function help() {
     <p><strong>Click the gold button to walk to your next stop.</strong> Click again to inspect the console and choose an action. You can also click the gold diamond. Click Stop or use the movement keys to take over.</p>
     <p>Each request is a database incident. Choose <strong>Request</strong> on the street or at the console to read it again. <strong>Navigate</strong> shows the route. <strong>Hint</strong> gives you a clue for the current step. Hints cost no points. On Hard, the console timer keeps running while you read the request or a hint.</p>
     <p>Press <strong>~</strong> in the street or at a station. Try <strong>\\d</strong> in the PostgreSQL 19 WASM lab or <strong>ls</strong> in the virtual shell. Case readings and services are simulated. Ctrl+B then N switches windows. Esc goes back. The Hard timer keeps running at a station.</p>
+    <p>In PG19 Study you can write your own answer at the first stop of each incident. Open 0:psql. Run queries with Enter and use Shift+Enter for a new line. Choose Test SQL or press Ctrl+Enter. Apply a passing answer at the desk. You can also solve everything with the desk controls.</p>
     <p>Click a spot on the street to walk a short distance. Drag to look around. On touchscreens use the left stick and swipe on the right. Press X or choose Mouse look for continuous turning. Move with WASD. Esc releases the cursor.</p>
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Use pg_createsubscriber on the matching PG18 standby, upgrade the subscriber, then learn what changes on 19 across five incidents. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Choose mission on the title screen or press P during play. Choose one of four missions or practice a single incident for a separate score out of 200. Single incidents leave your mission checkpoint intact.</p>
@@ -916,14 +950,14 @@ function help() {
     <p>Each stop unlocks a Read explainer card with sources. Use E to continue from the first stop. Reading pauses the deadline. Reopen notes under Choose mission or on your final report.</p>
     <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <p>Press H or open the map and choose Visit Patch Graveyard. Follow the gold route and use E at the arch. Solve six mysteries from the PG19 Scary Patch Contest. Ask the crew personal questions and watch for ✦. Press H again to resume your mission route.</p>
-    <p>Swim in the Buffer Pool. Cross the North Causeway from Query Lane and walk down the blue ramp. Tap C to stay underwater or hold it for a short dive. Space brings you up. On touchscreens tap Dive or ↑. Hold R or tap Swim out to rejoin the route. Water level follows the fraction of occupied frames in the simulation’s sample.</p>
+    <p>Swim in the Buffer Pool. Cross the North Causeway from Query Lane and walk down the blue ramp. Tap C to stay underwater or hold it for a short dive. Space brings you up. On touchscreens tap Dive or ↑. Hold R or tap Swim out to rejoin the route. Follow the dive log arrow underwater to find free frames, clean pages and dirty pages. Water level follows occupancy in the simulated sample.</p>
     <p>Storage is 52 m below Query Lane. Walk down the seven flights at the east end or press C at the service lift farther west. For a trip between levels, L switches the gold route between stairs and lift. Hold R to follow it, including boarding the lift.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Drag / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>J</dt><dd>Start or stop a crew radio story. Also available from pause.</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second incident, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
     <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative. Underground, Q shows readings from PGSimCity’s model. The small fleet above the active console follows the mission. Watch it slow, queue or clear as you change the plan. Open City traffic in the console to see the numbers.</p>
     <p>Easy allows unlimited tries without penalty. Medium gives you a guided PG19 opening and limited chances afterward. Hard adds live decisions and a shared countdown across both consoles. The timer stops when you leave the terminal. ◆ marks a decision. A rejected decision costs one chance and 25 points. Both consoles share the incident budget. Hints, previews and optional street exercises are free. The rooftop relay protects one decision.</p>
     <p>At zero chances the incident ends. Retry from its first console with the same evidence and your earlier score. Each incident earns up to 200 points. Mission progress saves when you advance to the next incident.</p>
-    <div class="meta">PGSimCity · ${pg19 ? 'PostgreSQL 19 study' : 'PostgreSQL 18 model'} · No SQL execution</div>`,
+    <div class="meta">PGSimCity · ${pg19 ? 'PostgreSQL 19 study' : 'PostgreSQL 18 model'} · Local SQL lab in WebAssembly</div>`,
     [['Got it', back]],
   )
 }
@@ -964,6 +998,7 @@ function startRun(
   swim.reset()
   Object.assign(player, { ...spawn, floor: 0, height: 0, velocity: 0, stride: 0 })
   player.floor = city.floor(player.x, player.z)
+  diveLog = new DiveLog()
   if (atPool) Object.assign(player, poolStart)
   if (!shift.single) {
     if (restore) load()
@@ -979,6 +1014,7 @@ function startRun(
     url.searchParams.delete(id)
   if (!atPool) url.searchParams.delete('pool')
   if (!atGate) url.searchParams.delete('graveyard')
+  if (!sqlEntry()) url.searchParams.delete('sql')
   // A refresh of an active shift is a direct campaign visit, even on PG19.
   url.searchParams.set(key, '')
   if (mission !== undefined) url.searchParams.set('mission', String(mission + 1))
@@ -1152,6 +1188,7 @@ function firstReport(sameConsole: boolean) {
   setMode('notes')
   const [headline] = notes[campaign][shift.index]
   unlock(campaign, shift.index, true)
+  const express = campaign === 'pg19' && shift.index === 2 && !film
   const next = sameConsole ? () => terminal() : resume
   const label = sameConsole ? 'Continue here' : 'Head to ' + shift.target.area
   modal(
@@ -1162,12 +1199,55 @@ function firstReport(sameConsole: boolean) {
         shift.study.lag +
         ' GiB</strong> of changes to apply. Catch it up before switching writers.</p>'
       : '') +
+      (express
+        ? '<div class="departure"><div><b>03</b><span>Night Express<small id="departureStatus">Gates opening</small></span></div><span>10,000 tickets<br>1 held at gate</span></div>'
+        : '') +
       firstNote(campaign, shift.index) +
       '<div class="meta">Saved to Choose mission' +
       (difficulty === 'hard' ? ' · Clock paused' : '') +
       '</div>',
-    [[label + (mobile ? '' : '  ·  E'), next]],
+    [
+      [label + (mobile ? '' : '  ·  E'), next],
+      ...(express && !reduced ? [['Replay departure', showPlatform] as [string, () => void]] : []),
+    ],
   )
+  if (express) showPlatform()
+  if (!film) handoffRadio()
+}
+// Each colleague has a recorded perspective on the next stop. A player can
+// compare reports without losing the result or interrupting the first read.
+function handoffRadio() {
+  const radio = document.createElement('details')
+  radio.className = 'handoffRadio'
+  radio.innerHTML = '<summary>Ask the next shift</summary><div></div><p aria-live="polite"></p>'
+  const line = radio.querySelector('p')!,
+    options = radio.querySelector('div')!
+  const lead = script[linesFor(0, campaign, shift.index, 1, false)[1]].actor
+  const contacts = [lead, (lead + 3) % cast.length, (lead + 5) % cast.length]
+  for (const actor of contacts) {
+    const b = document.createElement('button')
+    const turn = conversation(actor, campaign, shift.index, 1, met.has(actor), heard).report
+    const clip = script[turn.clip]
+    const [name, job] = cast[actor]
+    b.type = 'button'
+    b.title = job
+    b.textContent = (turn.read ? '↻ ' : '') + name
+    b.onclick = () => {
+      for (const btn of options.querySelectorAll('button'))
+        btn.setAttribute('aria-pressed', String(btn === b))
+      heard.add(turn.clip)
+      b.textContent = '↻ ' + name
+      line.textContent = name + '  /  ' + job + '   “' + clip.text + '”'
+      stopVoice()
+      if (spoken && audible) void voice(turn.clip, true)
+    }
+    options.append(b)
+    radio.querySelector('summary')!.textContent = turn.prompt
+  }
+  radio.ontoggle = () => {
+    if (!radio.open && radio.isConnected) stopVoice()
+  }
+  panel.querySelector('.explainer')!.after(radio)
 }
 function debrief() {
   reply = 'solved'
@@ -1508,7 +1588,7 @@ function showLab(route: Campaign) {
   modal(
     'PostgreSQL lab',
     'Field evidence · 16 incidents',
-    `<p>We ran these small tests on real PostgreSQL clusters. The city simulates the larger workloads. No SQL runs in your browser.</p>
+    `<p>We ran these small tests on real PostgreSQL clusters. The city simulates the larger workloads. For hands-on SQL, open the 0:psql window in a mission. It runs PostgreSQL 19 in your browser.</p>
       <div class="labTabs" role="group" aria-label="Mission results">
         ${keys.map((key) => `<button aria-pressed="${key === route}" data-lab="${key}">${campaigns[key].title}</button>`).join('')}
       </div>
@@ -1609,7 +1689,29 @@ if (!document.fullscreenEnabled) el('full').hidden = true
 el('start').onclick = () => {
   if (visitGarden) startRun(campaign, shift.single ? shift.index : undefined, true, difficulty, false, true)
   else if (visitPool && shift.single) startRun(campaign, shift.index, false, difficulty, true)
-  else if (returning) startRun(campaign)
+  else if (sqlEntry()) {
+    // A shared SQL exercise starts on the last walkable tile of the real
+    // approach. Leaving via Esc returns to the same kiosk on foot.
+    fresh()
+    const approach = toStorage() ? { ...lowerDock, floor: bottom } : player
+    const last = city.nav.route(approach, shift.targetId, 4000, viaLift()).at(-1)
+    if (!last) return
+    const { x, z } = last
+    const floor = last.y ?? city.floor(x, z)
+    if (
+      Math.abs(floor - city.stations[shift.targetId].group.position.y) > 1.39 ||
+      Math.hypot(x - shift.target.x, z - shift.target.z) > 3
+    )
+      return
+    Object.assign(player, { x, z, floor, yaw: Math.atan2(x - shift.target.x, z - shift.target.z) })
+    Object.assign(departure, player)
+    brief = 0
+    mapDirty = true
+    stopVoice()
+    terminal()
+    el('openPsql').click()
+    draw()
+  } else if (returning) startRun(campaign)
   else fresh()
 }
 el('choose').onclick = () => chooseMission()
@@ -1670,7 +1772,7 @@ addEventListener('keydown', (e) => {
     !e.altKey &&
     !e.metaKey &&
     consoleKey &&
-    (!mux.open || !(e.target instanceof HTMLInputElement) || !e.target.value)
+    (!mux.open || !(e.target instanceof HTMLTextAreaElement) || !e.target.value)
   ) {
     e.preventDefault()
     if (e.repeat) return
@@ -1756,7 +1858,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'KeyP' || e.code === 'Escape') {
-    const open = panel.querySelector<HTMLDetailsElement>('.explainer[open]')
+    const open = panel.querySelector<HTMLDetailsElement>('.explainer[open], .handoffRadio[open]')
     if (open && ['missions', 'terminal', 'notes', 'complete'].includes(mode)) {
       open.open = false
       open.querySelector('summary')?.focus()
@@ -2122,6 +2224,7 @@ function simulate(dt: number) {
   if (!swim.wet)
     stride(Math.hypot(ox - p.x, oz - p.z), dt, run || follow || speed > 14, airborne && !p.height)
 }
+let diveLog = new DiveLog()
 let poolExit = -1
 let routeY = NaN,
   routeX = NaN,
@@ -2155,6 +2258,11 @@ function hud() {
     const { title, detail } = poolReading(p.x, p.z, city.sim.state)
     if (pool.children[0].textContent !== title) pool.children[0].textContent = title
     if (pool.children[1].textContent !== detail) pool.children[1].textContent = detail
+    const log = el('diveLog')
+    const entry = diveLog.read(p.x, p.z, p.yaw, swim.submerged, city.sim.state.buffers, now)
+    if (entry.found) chime(diveLog.seen === 7 ? [330, 495, 660] : [330, 440])
+    if (log.children[0].textContent !== entry.title) log.children[0].textContent = entry.title
+    if (log.children[1].textContent !== entry.detail) log.children[1].textContent = entry.detail
   }
   const marker = withinYard(p)
   const distance = Math.hypot(c.x - p.x, c.z - p.z)
@@ -2212,7 +2320,13 @@ function hud() {
   action.hidden = !reachable || wide
   const spares = pg19 && !shift.index && !shift.phase && shift instanceof Recovery && !shift.study.step
   if (spares && el('hud').classList.contains('openingWalk')) {
-    const cue = reachable ? 'Inspect the three spares' : 'Find a spare for PG19'
+    const cue = basin
+      ? 'Optional · Dive to log three frames'
+      : reachable
+        ? '2 / 3   ·   Inspect spares below'
+        : trip.walking || steering
+          ? '1 / 3   ·   Walking to Backend Row…'
+          : '1 / 3   ·   Use the gold Walk button'
     if (el('go').textContent !== cue) el('go').textContent = cue
   }
   const actionId = spares && marker < 0 ? 'spares' : String(marker)
@@ -2441,6 +2555,33 @@ function flightLabels() {
 function draw() {
   if (stationView) {
     const { site, flow, light } = stationView
+    if (platform) {
+      const age = reduced ? 6 : Math.max(0, now - platform.start)
+      const { status } = expressState(age)
+      if (platform.label.textContent !== status) platform.label.textContent = status
+      const side = stationLayout(innerWidth, innerHeight) === 'side'
+      const left = side ? panel.getBoundingClientRect().right : 0
+      const top = side ? innerHeight : Math.max(90, panel.getBoundingClientRect().top)
+      const view = Math.max((5.5 * innerHeight) / top, (6.1 * innerHeight) / (innerWidth - left))
+      cameraPose(
+        2.24,
+        12.27,
+        railZ + 9.7,
+        0.325,
+        -0.115,
+        Math.min(134, (Math.atan2(view * 0.5, 6.1) * 360) / Math.PI),
+      )
+      city.camera.setViewOffset(
+        innerWidth,
+        innerHeight,
+        -left / 2,
+        (innerHeight - top) / 2,
+        innerWidth,
+        innerHeight,
+      )
+      city.render(now, shift.index, site, false, advanced, light, age)
+      return
+    }
     const zone = city.stations[site].group
     const p = player
     const dx = p.x - zone.position.x,
@@ -2567,7 +2708,11 @@ function frame(t: number) {
   }
   // Keep the field station in view without charging the player's movement,
   // rehearsal or adaptive resolution clocks for time spent reading.
-  if (stationView && !document.hidden && stationLayout(innerWidth, innerHeight) !== 'compact') {
+  if (
+    stationView &&
+    !document.hidden &&
+    (platform || stationLayout(innerWidth, innerHeight) !== 'compact')
+  ) {
     if (!lastRender || t - lastRender >= 1000 / 24 - 1) {
       now += lastRender ? Math.min((t - lastRender) / 1000, 0.1) : 0
       lastRender = t
@@ -2682,9 +2827,10 @@ export async function init(loader: Loader) {
     const index = resumeSlot ? resumeSlot.index : shift.single ? shift.index : 0
     const detour = visitGarden ? 'graveyard' : visitPool && shift.single ? 'pool' : undefined
     if (!visitGarden) prepareVoice(linesFor(0, campaign, index, 0, false)[3])
-    welcome(el('welcome'), campaign, index, shift.single, detour)
-    start.children[0].textContent =
-      detour === 'graveyard'
+    welcome(el('welcome'), campaign, index, shift.single, sqlEntry() ? 'sql' : detour)
+    start.children[0].textContent = sqlEntry()
+      ? 'Open SQL challenge'
+      : detour === 'graveyard'
         ? 'Visit graveyard'
         : detour === 'pool'
           ? 'Visit Buffer Pool'

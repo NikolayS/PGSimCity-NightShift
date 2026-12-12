@@ -4,7 +4,7 @@ import { sites } from './shift'
 import type { Campaign } from './dialogue'
 
 export type Topic = 'request' | 'navigate' | 'hint'
-export type Detour = 'pool' | 'graveyard' | undefined
+export type Detour = 'pool' | 'graveyard' | 'sql' | undefined
 
 // The ticket is stable for both stops. The dispatch and next action can change.
 const tickets: Record<Campaign, readonly string[]> = {
@@ -73,7 +73,7 @@ export function welcome(host: HTMLElement, key: Campaign, index: number, single:
   const route = campaigns[key]
   const chapters = route.list.length
   const task = first
-    ? 'Inspect spare servers at the Backend Row console.'
+    ? 'Use the gold Walk button, then inspect spares at Backend Row.'
     : 'Open the console at ' + target + '.'
   const special =
     detour === 'pool'
@@ -81,50 +81,61 @@ export function welcome(host: HTMLElement, key: Campaign, index: number, single:
       : detour === 'graveyard'
         ? 'Enter the Patch Graveyard'
         : null
-  const welcome = special ?? 'Welcome to the DBA help desk'
+  const welcome = detour === 'sql' ? route.list[index].name : (special ?? 'Welcome to the DBA help desk')
   const role =
-    detour === 'pool'
-      ? 'See what’s in memory as you swim through shared buffers.'
-      : detour === 'graveyard'
-        ? 'Investigate six patches in the Scary Patch Contest.'
-        : single
-          ? 'Practice one request in two steps. Your checkpoint stays intact.'
-          : index
-            ? 'Resume your shift at request ' + (index + 1) + ' of ' + chapters + '.'
-            : 'You’re the on-call database admin. Solve ' + chapters + ' requests in order.'
+    detour === 'sql'
+      ? 'Solve with PostgreSQL 19 in your browser. Your shift checkpoint stays intact.'
+      : detour === 'pool'
+        ? 'See what’s in memory as you swim through shared buffers.'
+        : detour === 'graveyard'
+          ? 'Investigate six patches in the Scary Patch Contest.'
+          : single
+            ? 'Practice one request in two steps. Your checkpoint stays intact.'
+            : index
+              ? 'Resume your shift at request ' + (index + 1) + ' of ' + chapters + '.'
+              : 'You’re the on-call database admin. Solve ' + chapters + ' requests in order.'
   const text: Record<Topic, string> =
-    detour === 'pool'
+    detour === 'sql'
       ? {
-          request: 'Swim in from the north ramp. The readout identifies the buffer frame below you.',
+          request: requestText(key, index) + ' Choose Starter to see the data or the broken query.',
           navigate:
-            'Walk under the swimmer sign. ' +
-            (touch ? 'Tap Dive to go under or ↑ to rise.' : 'Tap C to stay underwater or Space to rise.') +
-            ' Choose Swim out for a route back.',
-          hint: 'The waterline follows the share of occupied frames in the sample. Look for clean, dirty and pinned pages.',
+            'Open the challenge, run a query and choose Test SQL. Apply your answer to the incident. Esc takes you back to the desk.',
+          hint: advice(key, index, 0),
         }
-      : detour === 'graveyard'
+      : detour === 'pool'
         ? {
-            request:
-              'Open the register at the arch. Read the evidence at each stone and decide what shipped in PG19.',
+            request: 'Swim in from the north ramp. The readout identifies the buffer frame below you.',
             navigate:
-              'Follow the gold diamond to each marker. Use the gold button to inspect it. Open the map to return to your shift.',
-            hint: 'Compare the proposed change with what actually made it into the release. Check each clue before voting.',
-          }
-        : {
-            request: requestText(key, index) + ' ' + task,
-            navigate:
-              (touch ? 'Tap' : 'Click') +
-              ' the gold walk button to reach ' +
-              target +
-              '. Then choose ' +
-              (first ? 'Inspect spares' : 'Open terminal') +
+              'Walk under the swimmer sign. ' +
               (touch
-                ? '. Move with the stick and swipe to look.'
-                : '. Drag to look around or move with WASD.'),
-            hint: first
-              ? 'Blue takes live orders. Look for its replica, a PG18 physical standby with Blue’s system ID. You can inspect all three safely.'
-              : advice(key, index, 0),
+                ? 'Tap Dive to go under or ↑ to rise.'
+                : 'Tap C to stay underwater or Space to rise.') +
+              ' Choose Swim out for a route back.',
+            hint: 'The waterline follows the share of occupied frames in the sample. Look for clean, dirty and pinned pages.',
           }
+        : detour === 'graveyard'
+          ? {
+              request:
+                'Open the register at the arch. Read the evidence at each stone and decide what shipped in PG19.',
+              navigate:
+                'Follow the gold diamond to each marker. Use the gold button to inspect it. Open the map to return to your shift.',
+              hint: 'Compare the proposed change with what actually made it into the release. Check each clue before voting.',
+            }
+          : {
+              request: requestText(key, index) + ' ' + task,
+              navigate:
+                (touch ? 'Tap' : 'Click') +
+                ' the gold walk button to reach ' +
+                target +
+                '. Then choose ' +
+                (first ? 'Inspect spares' : 'Open terminal') +
+                (touch
+                  ? '. Move with the stick and swipe to look.'
+                  : '. Drag to look around or move with WASD.'),
+              hint: first
+                ? 'Blue takes live orders. Match its PG18 version and system ID on a physical standby. Inspect freely or open 0:psql to try SQL.'
+                : advice(key, index, 0),
+            }
   host.innerHTML = `<h2>${welcome}</h2><div class="deskRole">${role}</div>${deskTabs('welcome', detour ? undefined : index + 1)}<div id="firstTicket" aria-live="polite"></div>`
   tabs(host, (topic) => (host.querySelector('#firstTicket')!.textContent = text[topic]), 'request')
 }

@@ -1,3 +1,4 @@
+import { seedPuzzle, judge } from './judge'
 import { PGlite } from '@electric-sql/pglite'
 import { aligned, expanded } from './consoleCases'
 import { failure, report, type Request } from './lab'
@@ -145,10 +146,12 @@ onmessage = async ({ data }: MessageEvent<Request>) => {
          CREATE TABLE blocked(id bigint);`)
       await db.query('INSERT INTO blocked VALUES ($1)', [data.setup.gate])
       if (!data.setup.cleanGate) await db.exec('INSERT INTO blocked VALUES (NULL)')
+      await seedPuzzle(db, data.setup.puzzle)
       const ver = (await catalog("SELECT current_setting('server_version')")).rows[0][0]
       report({ output: '', code: 0, banner: 'PostgreSQL ' + String(ver).split(' ')[0] + ' · WASM' })
       return
     }
+    if (data.verify) return report(await judge(db, data.verify, data.line))
     if (data.line.startsWith('\\')) return report({ output: await describe(data.line), code: 0 })
     const results = (await db.exec(data.line, {
       rowMode: 'array',

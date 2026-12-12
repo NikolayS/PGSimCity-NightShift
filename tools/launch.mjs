@@ -156,143 +156,242 @@ export async function runSequence({ send, logs, output, url }) {
   )
   const direct = new URL(url).searchParams.has('click')
   await click('start')
-  await until(is('play'))
+  const directSql = new URL(url).searchParams.has('sql')
+  await until(is(directSql ? 'terminal' : 'play'))
   const start = await ev('performance.now()')
-  await snap('street')
-  if (new URL(url).searchParams.has('free')) {
-    assert.ok(
-      await ev('!performance.getEntriesByType("resource").some(r=>/worker.*js|\\.wasm/.test(r.name))'),
-    )
-    const esc = async () => {
-      await key('Escape')
-      await key('Escape', 'keyup')
+  if (!directSql) {
+    await snap('street')
+    const bring = new URL(url).searchParams.has('bringSQL')
+    if (bring) {
+      await key('Backquote')
+      await key('Backquote', 'keyup')
+      await until('mux.open&&mux.dataset.busy==="false"', 700)
+      await click('muxInput')
+      await send('Input.insertText', {
+        text: "select slot from spares where system_id='7D2' and major=18 and physical",
+      })
+      await hit('#mux form button')
+      await until('mux.dataset.busy==="false"')
+      await click('testSql')
+      await until('mux.dataset.busy==="false"', 700)
+      assert.ok(await ev('applySql.hidden && mux.innerText.includes("Verified · Visit")'))
+      await click('muxBack')
     }
-    await key('Backquote')
-    await key('Backquote', 'keyup')
-    await until('mux.open && mux.dataset.busy==="false"', 600)
-    console.log(await ev('mux.innerText.slice(0,530)'))
-    assert.match(await ev('mux.innerText'), /orders_id_seq/)
-    await esc()
-    await until('!mux.open')
-    await esc()
-    await until(is('pause'))
-    await hit('#audioLayers button')
-    await esc()
-    await until(is('play'))
-    await snap('noBloom')
-    await send('Page.bringToFront')
-    await ev(
-      'window.originalLock=world.requestPointerLock;world.requestPointerLock=function(){window.lockCalled=true;return originalLock.call(this).catch(e=>{window.lockDenied=String(e);throw e})}',
-    )
-    await click('mouseLook')
-    await until('!!document.pointerLockElement||!!window.lockDenied', 45)
-    console.log(await ev('[window.lockCalled,window.lockDenied,document.hasFocus(),brief.textContent]'))
-    if (await ev('!!window.lockDenied')) {
-      assert.match(await ev('brief.textContent'), /unavailable/)
-      console.log('Browser refused capture, drag fallback tested')
+    if (new URL(url).searchParams.has('free')) {
+      assert.ok(
+        await ev('!performance.getEntriesByType("resource").some(r=>/worker.*js|\\.wasm/.test(r.name))'),
+      )
+      const esc = async () => {
+        await key('Escape')
+        await key('Escape', 'keyup')
+      }
+      await key('Backquote')
+      await key('Backquote', 'keyup')
+      await until('mux.open && mux.dataset.busy==="false"', 600)
+      console.log(await ev('mux.innerText.slice(0,530)'))
+      assert.match(await ev('mux.innerText'), /orders_id_seq/)
+      await esc()
+      await until('!mux.open')
+      await esc()
+      await until(is('pause'))
+      await hit('#audioLayers button')
+      await esc()
+      await until(is('play'))
+      await snap('noBloom')
+      await send('Page.bringToFront')
+      await ev(
+        'window.originalLock=world.requestPointerLock;world.requestPointerLock=function(){window.lockCalled=true;return originalLock.call(this).catch(e=>{window.lockDenied=String(e);throw e})}',
+      )
+      await click('mouseLook')
+      await until('!!document.pointerLockElement||!!window.lockDenied', 45)
+      console.log(await ev('[window.lockCalled,window.lockDenied,document.hasFocus(),brief.textContent]'))
+      if (await ev('!!window.lockDenied')) {
+        assert.match(await ev('brief.textContent'), /unavailable/)
+        console.log('Browser refused capture, drag fallback tested')
+        return
+      }
+      await snap('locked')
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key: 'Escape',
+        code: 'Escape',
+        windowsVirtualKeyCode: 27,
+      })
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key: 'Escape',
+        code: 'Escape',
+        windowsVirtualKeyCode: 27,
+      })
+      await until('!document.pointerLockElement')
+      assert.ok(await ev(is('play')))
+      console.log('Street console, Escape, bloom and pointer lock passed')
       return
     }
-    await snap('locked')
-    await send('Input.dispatchKeyEvent', {
-      type: 'keyDown',
-      key: 'Escape',
-      code: 'Escape',
-      windowsVirtualKeyCode: 27,
-    })
-    await send('Input.dispatchKeyEvent', {
-      type: 'keyUp',
-      key: 'Escape',
-      code: 'Escape',
-      windowsVirtualKeyCode: 27,
-    })
-    await until('!document.pointerLockElement')
-    assert.ok(await ev(is('play')))
-    console.log('Street console, Escape, bloom and pointer lock passed')
-    return
-  }
-  if (new URL(url).searchParams.has('roam')) {
-    const mouse = (type, x, y) =>
-      send('Input.dispatchMouseEvent', {
-        type,
-        x,
-        y,
-        button: 'left',
-        buttons: type === 'mouseReleased' ? 0 : 1,
-        clickCount: 1,
-      })
-    const [w, h] = await ev('[innerWidth,innerHeight]')
-    const press = async (x, y) => {
-      await mouse('mousePressed', x * w, y * h)
-      await mouse('mouseReleased', x * w, y * h)
+    if (new URL(url).searchParams.has('roam')) {
+      const mouse = (type, x, y) =>
+        send('Input.dispatchMouseEvent', {
+          type,
+          x,
+          y,
+          button: 'left',
+          buttons: type === 'mouseReleased' ? 0 : 1,
+          clickCount: 1,
+        })
+      const [w, h] = await ev('[innerWidth,innerHeight]')
+      const press = async (x, y) => {
+        await mouse('mousePressed', x * w, y * h)
+        await mouse('mouseReleased', x * w, y * h)
+        await sleep(160)
+      }
+      const escape = async () => {
+        await key('Escape')
+        await key('Escape', 'keyup')
+        await until(is('play'))
+      }
+      await press(0.68, 0.65)
+      await until(is('dialogue'))
+      assert.match(await ev('panel.innerText'), /Mara/i)
+      await escape()
+      const marker = () => ev('beacon.style.left')
+      const left = await marker()
+      await mouse('mousePressed', 0.23 * w, 0.47 * h)
+      await mouse('mouseMoved', 0.23 * w + 75, 0.47 * h)
+      await mouse('mouseReleased', 0.23 * w + 75, 0.47 * h)
       await sleep(160)
+      assert.notEqual(await marker(), left)
+      assert.ok(await ev('walkPoint.hidden&&!guide.classList.contains("walking")'))
+      await snap('drag')
+      await press(0.28, 0.8)
+      assert.ok(await ev('!walkPoint.hidden'))
+      await click('guide')
+      assert.ok(await ev('walkPoint.hidden&&!guide.classList.contains("walking")'))
+      await click('guide')
+      assert.ok(await ev('guide.classList.contains("walking")'))
+      await key('KeyW')
+      await key('KeyW', 'keyup')
+      await sleep(80)
+      assert.ok(await ev('!guide.classList.contains("walking")'))
+      await click('beacon')
+      await until('!document.querySelector("#use").hidden')
+      await snap('arrived')
+      await press(0.5, 0.5)
+      await until(is('terminal'))
+      await escape()
+      await click('pause')
+      await hit('#panel .primary')
+      await until(is('play'))
+      assert.equal(await ev('window.lockRequests'), 0)
+      assert.ok(await ev('!document.pointerLockElement'))
+      err()
+      console.log(
+        'Crew, drag, street walking, cancellation, beacon, kiosk and resume passed without mouse lock',
+      )
+      return
     }
-    const escape = async () => {
-      await key('Escape')
-      await key('Escape', 'keyup')
+    if (direct) {
+      assert.match(await ev('guide.innerText'), /walk to/i)
+      await click('guide')
+    } else if (finger) {
+      const p = await ev(
+        '(()=>{const r=guide.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()',
+      )
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] })
+    } else await key('KeyR')
+    await until(
+      '!document.querySelector("#use").hidden',
+      new URL(url).searchParams.has('mission') ? 850 : 180,
+    )
+    if (!direct) {
+      if (finger) await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      else await key('KeyR', 'keyup')
+    }
+    await snap('near')
+    await click('use')
+    await until(is('terminal'))
+    console.log('First decision ms', Math.round((await ev('performance.now()')) - start))
+    await shot('decision')
+    if (bring) {
+      await click('openPsql')
+      assert.ok(await ev('!applySql.hidden'))
+      await click('starter')
+      assert.ok(await ev('applySql.hidden'))
+      await ev(
+        'muxInput.value="SELECT slot FROM spares WHERE major=18 AND physical AND system_id=\'7D2\'"; muxInput.dispatchEvent(new Event("input"))',
+      )
+      await click('testSql')
+      await until('!applySql.hidden')
+      await click('applySql')
+      assert.equal(await ev('document.body.dataset.inspect'), 'ready')
+      console.log('Street result carried to the desk, invalidated by edits and re-verified')
+      return
+    }
+  } else {
+    assert.ok(await ev('mux.open'))
+  }
+  if (new URL(url).searchParams.has('sqlplay')) {
+    const mission = +(new URL(url).searchParams.get('mission') || 1)
+    if (!directSql) await click('openPsql')
+    const idle = async () => until('mux.dataset.busy==="false"', 700)
+    const enter = async (sql) => {
+      await ev('muxInput.value="";muxInput.dispatchEvent(new Event("input"))')
+      await click('muxInput')
+      await send('Input.insertText', { text: sql })
+      await hit('#testSql')
+      await idle()
+      console.log(await ev("mux.querySelector('.muxLog>div:last-child')?.innerText.slice(-280)"))
+    }
+    await idle()
+    await click('starter')
+    await snap('example')
+    await click('testSql')
+    await idle()
+    assert.ok(await ev('applySql.hidden && mux.innerText.includes("× ")'))
+    await snap('retry')
+    if (mission === 3) {
+      await enter('SELECT 9999')
+      assert.match(await ev('mux.innerText'), /Multiple bans/)
+      assert.ok(await ev('applySql.hidden'))
+    }
+    await enter(
+      [
+        "SELECT slot FROM spares WHERE physical AND major=18 AND system_id = '7D2';",
+        "SELECT name FROM pg_wait_events WHERE type='Buffer' AND name <> 'BufferCleanup';",
+        'SELECT o.id FROM orders AS o\nWHERE NOT EXISTS (\n  SELECT FROM blocked AS b WHERE b.id = o.id\n);',
+        'SELECT relname FROM worker_queue WHERE do_vacuum OR do_analyze ORDER BY score DESC LIMIT 2',
+        'SELECT rate FROM rewrite_windows WHERE rate*seconds<=104000000 AND rate*seconds*512<=30::bigint*1024*1024*1024',
+      ][mission - 1],
+    )
+    assert.ok(await ev('!applySql.hidden'))
+    await snap('solved')
+    await click('applySql')
+    await until(is(mission === 1 || mission === 5 ? 'terminal' : 'notes'))
+    await shot('applied')
+    if (mission === 3) {
+      await sleep(1500)
+      await snap('boarding')
+      await sleep(2250)
+      await snap('departure')
+      await sleep(2400)
+      await snap('clear')
+      await until('departureStatus.textContent==="Departed"')
+      await hit('.handoffRadio summary')
+      await hit('.handoffRadio button')
+      const response = await ev("panel.querySelector('.handoffRadio p').textContent")
+      await hit('.handoffRadio button:nth-child(2)')
+      assert.notEqual(await ev("panel.querySelector('.handoffRadio p').textContent"), response)
+      await snap('handoff')
+      await hit('.handoffRadio summary')
+      await hit('#panel .secondary')
+      await until('departureStatus.textContent==="Gates opening"')
+      await hit('#panel .primary')
       await until(is('play'))
     }
-    await press(0.68, 0.65)
-    await until(is('dialogue'))
-    assert.match(await ev('panel.innerText'), /Mara/i)
-    await escape()
-    const marker = () => ev('beacon.style.left')
-    const left = await marker()
-    await mouse('mousePressed', 0.23 * w, 0.47 * h)
-    await mouse('mouseMoved', 0.23 * w + 75, 0.47 * h)
-    await mouse('mouseReleased', 0.23 * w + 75, 0.47 * h)
-    await sleep(160)
-    assert.notEqual(await marker(), left)
-    assert.ok(await ev('walkPoint.hidden&&!guide.classList.contains("walking")'))
-    await snap('drag')
-    await press(0.28, 0.8)
-    assert.ok(await ev('!walkPoint.hidden'))
-    await click('guide')
-    assert.ok(await ev('walkPoint.hidden&&!guide.classList.contains("walking")'))
-    await click('guide')
-    assert.ok(await ev('guide.classList.contains("walking")'))
-    await key('KeyW')
-    await key('KeyW', 'keyup')
-    await sleep(80)
-    assert.ok(await ev('!guide.classList.contains("walking")'))
-    await click('beacon')
-    await until('!document.querySelector("#use").hidden')
-    await snap('arrived')
-    await press(0.5, 0.5)
-    await until(is('terminal'))
-    await escape()
-    await click('pause')
-    await hit('#panel .primary')
-    await until(is('play'))
-    assert.equal(await ev('window.lockRequests'), 0)
-    assert.ok(await ev('!document.pointerLockElement'))
     err()
-    console.log(
-      'Crew, drag, street walking, cancellation, beacon, kiosk and resume passed without mouse lock',
-    )
+    assert.ok(!logs.some((l) => /EXCEPTION|\[error\]/i.test(l)))
+    console.log('Player SQL verified and applied', mission)
     return
   }
-  if (direct) {
-    assert.match(await ev('guide.innerText'), /walk to/i)
-    await click('guide')
-  } else if (finger) {
-    const p = await ev(
-      '(()=>{const r=guide.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()',
-    )
-    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] })
-  } else await key('KeyR')
-  await until(
-    '!document.querySelector("#use").hidden',
-    new URL(url).searchParams.has('mission') ? 850 : 180,
-  )
-  if (!direct) {
-    if (finger) await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    else await key('KeyR', 'keyup')
-  }
-  await snap('near')
-  await click('use')
-  await until(is('terminal'))
-  console.log('First decision ms', Math.round((await ev('performance.now()')) - start))
-  await shot('decision')
   if (new URL(url).searchParams.has('mux')) {
     const idle = async () => {
       await until('mux.dataset.busy==="false"', 700)

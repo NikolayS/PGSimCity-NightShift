@@ -158,5 +158,30 @@ export function locationAudio(ctx: AudioContext, out: GainNode) {
     src.connect(filter).connect(gain).connect(out)
     src.start(t, start + 0.2 + Math.random() * (span - length * rate - 0.4), length * rate)
   }
-  return { update, quiet, splash }
+  function express() {
+    if (!bank) return
+    const train = ctx.createBufferSource(),
+      gain = ctx.createGain()
+    const t = ctx.currentTime + 1.54
+    const [start, duration] = cues.carriages
+    train.buffer = bank
+    train.playbackRate.setValueAtTime(0.79, t)
+    train.playbackRate.linearRampToValueAtTime(1.15, t + duration)
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(0.65, t + 1.48)
+    gain.gain.linearRampToValueAtTime(0, t + duration - 0.06)
+    train.connect(gain).connect(out)
+    train.onended = () => {
+      train.disconnect()
+      gain.disconnect()
+    }
+    train.start(t, start, duration)
+    return () => {
+      if (gain.gain.cancelAndHoldAtTime) gain.gain.cancelAndHoldAtTime(ctx.currentTime)
+      else gain.gain.cancelScheduledValues(ctx.currentTime)
+      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.035)
+      train.stop(ctx.currentTime + 0.2)
+    }
+  }
+  return { update, quiet, splash, express }
 }

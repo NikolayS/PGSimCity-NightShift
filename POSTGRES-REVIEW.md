@@ -4,6 +4,15 @@ Reviewed 12 December 2026 across four missions, 16 incidents, 32 stops, all thre
 
 This was an AI-assisted editorial and engineering review. Independent passes covered PostgreSQL 19, operations, recovery, grading, voice scripts and consistency between the game and experimental evidence. Claude Code Fable reviewed dialogue and explainers. Gemini 4 Neon reviewed the explainers. Disagreements were checked against the released implementation and test results. This is not an endorsement by the PostgreSQL project.
 
+## Browser SQL challenges
+
+The five SQL decisions were added after the editorial review above. [Automated checks](tests/challenge.test.mjs) run the checker against PGlite in WebAssembly. The [browser test](tools/launch.mjs) exercises typing, errors, applying answers and the passenger gate. Select a single PG19 incident with `?pg19&mission=3&sql&sqlplay` for that test. The public shortcut omits `sqlplay`.
+
+- `pg_wait_events` reads the local PG19 catalog. The membership check is specific to this version. It says nothing about whether a particular backend is waiting.
+- `spares` contains abbreviated IDs. `worker_queue` holds supplied eligibility flags and scores. `rewrite_windows` uses scenario rates and byte budgets. These tables describe the exercise. They do not sample an external database or predict a production maintenance window.
+- In the passenger exercise, the single-column result is either the exact set of admitted IDs with no duplicates or a count. Only the first form checks identity. A query can satisfy a finite collection of examples and still be wrong for another database.
+- The [checker](src/judge.ts) executes the submitted query against a fresh session. The [decision handler](src/commitQuery.ts) applies a verified choice to the simulation at the current first stop. SQL never runs against Blue, Green or the player’s machines outside the browser.
+
 ## Scary Patch Contest
 
 The separate graveyard review covers [six markers](src/contest.ts) and [12 additional voiced lines](src/whispers.ts). Robert’s [August shortlist](https://www.postgresql.org/message-id/CA%2BTgmob9NY6m0YNFTQ4nFH2d0iC9SQRruDYxfndGKKzh8OC80w%40mail.gmail.com) raised questions for discussion. The game’s quiz, fictional crew and lights are narrative devices. The release outcomes come from the PostgreSQL 19.0 source tree and release documentation.

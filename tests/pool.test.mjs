@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CITY, bufferPoolBottomY, bufferPoolSurfaceY } from '../upstream/src/world/layout'
-import { Swim, inBasin, inPool, gates, poolReading, swimExit } from '../src/pool'
+import { Swim, DiveLog, inBasin, inPool, gates, poolReading, swimExit } from '../src/pool'
 const sample = { usedCount: 80, sampleFrames: 256 }
 const level = bufferPoolSurfaceY(sample)
 const { halfSpan, baseY } = CITY.buf
@@ -109,4 +109,28 @@ test('shallow water uses a lower diving posture and reports depth', () => {
   advance(s, p, 2, water, false, true)
   assert.equal(s.depth, 0)
   assert.equal(s.submerged, false)
+})
+
+test('the dive log uses live states, steers toward active rows and only logs on a dive', () => {
+  const log = new DiveLog()
+  const b = {
+    ...sample,
+    valid: new Uint8Array(256),
+    dirty: new Uint8Array(256),
+    pinned: new Uint8Array(256),
+  }
+  const z = -9.5 * CITY.buf.pitch,
+    x = 0.5 * CITY.buf.pitch
+  const id = 6 * 32 + 16
+  assert.match(log.read(x, 0, 0, false, b, 0).detail, /↑/)
+  assert.match(log.read(x, 0, Math.PI, false, b, 0).detail, /↓/)
+  assert.equal(log.read(x, z, 0, false, b, 1).found, false)
+  assert.equal(log.read(x, z, 0, true, b, 2).found, true)
+  assert.equal(log.read(x, z, 0, true, b, 3).found, false)
+  b.valid[id] = b.pinned[id] = 1
+  assert.equal(log.read(x, z, 0, true, b, 4).found, true)
+  assert.match(log.read(x, z, 0, true, b, 7).detail, /Pinned/)
+  b.dirty[id] = 1
+  assert.match(log.read(x, z, 0, true, b, 8).title, /complete/)
+  assert.equal(log.seen, 7)
 })

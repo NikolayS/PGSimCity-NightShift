@@ -94,7 +94,7 @@
   opacity: 0.59;
 }
 #mux {
-  width: min(760px, 96vw);
+  width: min(930px, 96vw);
   max-height: 94dvh;
   overflow: auto;
   padding: 0;
@@ -182,7 +182,7 @@
   box-shadow: inset 3px 0 var(--phosphor);
   background: #0a1e2a;
 }
-#mux form input {
+#mux form textarea {
   min-width: 0;
   flex: 1;
   border: 0;
@@ -194,7 +194,7 @@
   caret-color: var(--phosphor);
   user-select: text;
 }
-#mux form input::placeholder {
+#mux form textarea::placeholder {
   color: #94abbd;
 }
 #mux form button {
@@ -291,7 +291,7 @@
     padding: 6px 7px;
     gap: 6px;
   }
-  #mux form input {
+  #mux form textarea {
     font-size: 16px;
   }
   #muxBack,
@@ -499,4 +499,179 @@ body[data-mode='play'] .settings #mouseLook[aria-pressed='true'] {
 }
 #mux .muxLog pre {
   scrollbar-color: #4d817a #051420;
+}
+
+#mux form textarea {
+  resize: none;
+  max-height: 120px;
+  overflow: auto;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+#mux .sqlTask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 12px 18px 2px;
+  padding: 10px 12px;
+  border-left: 3px solid #edb35d;
+  background: linear-gradient(90deg, #25251f, #121f26);
+  font:
+    500 16px/1.28 Barlow,
+    sans-serif;
+  color: #deebf1;
+}
+#mux .sqlTask b {
+  display: block;
+  color: #ffd083;
+  margin-bottom: 3px;
+  font: 500 12px/1.2 var(--mono);
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+#mux .sqlTools {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+}
+#mux .sqlTools button {
+  background: #172a34;
+  color: #bce7ff;
+  font-weight: 700;
+  font-size: 15px;
+  border: 1px solid #3c606d;
+  padding: 9px 11px;
+  border-radius: 3px;
+}
+#mux .sqlTools #testSql {
+  background: #ffca70;
+  border-color: #ffca70;
+  color: #182430;
+}
+#mux .sqlTools #applySql {
+  color: #123226;
+  background: var(--phosphor);
+  border-color: var(--phosphor);
+}
+#mux .sqlTask.solved {
+  border-color: var(--phosphor);
+  background: #10332a;
+}
+#mux .sqlTask.solved b {
+  color: var(--phosphor);
+}
+#mux .sqlTools button:hover {
+  filter: brightness(1.23);
+}
+#mux .sqlTools button:disabled {
+  opacity: 0.58;
+  cursor: progress;
+}
+#mux .sqlTask[hidden],
+#mux .sqlTools button[hidden] {
+  display: none;
+}
+#mux:has(.sqlTask:not([hidden])) .muxLog {
+  height: clamp(125px, calc(84dvh - 376px), 437px);
+}
+#panel .withTask #muxPeek i {
+  color: #ffcb6f;
+}
+body #panel[data-fit='snug'] .withTask #openPsql {
+  background: #2b594d;
+}
+body #panel[data-fit='snug'] .withTask #openPsql::after {
+  content: ' · Solve';
+  font-size: 11px;
+  white-space: nowrap;
+  color: #ffcb6f;
+}
+@media (max-width: 660px) {
+  #mux .sqlTask {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 7px;
+    padding: 8px;
+    margin: 8px 10px;
+    font-size: 15px;
+  }
+  #mux .sqlTools button {
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+  #mux .sqlTools button:last-child,
+  #mux .sqlTools #testSql {
+    margin-left: auto;
+  }
+  #mux .muxHeader {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  #mux:has(.sqlTask:not([hidden])) .muxLog {
+    height: clamp(114px, calc(85dvh - 465px), 248px);
+  }
+  #mux form:has(textarea:focus) {
+    flex-wrap: wrap;
+  }
+  #mux form:has(textarea:focus) label {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  #mux .sqlTask {
+    margin: 5px 9px;
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  #mux .sqlTask b {
+    display: none;
+  }
+  #mux .muxNote {
+    font-size: 14px;
+    padding-block: 5px;
+  }
+}
+
+@media (max-width: 660px) {
+  #mux:has(.sqlTask:not([hidden])) form label {
+    display: none;
+  }
+  #mux .sqlTools button {
+    min-width: 0;
+  }
+}
+@media (max-width: 660px) and (max-height: 705px) {
+  #mux:has(.sqlTask:not([hidden])) .muxChecks {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    touch-action: pan-x;
+  }
+  #mux .muxChecks button {
+    flex-shrink: 0;
+  }
+  #mux form textarea {
+    max-height: 68px;
+  }
+  #mux .sqlTask {
+    margin-block: 4px;
+    padding: 5px 8px;
+    font-size: 14px;
+  }
+  #mux .sqlTools button {
+    padding: 6px;
+    font-size: 13px;
+  }
+  #mux .muxNote {
+    font-size: 13px;
+    padding-block: 6px;
+  }
+  #mux .muxSession {
+    padding-top: 5px;
+  }
+  #mux .muxBar button,
+  #mux .muxBar b {
+    padding: 6px;
+  }
 }

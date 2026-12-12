@@ -251,3 +251,7 @@ export function hearCity(t: number, eye: Ear, sim: Activity, ride?: Ride, fleet?
   if (!audible || !ambienceOn || trailer || ctx?.state !== 'running') return
   locations?.update(t, eye, sim, ride, fleet)
 }
+export function departTrain() {
+  if (!audible || !ambienceOn || trailer || ctx?.state !== 'running') return
+  return locations?.express()
+}

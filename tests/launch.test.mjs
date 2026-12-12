@@ -105,3 +105,24 @@ test('short walks stop at the click or when an obstacle prevents progress', () =
   trip.stop()
   assert.equal(trip.walking, false)
 })
+
+test('express gates open before the train moves and the five cars stay on the viaduct', async () => {
+  const { departure } = await import('../src/rail')
+  const atStart = departure(0)
+  assert.equal(atStart.open, 0)
+  assert.equal(departure(1).open, 1)
+  assert.equal(departure(1.5).x, atStart.x)
+  assert.ok(departure(4).x < atStart.x)
+  assert.ok(departure(15).x + 31 < -15)
+  assert.ok(departure(600).x - 31 > -122)
+})
+test('selecting alternatives updates the station but never opens the gate in preview', () => {
+  const r = makeRun('pg19', 2),
+    a = new Attempt('pg19', r)
+  for (const i of [0, 2, 1]) {
+    r.act('query', i)
+    assert.equal(circuit(a).state, i === 2 ? 'ready' : 'wait')
+    assert.equal(r.phase, 0)
+    assert.equal(r.score, 0)
+  }
+})
