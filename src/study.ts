@@ -42,11 +42,11 @@ export const chapters = [
   },
   {
     name: 'The last swap',
-    alarm: 'REPACK',
+    alarm: 'REPACK (CONCURRENTLY)',
     route: [storageSite, 0],
     messages: [
-      'Take the Query Lane stairs or service lift down to storage. Check the native REPACK job against table, space and change limits.',
-      'A dump, a vacuum and a stale snapshot threaten the swap. Rehearse a safe rewrite window at Backend Row.',
+      'Take the Query Lane stairs or service lift down to storage. Check REPACK (CONCURRENTLY) against table, space and change limits.',
+      'A dump, a vacuum and an old snapshot complicate REPACK (CONCURRENTLY). Rehearse a safe rewrite window at Backend Row.',
     ],
   },
 ] as const

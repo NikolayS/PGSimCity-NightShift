@@ -1,3 +1,4 @@
+import { mark } from './marks'
 import { bottom, shaft } from './descent'
 import { poolOptics } from './poolOptics'
 import { streetSigns } from './streetSigns'
@@ -6,7 +7,7 @@ import type { Loader } from './boot'
 import { carriageX, railZ } from './rail'
 import { railX, deckZ, deckY } from './climb'
 import * as T from 'three'
-import { makeStreet, elephant, offices, sign, texture, surface, random as rand } from './materials'
+import { makeStreet, marquee, offices, sign, texture, surface, random as rand } from './materials'
 import { clearance, sampleOutline } from '../upstream/src/world/slonik'
 import { CITY, backendX, backendPid, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
 import { N_BACKEND_SLOTS } from '../upstream/src/core/types'
@@ -493,8 +494,8 @@ export async function nightlife(
       8,
       'bill' + num,
       () =>
-        num === 0
-          ? elephant()
+        num === 0 || num === 1 || num === 5
+          ? marquee(num === 0 ? 'postgres' : num === 1 ? 'prometheus' : 'postgis')
           : sign(
               ['PG', '24H', 'VACUUM', 'WAL', 'DBA', 'COMMIT'][num],
               1.38,
@@ -502,7 +503,7 @@ export async function nightlife(
               '#061120',
               'PGSIMCITY  /  NIGHT LINE',
             ),
-      2.35,
+      [0, 1, 5].includes(num) ? 1.27 : 2.35,
     )
   }
   arcade(-9, -177, 1, 0, 'POSTGRESQL')
@@ -575,7 +576,29 @@ export async function nightlife(
     footprint(side * 8.84, -144.5, 0.31, 0.48, 7.65)
     box(side * 8.84, 3.82, -144.78, 0.09, 7.65, 0.055, gold, 2)
   }
-  poster(0, 6.85, -144.75, 17.72, 2.6, 2, 'BK', () => sign('BACKEND ROW', 6.81, '#ffba55'), 1.3)
+  poster(
+    0,
+    6.85,
+    -144.75,
+    17.72,
+    2.6,
+    2,
+    'BK',
+    () => {
+      const plate = surface(2048, 300)
+      plate.fillStyle = '#041020'
+      plate.fillRect(0, 0, 2048, 300)
+      mark(plate, 'postgres', 70, 17, 260, 266)
+      plate.fillStyle = '#ffba55'
+      plate.font = '800 254px "Barlow Condensed"'
+      plate.textAlign = 'center'
+      plate.shadowBlur = 8
+      plate.shadowColor = '#ffba55'
+      plate.fillText('BACKEND ROW', 1170, 232, 1530)
+      return texture(plate)
+    },
+    1.3,
+  )
   box(0, deckY - 0.09, deckZ, 19.1, 0.18, 1.65, metal)
   for (const side of [-1, 1]) {
     const x = side * railX
@@ -841,7 +864,7 @@ export async function nightlife(
         vec3 p=position;
         p.xz=mod(p.xz-cameraPosition.xz+20.+vec2(time*1.3,0.),40.)-20.;
         p.y=mod(p.y-time*15.,22.)-2.;
-        alpha=.105*smoothstep(0.,2.,length(p.xz))*(1.-smoothstep(5.,19.,length(p.xz)));
+        alpha=.105*(1.-smoothstep(15.,105.,cameraPosition.y))*smoothstep(0.,2.,length(p.xz))*(1.-smoothstep(5.,19.,length(p.xz)));
         gl_Position=projectionMatrix*viewMatrix*vec4(p+cameraPosition,1.);
       }`,
     fragmentShader: 'varying float alpha; void main(){gl_FragColor=vec4(.35,.68,1.,alpha);}',

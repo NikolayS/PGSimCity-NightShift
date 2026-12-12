@@ -38,8 +38,8 @@ export const lessons: Record<Campaign, Lesson[]> = {
     [
       'Who blocked the last swap?',
       'copy → catch up → ACCESS EXCLUSIVE',
-      'The native PG19 concurrent rewrite let sales continue for most of the copy. It still needed ACCESS EXCLUSIVE to finish. A dump with a read lock could delay that request, and later readers could queue behind it before the swap even started.',
-      'A lock timeout limits waiting for a lock. It does not cap time holding it. Timing out at the end can waste the entire rewrite. There is also a visibility risk. An old snapshot that first reads this table after the swap can see zero rows.',
+      'PG19 REPACK (CONCURRENTLY) let sales continue for most of the copy. It still needed ACCESS EXCLUSIVE to finish. A dump with a read lock could delay that request, and later readers could queue behind it before the swap even started.',
+      'A lock timeout limits waiting for a lock. It does not cap time holding it. If the final lock request times out, PG19 loses the entire native rewrite without retrying that lock. There is also a visibility risk. An old snapshot that first reads this table after the swap can see zero rows.',
       'Check the target leaf and its replica identity, budget for indexes and captured changes, and defer competing DDL. Rehearse the final wait under load. When long readers routinely defeat the native swap, compare pg_repack. Its trigger log costs writes and space. The tested pg_repack 1.5.3 retries with short lock timeouts and a savepoint. It still needs ACCESS EXCLUSIVE at setup and swap. Protect readers with --no-kill-backend and rehearse the wait budget. No tool guarantees zero stalls.',
     ],
   ],
@@ -188,9 +188,19 @@ export function streetNote(index: number) {
   return file('pg19', index, question, `<p>${why}</p><h4>How to verify</h4><p>${verify}</p>`)
 }
 
+export const swapMemo = `<aside class="swapMemo"><small>Teo · Backend Row / December 2026</small>
+  <p>We asked Álvaro and Antonín for a warning. The PG19 docs mention the final ACCESS EXCLUSIVE lock, but they still leave this part out. REPACK (CONCURRENTLY) gets one shot at that lock. New queries can queue while it waits. A timeout costs us the whole rewrite.</p>
+  <p>With pg_repack 1.5.3 we can keep the copy and retry the lock. Each attempt can still hold up traffic.</p></aside>`
+
 export function firstNote(route: Campaign, index: number) {
   const [, title, why, check] = notes[route][index]
-  return file(route, index, title, `<p>${why}</p><h4>How to verify</h4><p>${check}</p>`, true)
+  return file(
+    route,
+    index,
+    title,
+    `<p>${why}</p><h4>How to verify</h4><p>${check}</p>${route === 'pg19' && index === 4 ? swapMemo : ''}`,
+    true,
+  )
 }
 
 export function explainer(route: Campaign, index: number, archive = false, hard = false) {
@@ -203,6 +213,7 @@ export function explainer(route: Campaign, index: number, archive = false, hard 
     `
     <div class="caseTrace">${trace}</div><p>${why}</p>
     <h4>The catch</h4><p>${trap}</p>
+    ${route === 'pg19' && index === 4 ? swapMemo : ''}
     ${hard || archive ? '<h4>Hard · Escalation</h4><p>' + escalation + '</p>' : ''}
     <h4>How to verify</h4><p>${check}</p>
     <details class="firstRecap"><summary>Stop 1 · ${question}</summary><p>${first}</p><p>${verify}</p></details>

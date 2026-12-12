@@ -362,6 +362,11 @@ export class Pressure {
     const opts = this.current.options
     return opts.map((_, i) => opts[(i + this.seed + this.stage) % opts.length])
   }
+  get swapPreview() {
+    if (this.current !== swap || this.selected < 0) return
+    const policy = policies[swap.options.indexOf(this.options[this.selected])]
+    return { policy, ...swapTrace(longReader, policy) }
+  }
   get ready() {
     return this.current !== swap || (this.previews.has(0) && this.previews.has(1))
   }
@@ -385,8 +390,7 @@ export class Pressure {
     const replay = s === swap
     let trace = ''
     if (replay && this.selected !== -1) {
-      const kind = policies[s.options.indexOf(this.options[this.selected])]
-      const t = swapTrace(longReader, kind)
+      const t = this.swapPreview!
       trace = `<div class="swapTrace"><b>${t.attempts} lock request${t.attempts === 1 ? '' : 's'} · ${t.peak.toLocaleString('en-US')} ms peak</b>
         <div class="lockstrip" aria-hidden="true">${Array.from({ length: t.attempts }, (_, i) => '<i style="flex:' + Math.min(i + 1, 10) + '"></i>').join('')}</div>
         ${t.delayed.toLocaleString('en-US')} arrivals in the longest stall · ${t.swapped ? '90 ms final hold included' : 'copy lost after 20 min'}

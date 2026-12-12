@@ -2,6 +2,7 @@
 // shore and moving query paths in world space. No map image is composited over the frame.
 import * as T from 'three'
 import type { buildCity } from './city'
+import { approachPath } from './arrival'
 import { PLAN_UP } from '../upstream/src/world/slonik'
 import { makeRng } from '../upstream/src/core/util'
 type City = Awaited<ReturnType<typeof buildCity>>
@@ -31,10 +32,14 @@ export function aerialRig(city: City) {
     'v=v*spec.b',
     `
       vec3 tint=mix(vec3(.45,.86,1.0),vec3(1.74,.78,.24),smoothstep(.46,.9,spec.g));
-      v=v*tint*2.9*spec.b`,
+      v=v*mix(vec3(1.),tint*2.9,smoothstep(18.,150.,cameraPosition.y))*spec.b`,
   )
-  relight(towers.material, '.000004*d*d', '.0000013*d*d')
-  relight(streets.material, '.000009*d*d', '.0000017*d*d')
+  relight(towers.material, '.000004*d*d', 'mix(.000004,.0000013,smoothstep(18.,150.,cameraPosition.y))*d*d')
+  relight(
+    streets.material,
+    '.000009*d*d',
+    'mix(.000009,.0000017,smoothstep(18.,150.,cameraPosition.y))*d*d',
+  )
   relight(
     streets.material,
     'vec3 light=texture2D(lightMap2D,p/1200.+.5).rgb;',
@@ -46,6 +51,7 @@ export function aerialRig(city: City) {
      float edge=min(grid.x,grid.y);
      float lamp=exp(-abs(edge-16.)*.68)*smoothstep(.12,.74,spill.a);
      light+=vec3(1.2,.47,.095)*lamp*(.23+.8*smoothstep(.27,.7,hash(floor(p/3.))));
+     light=mix(spill.rgb,light,smoothstep(18.,150.,cameraPosition.y));
   `,
   )
   relight(
@@ -67,7 +73,7 @@ export function aerialRig(city: City) {
       mat.color.setRGB(0.08, 1.4, 3)
     }
     if (o.material.name === 'Night architecture' && !restore.has(o.material))
-      relight(o.material, '.000005*d*d', '.0000012*d*d')
+      relight(o.material, '.000005*d*d', 'mix(.000005,.0000012,smoothstep(18.,150.,cameraPosition.y))*d*d')
   })
   sky.scale.setScalar(2.4)
   camera.near = 12 // Keep the road overlays distinguishable at a kilometre.
@@ -126,7 +132,7 @@ export function aerialRig(city: City) {
        bool roof=lit.r==1.;
        float phase=dot(position.xz,vec2(.142,.343));
        float signal=roof? .13+.62*pow(.5+.5*cos(phase+clock*4.),6.):1.;
-       light=lit*signal;
+       light=lit*signal*smoothstep(15.,115.,cameraPosition.y);
        gl_PointSize=ratio*(roof?15.:max(lit.r,max(lit.b,lit.g))<.95?12.:31.)*clamp(490./-p.z,.67,1.64);
      }`,
     fragmentShader: `varying vec3 light;
@@ -153,31 +159,24 @@ export function aerialRig(city: City) {
   scene.add(points)
   const dims = renderer.getDrawingBufferSize(new T.Vector2())
   mat.uniforms.ratio.value = dims.y / 1080
+  const arrival = approachPath(PLAN_UP)
   const project = new T.Vector3()
   return {
     project(x: number, y: number, z: number) {
       project.set(x, y, z).project(camera)
       return [(1 + project.x) * 50, (1 - project.y) * 50]
     },
-    plate(u: number) {
-      // The same basis as PGSimCity's O preset, centred on the measured Slonik outline.
-      const [ux, uz] = PLAN_UP
-      const tip = 0.1 + 0.135 * u,
-        altitude = 1120 - 69 * u
-      const ax = -46.88 - ux * tip * 258,
-        az = -62.63 - uz * tip * 258
-      camera.setViewOffset(1920, 1080, -335, 0, 1920, 1080)
-      mat.uniforms.clock.value = 2 * u
-      renderer.toneMappingExposure = 1.42
-      return [ax - ux * tip * altitude, altitude, az - uz * tip * altitude, ax, 0, az, 64]
-    },
-    home(u: number) {
-      camera.clearViewOffset()
-      mat.uniforms.clock.value = 2 + 2.5 * u
-      renderer.toneMappingExposure = 1.33
-      // Start on the PGSimCity Home eye, pivot and 52-degree vertical field of view.
-      const f = 0.55 * u + 0.45 * u * u
-      return [-250 + 93 * f, 285 - 78 * f, -365 + 88 * f, -5 + 5 * f, -6 + 10 * f, -45 - 20 * f, 52 - 5 * f]
+    approach(frame: number, elapsed: number) {
+      const [x, y, z, yaw, pitch, fov, roll, offset] = arrival(frame)
+      const high = T.MathUtils.smoothstep(y, 18, 180)
+      camera.near = near + (12 - near) * T.MathUtils.smoothstep(y, 18, 340)
+      camera.setViewOffset(1920, 1080, offset, 0, 1920, 1080)
+      mat.uniforms.clock.value = elapsed
+      renderer.toneMappingExposure =
+        exposure + (1.33 - exposure) * high + 0.09 * T.MathUtils.smoothstep(y, 285, 1050)
+      sky.scale.setScalar(1 + 1.4 * high)
+      for (const [m, c] of rim) m.color.copy(c).lerp(tint.setRGB(0.08, 1.4, 3), high)
+      return [x, y, z, yaw, pitch, fov, roll]
     },
     flyby(t: number) {
       mat.uniforms.clock.value = t

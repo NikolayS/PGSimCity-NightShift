@@ -1,3 +1,4 @@
+import { loadMarks } from './marks'
 import { contactMap } from './streetLight'
 import type { Loader } from './boot'
 import { crew } from './crew'
@@ -38,6 +39,7 @@ import { createTraffic, trafficScale } from './traffic'
 import { terminalHousing } from './console'
 
 export async function buildCity(container: HTMLElement, film: boolean, loader: Loader) {
+  const artwork = loadMarks()
   const bus = createBus(),
     registry = new Registry(),
     theme = createTheme()
@@ -126,6 +128,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   function floor(x: number, z: number) {
     return collision.groundAt(probe.set(x, 1, z), 1.5) ?? 0
   }
+  await artwork
   const stations = sites.map((q, i) => {
     const { group, accent, housing, assign } = terminalHousing(i)
     group.position.set(q.x, q.y ?? floor(q.x, q.z), q.z)

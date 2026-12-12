@@ -7,6 +7,7 @@ export function createLens(gfx: RendererApi, collision: CollisionWorld) {
   const { camera, scene, renderer } = gfx
   const size = renderer.getDrawingBufferSize(new T.Vector2())
   const { x: w, y: h } = size
+  const history = new T.FramebufferTexture(w, h)
   const picture = new T.FramebufferTexture(w, h)
   picture.magFilter = picture.minFilter = T.LinearFilter
   const target = new T.WebGLRenderTarget(w, h, { depthTexture: new T.DepthTexture(w, h) })
@@ -16,6 +17,8 @@ export function createLens(gfx: RendererApi, collision: CollisionWorld) {
   const mat = new T.ShaderMaterial({
     uniforms: {
       frame: { value: picture },
+      history: { value: history },
+      sampleIndex: { value: 1 },
       depthMap: { value: target.depthTexture },
       lens: { value: new T.Vector4() },
       pixel: { value: new T.Vector2(1 / w, 1 / h) },
@@ -23,7 +26,7 @@ export function createLens(gfx: RendererApi, collision: CollisionWorld) {
     },
     vertexShader: `varying vec2 st;
     void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `uniform sampler2D frame,depthMap;
+    fragmentShader: `uniform sampler2D frame,depthMap,history; uniform float sampleIndex;
     varying vec2 st;
     uniform vec4 lens;
     uniform vec2 pixel;
@@ -59,7 +62,13 @@ export function createLens(gfx: RendererApi, collision: CollisionWorld) {
       c=(c-.29)*1.085+.29;
       c+=vec3(-.006,.006,.011)*(1.-c);
       c*=1.-.61*dot(uv-.5,uv-.5);
-      gl_FragColor=vec4(c+(noise-.5)*.022,1.);
+      // Accumulate genuine sub-frame views in approximately linear light.
+      c=clamp(c+(noise-.5)*.022,0.,1.);
+      if(sampleIndex>1.){
+        vec3 h=texture2D(history,st).rgb;
+        c=sqrt(mix(h*h,c*c,1./sampleIndex));
+      }
+      gl_FragColor=vec4(c,1.);
     }`,
   })
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), mat)
@@ -93,7 +102,7 @@ export function createLens(gfx: RendererApi, collision: CollisionWorld) {
     ray = new T.Ray(),
     hit = new T.Vector3()
   let shot = ''
-  return (id: string, t: number, focus: number, blur: number, validate = false) => {
+  return (id: string, t: number, focus: number, blur: number, validate = false, sample = 0) => {
     // Sweep the camera's centre against the expanded solids on every continuous take.
     const p = camera.position
     if (shot !== id) {
@@ -113,6 +122,7 @@ export function createLens(gfx: RendererApi, collision: CollisionWorld) {
     renderer.copyFramebufferToTexture(picture)
     mat.uniforms.lens.value.set(camera.near, camera.far, focus, blur)
     mat.uniforms.clock.value = t * 24
+    mat.uniforms.sampleIndex.value = sample
     // Transparent glass, weather and reflection helpers do not define focus.
     scene.traverseVisible((o) => {
       if (
@@ -143,5 +153,6 @@ export function createLens(gfx: RendererApi, collision: CollisionWorld) {
     }
     renderer.setRenderTarget(null)
     renderer.render(screen, ortho)
+    if (sample) renderer.copyFramebufferToTexture(history)
   }
 }

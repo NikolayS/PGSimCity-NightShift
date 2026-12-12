@@ -1,3 +1,5 @@
+import { circuit } from './circuit'
+import { instrument } from './telemetry'
 import { station, crewNote } from './radio/player'
 import type { Reaction } from './radio'
 import { footing, type Surface } from './footing'
@@ -398,6 +400,7 @@ function resetInput() {
   mx = my = 0
   stick.style.transform = ''
 }
+let trafficState: ReturnType<typeof circuit>['state'] = 'flow'
 function setMode(next: string) {
   display?.reset()
   const old = mode
@@ -425,6 +428,7 @@ function setMode(next: string) {
       attempt = new Attempt(campaign, shift, difficulty)
       firstConsole = undefined
     }
+    if (!shift.done) trafficState = circuit(attempt).state
     const clip = linesFor(0, campaign, shift.index, shift.phase, false)[3]
     const announce = clip !== broadcast
     if (announce) {
@@ -501,6 +505,7 @@ function modal(title: string, label: string, body: string, actions: [string, () 
     clock.classList.toggle('urgent', attempt.remaining <= 30)
     panel.prepend(clock)
   }
+  if (!film && mode === 'terminal' && attempt.run === shift && !shift.done) instrument(attempt, panel)
   panel.scrollTop = 0
   panel.querySelector('button')?.focus({ preventScroll: true })
   if ((mode === 'terminal' && !shift.recovered) || mode === 'dialogue') {
@@ -634,7 +639,7 @@ function help() {
     <p>Storage is 52 m below Query Lane. Walk down the seven flights at the east end or press C at the service lift farther west. For a trip between levels, L switches the gold route between stairs and lift. Hold R to follow it, including boarding the lift.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>J</dt><dd>Start or stop a crew radio story. Also available from pause.</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second incident, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
-    <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative. Underground, Q shows readings from PGSimCity’s model. Use the console for incident evidence.</p>
+    <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative. Underground, Q shows readings from PGSimCity’s model. The small fleet above the active console follows the mission. Watch it slow, queue or clear as you change the plan. Open City traffic in the console to see the numbers.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
     <p>Easy allows unlimited tries without penalty. Medium gives you a guided PG19 opening and limited chances afterward. Hard adds live decisions and a shared countdown across both consoles. The timer stops when you leave the terminal. ◆ marks a decision. A rejected decision costs one chance and 25 points. Both consoles share the incident budget. Hints, previews and optional street exercises are free. The rooftop relay protects one decision.</p>
     <p>At zero chances the incident ends. Retry from its first console with the same evidence and your earlier score. Each incident earns up to 200 points. Mission progress saves when you advance to the next incident.</p>
@@ -1181,7 +1186,7 @@ el('watch').onclick = () => {
     'Official trailer',
     'Night Shift',
     `<div class="screening">
-      <video controls playsinline poster="./trailer.jpg?v=overflight" preload="metadata" aria-label="Night Shift trailer"></video>
+      <video controls playsinline poster="./trailer.jpg?v=descent" preload="metadata" aria-label="Night Shift trailer"></video>
       <div role="status" class="screeningStatus">Loading trailer</div>
     </div>`,
     [['Back', leaveTrailer]],
@@ -1205,8 +1210,8 @@ el('watch').onclick = () => {
     status.textContent = 'Trailer unavailable · Reopen to retry'
   }
   clip.src = import.meta.env.DEV
-    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=overflight'
-    : './night-shift.mp4?v=overflight'
+    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=descent'
+    : './night-shift.mp4?v=descent'
   clip.muted = !audible
   clip.volume = 1
   trailerAudio(true)
@@ -1723,6 +1728,8 @@ function cameraPose(x: number, y: number, z: number, yaw: number, pitch: number,
   }
   cam.updateMatrixWorld()
 }
+const missionReading = el('legend').appendChild(document.createElement('div'))
+missionReading.id = 'missionReading'
 const scope = el('scope')
 let reading = false
 scope.onclick = () => {
@@ -1775,6 +1782,11 @@ function flightLabels() {
   }
   for (let i = shown; i < tags.length; i++) tags[i].hidden = true
   el('legend').hidden = !reading || wide || below
+  if (reading && !wide && !below && !shift.done && attempt.run === shift) {
+    const signal = circuit(attempt)
+    const message = signal.source + ' → ' + signal.destination + ' · ' + signal.value
+    if (missionReading.textContent !== message) missionReading.textContent = message
+  }
 }
 function draw() {
   if (mode === 'play') {
@@ -1826,6 +1838,12 @@ function draw() {
   city.cage.position.y = lift.moving
     ? lift.y
     : MathUtils.lerp(shaft.y, bottom, MathUtils.smoothstep(-player.floor, 14, 38))
+  if (mode === 'play' && !shift.done && attempt.run === shift) {
+    const zone = city.stations[shift.targetId].group
+    const fieldState = rehearsal()?.state
+    const state = fieldState && fieldState !== 'idle' ? circuit(attempt).state : trafficState
+    city.flights.mission(zone, state)
+  } else city.flights.mission()
   city.render(now, shift.index, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
   if (!film && mode !== 'loading') {
     const ride =

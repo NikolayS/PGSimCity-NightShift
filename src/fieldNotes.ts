@@ -39,7 +39,7 @@ export const notes: Record<Campaign, Note[]> = {
       'Why inspect the leaf downstairs?',
       'Native PG19 REPACK (CONCURRENTLY) needs one eligible table. The partitioned parent, REPLICA IDENTITY NOTHING and REPLICA IDENTITY FULL fail this test. The selected leaf has a usable primary key with default replica identity. Live changes must be captured during the rewrite.',
       'At 26,000 updates/s for 1,200 seconds, 31.2 million changes at 512 bytes add 14.9 GiB. With the new heap and indexes, 494.9 GiB fits the 510 GiB budget. At 80,000/s the estimate is 525.8 GiB. At 110,000/s the 132 million updates also exceed PG19’s tracking limit of about 104 million updated or deleted rows. The rates and bytes per update are scenario assumptions.',
-      'In this drill a 200 ms native lock wait loses the copy. A 90 s wait lets a 60 s reader stall later arrivals. With setup clear, sufficient disk and a drainable trigger log, pg_repack can retry just the lock. The 90 s no-kill budget covers the reader here. Each attempt can still block traffic. Real queues need not drain between attempts.',
+      'In this drill a 200 ms timeout on the final ACCESS EXCLUSIVE request loses the native copy. A 90 s wait lets a 60 s reader stall later arrivals. With setup clear, sufficient disk and a drainable trigger log, pg_repack can retry just the lock. The 90 s no-kill budget covers the reader here. Each attempt can still block traffic. Real queues need not drain between attempts.',
     ],
   ],
   rush: [

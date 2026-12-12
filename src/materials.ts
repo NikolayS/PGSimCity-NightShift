@@ -1,3 +1,4 @@
+import { mark, type Logo } from './marks'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
@@ -39,27 +40,27 @@ export function sign(text: string, ratio: number, color: string, background = '#
   return texture(c)
 }
 
-export function elephant() {
-  const c = surface(1024, 1024)
-  c.fillStyle = '#020e1a'
-  c.fillRect(0, 0, 1024, 1024)
-  c.scale(21, 21)
-  c.lineJoin = 'round'
-  c.lineCap = 'round'
-  c.shadowColor = '#13bfff'
-  const p = new Path2D(
-    'M16 26l-4 6-5-5-3-15 7-5 8 2m13 17 4 6 5-5 3-15-7-5-8 2 M17 30l-2-14 4-7h10l5 7-3 19q-1 8-13 5l1-4q6 2 6-2V22m-5-4h1m7 0h1',
+export function marquee(name: Logo) {
+  const c = surface(1100, 800)
+  const glow = name === 'prometheus' ? '#df5324' : '#358fdd'
+  const back = c.createRadialGradient(550, 385, 34, 550, 385, 670)
+  back.addColorStop(0, glow + '4a')
+  back.addColorStop(1, '#020e1a')
+  c.fillStyle = '#020b16'
+  c.fillRect(0, 0, 1100, 800)
+  c.fillStyle = back
+  c.fillRect(0, 0, 1100, 800)
+  c.shadowBlur = 25
+  c.shadowColor = glow
+  mark(c, name, 74, 44, 952, 551)
+  c.fillStyle = '#def4ff'
+  c.textAlign = 'center'
+  c.font = '700 69px Barlow'
+  c.fillText(
+    { postgres: 'PostgreSQL', prometheus: 'Prometheus', postgis: 'Spatial queries' }[name],
+    550,
+    709,
   )
-  c.strokeStyle = '#1289ff'
-  c.shadowBlur = 64
-  c.lineWidth = 1.3
-  c.stroke(p)
-  c.strokeStyle = '#93efff'
-  c.shadowBlur = 20
-  c.lineWidth = 0.58
-  c.stroke(p)
-  c.fillStyle = '#0004'
-  for (let i = 0; i < 50; i += 0.35) c.fillRect(0, i, 50, 0.08)
   return texture(c)
 }
 

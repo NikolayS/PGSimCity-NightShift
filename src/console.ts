@@ -1,3 +1,4 @@
+import { mark } from './marks'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -32,12 +33,7 @@ function display(site: number, incident: string, number: string) {
     865,
     925,
   )
-  for (let i = 0; i < 4; i++) {
-    c.fillStyle = '#1b3e51'
-    c.fillRect(704, 190 + 112 * i, 256, 80)
-    c.fillStyle = i === 0 ? '#ffa738' : '#85e9ff'
-    for (let j = 0; j < [10, 6, 8, 4][i]; j++) c.fillRect(716 + j * 24, 202 + 112 * i, 16, 56)
-  }
+  mark(c, 'postgres', 698, 219, 268, 298)
   for (let i = 0; i < 62; i++) {
     c.fillStyle = i < 54 ? '#74cce8' : '#324552'
     c.fillRect(48 + 15 * i, 932, 11, 16)

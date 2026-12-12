@@ -1,0 +1,186 @@
+{
+  "model_id": "music_v2_5",
+  "composition_plan": {
+    "chunks": [
+      {
+        "text": "[Opening theme and accelerating descent]",
+        "duration_ms": 8500,
+        "positive_styles": [
+          "instrumental orchestral film score",
+          "live acoustic symphony orchestra, natural hall, richly detailed close microphones",
+          "D minor",
+          "120 BPM",
+          "A nocturnal orchestral city thriller",
+          "A memorable four-note falling theme on close felt grand piano over lyrical solo cello begins immediately",
+          "Suspended harmony opens wide, then rushing cascading violins, a single rolling timpani crescendo sweeps down to a sudden hush"
+        ],
+        "negative_styles": [
+          "vocals",
+          "choir",
+          "lyrics",
+          "electronic",
+          "synth",
+          "EDM",
+          "rock",
+          "drum machine",
+          "MIDI",
+          "loop"
+        ],
+        "context_adherence": "high"
+      },
+      {
+        "text": "[Close-up]",
+        "duration_ms": 3500,
+        "positive_styles": [
+          "instrumental orchestral film score",
+          "live acoustic symphony orchestra, natural hall, richly detailed close microphones",
+          "D minor",
+          "120 BPM",
+          "Understated suspense",
+          "Sparse piano reply over a hushed held bowed bass note",
+          "Room for dialogue"
+        ],
+        "negative_styles": [
+          "vocals",
+          "choir",
+          "lyrics",
+          "electronic",
+          "synth",
+          "EDM",
+          "rock",
+          "drum machine",
+          "MIDI",
+          "loop"
+        ],
+        "context_adherence": "high"
+      },
+      {
+        "text": "[Alarm and rooftop chase]",
+        "duration_ms": 9000,
+        "positive_styles": [
+          "instrumental orchestral film score",
+          "live acoustic symphony orchestra, natural hall, richly detailed close microphones",
+          "D minor",
+          "120 BPM",
+          "Sforzando low brass entrance",
+          "Urgent interlocking spiccato violas and celli in a syncopated 3+3+2 rhythm",
+          "Surging high strings answer with the opening theme, huge acoustic concert bass drum and breathy horn accents, exhilarating forward motion"
+        ],
+        "negative_styles": [
+          "vocals",
+          "choir",
+          "lyrics",
+          "electronic",
+          "synth",
+          "EDM",
+          "rock",
+          "drum machine",
+          "MIDI",
+          "loop"
+        ],
+        "context_adherence": "high"
+      },
+      {
+        "text": "[The decision]",
+        "duration_ms": 8000,
+        "positive_styles": [
+          "instrumental orchestral film score",
+          "live acoustic symphony orchestra, natural hall, richly detailed close microphones",
+          "D minor",
+          "120 BPM",
+          "Pull back beneath dialogue",
+          "Agile staccato string quartet, piano fragments, pizzicato bass and ticking col legno, stealthy and tense",
+          "Harmonic tension rises in quick waves"
+        ],
+        "negative_styles": [
+          "vocals",
+          "choir",
+          "lyrics",
+          "electronic",
+          "synth",
+          "EDM",
+          "rock",
+          "drum machine",
+          "MIDI",
+          "loop"
+        ],
+        "context_adherence": "high"
+      },
+      {
+        "text": "[Cutover]",
+        "duration_ms": 7500,
+        "positive_styles": [
+          "instrumental orchestral film score",
+          "live acoustic symphony orchestra, natural hall, richly detailed close microphones",
+          "D minor",
+          "120 BPM",
+          "Accelerating tremolo strings and a timpani roll, moment of suspended tension",
+          "Broad warm French horns and soaring strings expand into a luminous major-key variation of the opening theme"
+        ],
+        "negative_styles": [
+          "vocals",
+          "choir",
+          "lyrics",
+          "electronic",
+          "synth",
+          "EDM",
+          "rock",
+          "drum machine",
+          "MIDI",
+          "loop"
+        ],
+        "context_adherence": "high"
+      },
+      {
+        "text": "[Into the vault]",
+        "duration_ms": 7000,
+        "positive_styles": [
+          "instrumental orchestral film score",
+          "live acoustic symphony orchestra, natural hall, richly detailed close microphones",
+          "D minor",
+          "120 BPM",
+          "An abrupt dark turn, ominous low piano and divided bowed strings creeping upwards in semitones",
+          "Short accelerating orchestral crescendo ends in a breath of silence"
+        ],
+        "negative_styles": [
+          "vocals",
+          "choir",
+          "lyrics",
+          "electronic",
+          "synth",
+          "EDM",
+          "rock",
+          "drum machine",
+          "MIDI",
+          "loop"
+        ],
+        "context_adherence": "high"
+      },
+      {
+        "text": "[Final title and natural decay]",
+        "duration_ms": 4500,
+        "positive_styles": [
+          "instrumental orchestral film score",
+          "live acoustic symphony orchestra, natural hall, richly detailed close microphones",
+          "D minor",
+          "120 BPM",
+          "One enormous decisive orchestral downbeat",
+          "Opening theme resolved by massed strings, warm brass and concert drum, ringing out and fading to silence in the hall"
+        ],
+        "negative_styles": [
+          "vocals",
+          "choir",
+          "lyrics",
+          "electronic",
+          "synth",
+          "EDM",
+          "rock",
+          "drum machine",
+          "MIDI",
+          "loop"
+        ],
+        "context_adherence": "high"
+      }
+    ]
+  }
+}

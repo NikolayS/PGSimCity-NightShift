@@ -430,7 +430,7 @@ export function studyView(s: Study, job: number, phase: number) {
         )
       return (
         panel(
-          'pg_stat_progress_repack • rehearsal',
+          'REPACK (CONCURRENTLY) · pg_stat_progress_repack',
           'Catch-up → ACCESS EXCLUSIVE',
           'Wait + hold ≤ 250 ms. Require a positive lock_timeout per acquisition and a clear launch. No old XIDs delay initialization. 45 arrivals/ms. DDL scheduled.',
         ) +

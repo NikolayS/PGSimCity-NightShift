@@ -1,0 +1,222 @@
+.swapMemo {
+  border-left: 3px solid #ffbb59;
+  padding: 12px 16px;
+  margin: 12px 0;
+  background: #ffc3670d;
+}
+#panel .swapMemo small {
+  color: #ffc367;
+  letter-spacing: 0.07em;
+}
+#panel .swapMemo p {
+  font-style: italic;
+  margin: 7px 0;
+}
+.telemetry {
+  --wave: #77e7ff;
+  --period: 2.5s;
+  margin: 8px 0 14px;
+  border: 1px solid #76bfd343;
+  border-radius: 4px;
+  background: linear-gradient(140deg, #102b3e, #07111e);
+  color: var(--wave);
+  font: 500 12px/1.4 var(--mono);
+}
+.telemetry[data-flow='ready'] {
+  --wave: #68ffb6;
+  --period: 1.9s;
+}
+.telemetry[data-flow='slow'] {
+  --wave: #ffc26a;
+  --period: 6s;
+}
+.telemetry[data-flow='retry'] {
+  --wave: #ffc26a;
+}
+.telemetry:is([data-flow='offline'], [data-flow='wait']) {
+  --wave: #ff9071;
+}
+.telemetry summary {
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.telemetry img {
+  height: 23px;
+  vertical-align: middle;
+  margin: 0 9px 0 3px;
+}
+.telemetry .traceBody {
+  padding: 0 16px 15px;
+}
+.telemetry .rails {
+  position: relative;
+  margin: 16px 4px 13px;
+  height: 2px;
+  background: #87d2ee47;
+}
+.telemetry .rails:before,
+.telemetry .rails:after {
+  content: '';
+  position: absolute;
+  background: #123047;
+  outline: 2px solid var(--wave);
+  top: -4px;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.telemetry .rails:after {
+  left: auto;
+  right: -4px;
+}
+.telemetry i {
+  position: absolute;
+  top: -2px;
+  left: calc(12% + var(--i) * 14%);
+  background: var(--wave);
+  width: 9px;
+  height: 6px;
+  border-radius: 1px;
+  box-shadow: 0 0 8px var(--wave);
+  animation: shipping var(--period) linear infinite;
+  animation-delay: calc(-1 * var(--period) * var(--i) / 6);
+}
+@keyframes shipping {
+  0% {
+    opacity: 0;
+    left: 1%;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    left: 97%;
+  }
+}
+@keyframes stack {
+  0% {
+    opacity: 0;
+    transform: translateX(-62px);
+  }
+  55%,
+  94% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes releaseQueue {
+  0%,
+  40% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  75% {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  76% {
+    transform: translateX(-45px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.telemetry:is([data-flow='wait'], [data-flow='retry'], [data-flow='offline']) i {
+  left: calc(86% - var(--i) * 10%);
+  animation: stack 3.3s ease-out infinite both;
+  animation-delay: calc(var(--i) * 0.12s);
+}
+.telemetry[data-flow='retry'] i {
+  animation-name: releaseQueue;
+  animation-duration: 1.5s;
+}
+.telemetry[data-flow='offline'] i {
+  animation: none;
+}
+.telemetry .ends {
+  display: flex;
+  justify-content: space-between;
+  color: #b8cfdb;
+  font-size: 11px;
+}
+.telemetry strong {
+  display: block;
+  font: 800 32px/1.05 'Barlow Condensed';
+  margin: 18px 0 8px;
+}
+#panel .telemetry p {
+  font: 500 17px/1.3 Barlow;
+  margin: 8px 0 16px;
+}
+#panel .telemetry small {
+  font: 500 10px/1.3 var(--mono);
+  letter-spacing: 0.06em;
+  color: #aecbde;
+}
+@media (prefers-reduced-motion: reduce) {
+  .telemetry i {
+    animation: none !important;
+  }
+}
+@media (min-width: 1080px) and (min-height: 610px) {
+  #overlay:has(.telemetry) {
+    padding-right: 324px;
+  }
+  #panel .telemetry {
+    position: fixed;
+    left: calc(50% + 164px);
+    top: 50%;
+    transform: translateY(-50%);
+    width: 292px;
+    box-shadow: 0 18px 44px #0007;
+    margin: 0;
+  }
+  .telemetry summary {
+    list-style: none;
+    pointer-events: none;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 16px;
+  }
+  .telemetry:not([open]) > .traceBody {
+    display: block;
+  }
+  .telemetry::details-content {
+    content-visibility: visible;
+  }
+}
+#legend {
+  text-align: center;
+}
+#missionReading {
+  text-transform: none;
+  color: #ffd591;
+  letter-spacing: 0;
+  border-top: 1px solid #6daabd52;
+  margin: 6px auto 0;
+  padding-top: 6px;
+  white-space: normal;
+  max-width: min(77vw, 430px);
+}
+@media (max-width: 760px) {
+  #missionReading {
+    font-size: 11px;
+  }
+}
+
+.marginNote {
+  margin: 10px 0 12px;
+}
+.marginNote summary {
+  color: #ffd395;
+  cursor: pointer;
+  font: 700 16px/1.25 Barlow;
+}

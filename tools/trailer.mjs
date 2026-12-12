@@ -81,6 +81,14 @@ function setup(c, voices) {
     #copy.side small{white-space:nowrap}
     #copy.side div{font-size:5.5vw}
     #copy.side p{font-size:38px}
+    #copy.side{bottom:32vh}
+    #copy.side code,#copy:not(.side) code{display:block;color:#a9f5ff;letter-spacing:0;font:500 1.64vw/1.45 var(--mono);margin-top:8px}
+    #copy.side div{white-space:nowrap;font-size:5vw!important}
+    #copy.side p{font-size:2.08vw;margin-top:1.64vw}
+    #copy small{line-height:1.25}
+    #copy.side small{font-size:1.28vw!important}
+    #meter{bottom:16.5vh!important;right:10.4vw!important;width:32.6vw!important}
+    #panel .telemetry,.swapMemo{display:none!important}
     #air{bottom:7.4vh}
     #task{top:10vh}
     #talk,#transfer,#climb,#relay,#use,#fieldRun,#fieldAI,#panel .deskLink{display:none!important}
@@ -107,7 +115,7 @@ function setup(c, voices) {
     shade = document.getElementById('scrim'),
     veil = document.getElementById('fade')
   const clamp = (x) => Math.min(1, Math.max(x, 0))
-  // The island prelude starts two seconds before the downbeat on the Home shot.
+  // Keep the first shot continuous, including the handoff to Teo.
   let last = -Infinity
   const districts = document.createElement('div')
   districts.id = 'districts'
@@ -146,7 +154,7 @@ function setup(c, voices) {
     air.innerHTML = '<b>' + clip.name + '</b><span>' + wave + '</span>' + caption
     air.style.opacity = clamp(Math.min(frame - clip.at + 1, clip.end - frame) / 3)
   }
-  window.shot = (frame) => {
+  window.shot = (frame, sample = 0) => {
     const t = frame / 24
     performanceAt(frame)
     let caption = '',
@@ -160,8 +168,8 @@ function setup(c, voices) {
     const view = (x, y, z, yaw, pitch, fov, roll = 0, time = t) => {
       if (document.body.dataset.mode !== 'film') setMode('film')
       cameraPose(x, y, z, yaw, pitch, fov, roll)
-      const target = frame >= c.storage && frame < c.title ? 7 : frame >= c.teo && frame < c.alarm ? 4 : 0
-      if (frame < c.teo) city.render(time - c.island / 24, shift.count, 0, true)
+      const target = frame >= c.storage && frame < c.title ? 7 : frame < c.alarm ? 4 : 0
+      if (frame < c.alarm) city.render(time - c.island / 24, shift.count, target, frame < c.home)
       else city.render(time, shift.count, target)
     }
     const look = (x, y, z, a, b, c, fov = 60, bank = 0) =>
@@ -182,14 +190,12 @@ function setup(c, voices) {
     const glow = (n) => (frame < c[n] ? 0 : Math.exp(-(frame - c[n]) * 0.36))
     const blast = Math.max(
       ...[
-        'home',
         'alarm',
         'run',
         'ladder',
         'relay',
         'convert',
         'subscriber',
-        'teo',
         'storage',
         'hard',
         'long',
@@ -210,41 +216,42 @@ function setup(c, voices) {
     const progress = document.getElementById('meter')
     progress.hidden = frame < c.hold || frame >= c.sky
     if (!progress.hidden) {
-      const n = Math.min(cutover.queued, Math.floor(cutover.queued * span('hold', 'switch')))
+      const n = cutover.queued
       progress.innerHTML =
-        (frame >= c.switch ? 'GREEN ONLINE' : n.toLocaleString('en-US') + ' QUEUED') +
+        (frame >= c.switch ? 'GREEN ONLINE' : n.toLocaleString('en-US') + ' ORDERS HELD') +
         '<div style="width:' +
-        (100 * n) / cutover.queued +
+        (frame >= c.switch ? 100 : (100 * n) / cutover.slots) +
         '%"></div>'
     }
     const side = (frame >= c.convert && frame < c.sky) || (frame >= c.hard && frame < c.title)
     copy.className =
       frame >= c.title ? 'end' : side ? 'side' : frame >= c.radio && frame < c.convert ? 'right' : ''
     if (go('teo')) aerial.release()
-    districts.hidden = frame < c.home || frame >= c.teo
-    if (frame < c.home) {
-      const u = span('island', 'home')
-      look(...aerial.plate(u))
-      lens('island-plan', t, 1100, 0.00009, true)
-      copy.className = 'chart'
-      title(c.island / 24 - 0.25, 0, 'NIGHT SHIFT', 'PG<em>SIMCITY</em>')
-    } else if (frame < c.teo) {
-      const u = span('home', 'teo')
-      look(...aerial.home(u))
-      lens('home', t, 498 - 149 * u, 0.00015, true)
-      for (const { tag, x, y, z, at } of markers) {
-        const [left, top] = aerial.project(x, y, z)
-        tag.style.left = left + '%'
-        tag.style.top = top + '%'
-        tag.style.opacity = clamp(Math.min(frame - at, c.teo - frame - 1) / 5)
+    districts.hidden = frame < c.home || frame >= c.dive
+    if (frame < c.teo) {
+      const pose = aerial.approach(frame, t - c.island / 24)
+      view(...pose)
+      const [x, y, z] = pose
+      const focus = frame < c.home ? Math.hypot(x + 5, y + 6, z + 45) : Math.hypot(x - 2, y - 1.48, z + 149)
+      lens('arrival', t, focus, 0.00009 + 0.00991 * clamp((frame - 34) / 26) ** 2, true, sample)
+      if (frame < c.home) {
+        copy.className = 'chart'
+        title(c.island / 24 - 0.25, c.island / 24 + 1.86, 'NIGHT SHIFT', 'PG<em>SIMCITY</em>')
       }
+      if (!districts.hidden)
+        for (const { tag, x, y, z, at } of markers) {
+          const [left, top] = aerial.project(x, y, z)
+          tag.style.left = left + '%'
+          tag.style.top = top + '%'
+          tag.style.opacity = clamp(Math.min(frame - c.home - at, c.dive - frame) / 6)
+        }
     } else if (frame < c.alarm) {
       const u = span('teo', 'alarm')
       const a = city.staff.actors[teo]
       const x = a.x - 0.12 - 0.61 * u,
         z = a.z - 2.58 + 0.58 * u
       look(x, 1.4 + 0.2 * u, z, a.x - 0.58, 1.48, a.z, 36 - 4 * u, 0.018 - 0.03 * u)
-      lens('teo', t, Math.hypot(x - a.x, z - a.z), 0.01, true)
+      lens('arrival', t, Math.hypot(x - a.x, z - a.z), 0.01, true)
       copy.className = 'right'
       title(2.54, 5.99, 'TEO   /   SIGNAL RUNNER', '<em>CREW</em><br>RADIO.')
     } else if (frame < c.run) {
@@ -265,7 +272,13 @@ function setup(c, voices) {
         y = 4.2 + 0.76 * u
       look(x, y, z, -21.39 - 0.45 * u, 4.58, -138.88, 38, -0.06 + 0.09 * u)
       lens('wait', t, Math.hypot(x - pod.pos.x, z - pod.pos.z), 0.01, true)
-      title(6, 8.5, 'PID 21561   /   BACKEND ROW', '<em>LOCK</em> WAIT.')
+      title(
+        6,
+        8.5,
+        'PID 21561   /   BACKEND ROW',
+        '<em>LOCK</em> WAIT.',
+        '<code>SELECT pg_blocking_pids(21561);</code>',
+      )
     } else if (frame < c.ladder) {
       if (last < 8.5) {
         window.studio.study(0)
@@ -314,7 +327,13 @@ function setup(c, voices) {
         0.023 * (1 - u),
       )
       lens('mara', t, Math.hypot(2.31 - 0.89 * u, 1.08 - 0.58 * u), 0.013, true)
-      title(15, 18.5, 'MARA   /   DISPATCH', '<em>50 TiB.</em><br>ONE NIGHT.')
+      title(
+        15,
+        18.5,
+        'MARA   /   DISPATCH',
+        '<em>50 TiB.</em><br>ONE NIGHT.',
+        '<code>45,000 orders / second</code>',
+      )
     } else if (frame < c.fence) {
       if (go('convert')) {
         screen(0.14, 1.45, -152.22, [0, 1.56, -149], 1)
@@ -332,30 +351,48 @@ function setup(c, voices) {
         23,
         'PG19 STUDY   /   THE CROSSING',
         'POSTGRES<br><em>18 → 19</em>',
-        frame < c.subscriber ? 'Convert the spare on 18.' : 'Upgrade the subscriber.',
+        frame < c.subscriber
+          ? 'Physical → logical on 18<code>pg_createsubscriber</code>'
+          : 'Upgrade the subscriber<code>pg_upgrade</code>',
       )
     } else if (frame < c.sky) {
       if (go('fence')) {
         for (const [op, n] of [['upgrade'], ['rate', 360], ['apply'], ['queue', 15000]]) {
           if (!crossing.act(op, n)) throw Error('Failed ' + op)
         }
-        cutover = { fence: crossing.study.fence, queued: crossing.study.queued }
+        cutover = {
+          fence: crossing.study.fence,
+          queued: crossing.study.queued,
+          slots: crossing.study.buffer,
+          next: crossing.study.copiedId + 1,
+          high: crossing.study.oldId,
+        }
         if (!Number.isFinite(cutover.queued) || cutover.queued <= 0) throw Error('Invalid queue')
         terminal()
       }
       if (go('hold')) hit('fence')
       if (go('sync')) hit('sync')
-      if (go('switch')) hit('route')
+      if (go('switch')) {
+        if (!crossing.study.sync) throw Error('Missing sequence transfer')
+        hit('route')
+        if (!crossing.recovered) throw Error('Unverified switch')
+      }
+      if (frame >= c.hold && frame < c.switch && (crossing.study.step !== 2 || cutover.next > cutover.high))
+        throw Error('Stale sequence fixture changed')
       title(
         23,
         27,
         'CUTOVER   /   ' + cutover.fence + ' ms WRITE PAUSE',
-        '<em>45,000</em><br>ORDERS / SEC.',
+        frame < c.sync ? 'ROWS ARRIVED.<br><em>STALE SEQUENCE.</em>' : '<em>SEQUENCE</em><br>ALIGNED.',
         frame < c.sync
-          ? 'Hold incoming orders.'
-          : frame < c.switch
-            ? 'Synchronize the sequence.'
-            : 'Route sales to Green.',
+          ? 'Green would reuse an ID.<code>next ID &nbsp; ' +
+              cutover.next.toLocaleString('en-US') +
+              '<br>last ID &nbsp; ' +
+              cutover.high.toLocaleString('en-US') +
+              '</code>'
+          : 'Copy state under the write fence.<code>next ID &nbsp; ' +
+              (cutover.high + 1).toLocaleString('en-US') +
+              '</code>',
       )
     } else if (frame < c.storage) {
       const u = span('sky', 'storage')
@@ -363,7 +400,13 @@ function setup(c, voices) {
       returnFlight.flyby(t)
       look(181 - u * 38, 143 - u * 17, 217 - u * 19, 2, 8, -26, 50 + 3 * u, 0.066 - 0.096 * u)
       lens('island', t, 285, 0.0007, true)
-      title(27, 30.5, 'GREEN   /   POSTGRESQL 19', '<em>0</em> ORDERS LOST.')
+      title(
+        27,
+        30.5,
+        'GREEN   /   POSTGRESQL 19',
+        '<em>0</em> ORDERS LOST.',
+        '<code>First new ID &nbsp; ' + (cutover.high + 1).toLocaleString('en-US') + '</code>',
+      )
       fade = clamp((t - 30.16) * 3)
     } else if (frame < c.hard) {
       const u = span('storage', 'hard')
@@ -375,7 +418,13 @@ function setup(c, voices) {
         z = -44.8 + u * 2.2
       look(x, -50.68 + 0.55 * u, z, 31.3, -49.92, -38, 47 - 4 * u, -0.025 + 0.045 * u)
       lens('storage', t, Math.hypot(30 - x, -38 - z), 0.007, true)
-      title(30.5, 34, 'DATA DIRECTORY   /   −52 m', '<em>THE LAST</em> SWAP.')
+      title(
+        30.5,
+        34,
+        'DATA DIRECTORY   /   −52 m',
+        '<em>THE LAST</em> SWAP.',
+        '<code>REPACK (CONCURRENTLY) sales_dec;</code>',
+      )
       fade = clamp(1 - (t - 30.5) * 5)
     } else if (frame < c.title) {
       if (go('hard')) {
@@ -392,8 +441,10 @@ function setup(c, voices) {
         34,
         37.5,
         'HARD   /   REPACK (CONCURRENTLY)',
-        '<em>60 SECONDS.</em><br>ONE READER.',
-        frame < c.long ? 'Abort the rewrite?' : 'Or stall every sale?',
+        'ONE READER.<br><em>60 SECONDS.</em>',
+        'ACCESS EXCLUSIVE waits.<code>lock_timeout = ' +
+          (frame < c.long ? '200 ms<br>20 min of work lost.' : '90 s<br>2.7M arrivals delayed.') +
+          '</code>',
       )
       fade = clamp((t - 37.12) * 2.8)
     } else {
@@ -513,18 +564,34 @@ export async function runSequence({ send, output, logs }) {
   const check = output.includes('proof')
   const frames = check
     ? [
-        -48, -30, -10, -1, 0, 12, 28, 47, 59, 60, 61, 82, 112, 141, 144, 162, 200, 210, 235, 251, 252, 289,
-        312, 334, 348, 359, 363, 400, 439, 445, 459, 465, 480, 503, 512, 544, 553, 576, 602, 640, 678, 705,
-        739, 763, 793, 815, 818, 845, 880, 937, 984,
+        -144, -125, -110, -100, -88, -72, -60, -51, -42, -30, -23, -18, -12, -6, 0, 4, 8, 12, 15, 18, 21,
+        24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 59, 60, 61, 82, 112, 141, 144, 162, 200, 210, 235,
+        251, 252, 289, 312, 334, 348, 359, 363, 400, 439, 445, 459, 465, 480, 503, 512, 544, 553, 576, 602,
+        640, 678, 705, 739, 763, 793, 815, 818, 845, 880, 937, 984,
       ]
     : Array.from({ length: cues.out - cues.island }, (_, i) => i + cues.island)
   for (const i of frames) {
-    await ev('window.shot(' + i + ')')
+    const samples = !check && i >= -108 && i < cues.teo ? (i >= -10 && i < 52 ? 6 : 3) : 1
+    // Half-frame shutter while descending. The last sample owns the captions.
+    await ev(
+      samples === 1
+        ? 'window.shot(' + i + ')'
+        : 'for(let j=1;j<=' +
+            samples +
+            ';j++) window.shot(' +
+            i +
+            '+(j-' +
+            samples +
+            ')*.5/' +
+            samples +
+            ',j)',
+    )
     {
       const problem = await ev(`(()=>{
         const copy=document.getElementById('copy'), panel=document.getElementById('panel')
         const b=panel.getBoundingClientRect()
         if(/Infinity|NaN|undefined/.test(copy.innerText+document.getElementById('meter').innerText))return 'Invalid metric'
+        if(/Álvaro|Antonín|Nikolay’s proposed/.test(document.body.innerText))return 'Crew memo should stay in the game'
         if(document.body.dataset.mode==='terminal'&&(b.top<62||b.bottom>1016||b.right>copy.getBoundingClientRect().left))return 'Panel outside margins '+JSON.stringify(b)
       })()`)
       if (problem) throw Error(problem + ' at ' + i)

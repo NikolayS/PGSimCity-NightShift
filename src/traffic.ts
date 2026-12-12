@@ -1,3 +1,4 @@
+import type { Flow } from './circuit'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -82,6 +83,7 @@ function airframe() {
 type Flight = { route: string; t: number; speed: number; metresPerSecond: number }
 export const trafficScale = 0.2
 const capacity = 96
+const tokens = 6
 export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   const [frame, glass, fan] = airframe()
   const body = new T.InstancedMesh(
@@ -92,9 +94,13 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
       roughness: 0.32,
       emissive: 0x0a1928,
     }),
-    capacity,
+    capacity + tokens,
   )
-  const lights = new T.InstancedMesh(glass, new T.MeshBasicMaterial({ vertexColors: true }), capacity)
+  const lights = new T.InstancedMesh(
+    glass,
+    new T.MeshBasicMaterial({ vertexColors: true }),
+    capacity + tokens,
+  )
   const blades = new T.InstancedMesh(
     fan,
     new T.MeshBasicMaterial({
@@ -104,7 +110,7 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
       side: T.DoubleSide,
       depthWrite: false,
     }),
-    capacity,
+    capacity + tokens,
   )
   // Preserve routes, silhouettes and signal colour at distance. Only nearby
   // pilots need the duct rims, vanes and recessed panels.
@@ -182,6 +188,41 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
     p.pos.copy(pose.position)
     p.velocity.copy(direction).multiplyScalar(speed)
   }
+  let zone: T.Object3D | undefined,
+    status: Flow = 'flow',
+    clock = 0
+  // The miniature lane is separate from PGSimCity's real sampled flights.
+  // Use spare instances, never emit a synthetic PID, route, sound or query.
+  function localFleet(dt: number) {
+    if (!zone || !zone.visible || (eye && eye.distanceToSquared(zone.position) > 80 * 80)) return
+    clock += dt / trafficScale
+    const held = status === 'wait' || status === 'offline',
+      retry = status === 'retry'
+    const tint = {
+      ready: 0x52ffa6,
+      wait: 0xff5238,
+      offline: 0xff442d,
+      slow: 0xffb342,
+      retry: 0xffc156,
+      flow: 0x50daff,
+    }[status]
+    for (let j = 0; j < tokens; j++) {
+      const u = reduced.matches
+        ? (j + 0.5) / tokens
+        : (clock / (status === 'slow' ? 6 : 2.5) + j / tokens) % 1
+      const release = reduced.matches
+        ? 0
+        : T.MathUtils.smoothstep((clock / 1.5 + j * 0.044) % 1, 0.45, 0.95)
+      const x = held || retry ? 1.45 - j * 0.53 + (retry ? release * 0.47 : 0) : 4 * u - 2
+      pose.position.set(x, 2.94 + (reduced.matches ? 0 : 0.046 * Math.sin(clock * 4 + j)), 0)
+      pose.position.applyMatrix4(zone.matrixWorld)
+      pose.rotation.set(0, zone.rotation.y + Math.PI / 2, 0)
+      pose.scale.setScalar(0.235 * (held ? 1 : retry ? 1 - release : Math.min(1, 12 * u, 12 * (1 - u))))
+      pose.updateMatrix()
+      for (const m of fleet) m.setMatrixAt(close, pose.matrix)
+      lights.setColorAt(close++, color.setHex(tint).multiplyScalar(3.5))
+    }
+  }
   function update(dt: number, s: SimState) {
     close = far = count = 0
     for (let i = flights.length - 1; i >= 0; i--) {
@@ -218,6 +259,7 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
       pose.rotation.set(0, Math.PI + (reduced.matches ? 0 : 0.16 * Math.sin(s.t * 4 + slot)), 0)
       place(slot, 'Lock wait', 0xff3928, 0.78)
     }
+    localFleet(dt)
     for (const m of parts) {
       m.count = m === shell || m === dots ? far : close
       m.visible = m.count > 0
@@ -229,6 +271,10 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   }
   return {
     receive,
+    mission(target?: T.Object3D, state: Flow = 'flow') {
+      zone = target
+      status = state
+    },
     update,
     clear() {
       flights.length = count = 0

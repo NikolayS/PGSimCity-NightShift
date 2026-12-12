@@ -94,7 +94,12 @@ export const reading: Record<Campaign, Link[][]> = {
       code(19, 'backend/commands/vacuumparallel.c#L796', 'Parallel index work'),
     ],
     [
-      docs(19, 'sql-repack', 'REPACK restrictions'),
+      docs(19, 'sql-repack', 'REPACK (CONCURRENTLY) and the final swap'),
+      [
+        'pgsql-hackers',
+        'Nikolay’s proposed warning · queueing and no retry',
+        'https://www.postgresql.org/message-id/CAM527d_Uc0yRTBHQWCz5vGg%2BpOeGxW7Bt5hkcirLmSCntCD6Qg%40mail.gmail.com',
+      ],
       docs(19, 'progress-reporting', 'Rewrite progress'),
       docs(19, 'runtime-config-client#GUC-LOCK-TIMEOUT', 'What lock_timeout limits'),
       docs(19, 'mvcc-caveats', 'Snapshots and rewrites'),

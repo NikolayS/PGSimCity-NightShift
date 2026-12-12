@@ -106,3 +106,12 @@ Object Dropping into Water by angeloyazar
 https://opengameart.org/content/object-dropping-into-water-0
 Solo Seagull Sound Effects by Rango Mango
 https://opengameart.org/content/solo-seagull-sound-effects
+
+In-world project marks identify the software represented on signs and consoles.
+PostgreSQL elephant from the PostgreSQL press kit
+https://www.postgresql.org/media/img/about/press/elephant.png
+Prometheus icon from the CNCF artwork collection
+https://github.com/cncf/artwork/tree/main/projects/prometheus
+PostGIS wordmark from the PostGIS project
+https://postgis.net/postgis-logo-horizontal.png
+The marks belong to their respective owners. Their appearance does not imply affiliation or endorsement.

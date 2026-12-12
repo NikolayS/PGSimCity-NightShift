@@ -1,206 +1,190 @@
-"""Original 120 BPM score. Python 3, NumPy, SciPy."""
+"""Mix the Descent trailer. Python 3, NumPy, SciPy, FFmpeg and Rubber Band 4."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import argparse
+import json
+import subprocess
+
 import numpy as np
 from scipy import signal
 from scipy.io.wavfile import write
-import sys
-import json
-import subprocess
-from pathlib import Path
+from scipy.ndimage import maximum_filter1d
 
-root=Path(__file__).resolve().parents[1]
-cue={k:v/24 for k,v in json.loads((root/"tools/cues.json").read_text()).items()}
-end=cue['out']
+root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('output', type=Path)
+parser.add_argument('music', type=Path, help='Original stereo orchestral take, before picture sync')
+args = parser.parse_args()
+frames = json.loads((root / 'tools/cues.json').read_text())
+cue = {k: (v - frames['island']) / 24 for k, v in frames.items()}
+sr = 48000
+length = round(cue['out'] * sr)
+clock = np.arange(length) / sr
+mix = np.zeros((length, 2))
 
-sr=48000
-pi=np.pi
-rng=np.random.default_rng(737)
-mix=np.zeros((round(sr*end),2))
-def time(d):return np.arange(round(d*sr))/sr
-def note(n):return 440*2**((n-69)/12)
-def noise(t,lo,hi):
-    v=signal.sosfilt(signal.butter(2,[lo,hi],btype='band',fs=sr,output='sos'),rng.standard_normal(len(t)))
-    return v/(np.std(v)+1e-6)
-def add(start,v,amp,pan=0):
-    start=round(start*sr)
-    v=v[:len(mix)-start]*amp
-    mix[start:start+len(v)]+=v[:,None]*np.sqrt([1-pan,1+pan])
-def env(t,a,r):
-    return np.minimum(1,t/a)*np.clip((t[-1]-t)/r,0,1)
-def brass(at,n,d,amp):
-    t=time(d)
-    for detune,pan in [(-.003,-.7),(.003,.7)]:
-        x=2*pi*t*note(n)*(1+detune)+.18*np.sin(2*pi*t*.58)
-        v=sum(np.sin(k*x+.35*k)*np.exp(-t*k*.082)/k for k in range(1,13))
-        add(at,v*env(t,.28,.84)*(.76-.17*np.cos(t*pi*4)),amp,pan)
-def ping(at,n,amp,pan=0,d=1.6):
-    t=time(d);x=2*pi*note(n)*t
-    v=(np.sin(x+.77*np.sin(x*2)*np.exp(-9*t))+.18*np.sin(2.01*x)+.16*np.sin(3*x))*env(t,.005,.3)*np.exp(-4*t)
-    add(at,v,amp,pan)
-    if at+.375<end:add(at+.375,v,.29*amp,-pan)
-    if at+.75<end:add(at+.75,v,.15*amp,pan)
-def impact(at,amp=1):
-    t=time(2.85)
-    add(at,(np.sin(2*pi*36.7*t-7*np.exp(-t*21))+.3*noise(t,32,123))*env(t,.007,.55)*np.exp(-1.4*t),.35*amp)
-    add(at,noise(t,750,5500)*env(t,.002,.45)*np.exp(-4*t),.104*amp,.32)
-def bass(at,n,amp):
-    t=time(.43);x=2*pi*note(n)*t
-    v=np.tanh(1.34*np.sin(x)+.53*np.sin(x*2)+.21*np.sin(x*3))
-    add(at,v*env(t,.023,.27)*np.exp(-1.72*t),amp)
-def kick(at):
-    t=time(.4)
-    add(at,np.sin(2*pi*49*t-12*np.exp(-t*39))*env(t,.002,.1)*np.exp(-8*t),.445)
-def snap(at):
-    t=time(.5)
-    add(at,(noise(t,310,7200)*.51+np.sin(2*pi*191*t))*env(t,.001,.15)*np.exp(-16*t),.219)
-    add(at,noise(t,640,5400)*env(t,.009,.18)*np.exp(-7*t),.049,.45)
-def swell(hit,d,level):
-    t=time(d)
-    for p in [-.78,.78]:
-        env2=(t/d)**3*env(t,.03,.018)
-        add(hit-d,(np.sin(2*pi*(48*t+190*t**2/d))+noise(t,230,5800))*env2,level,p)
 
-def brasshit(at,n,d,amp):
-    t=time(d)
-    for pan in [-.7,.7]:
-        x=2*pi*note(n)*(1+pan*.01)*(t+.009*(1-np.exp(-30*t)))
-        v=sum(np.sin(k*x+.08*k)*np.exp(-k*(t+.07)*.24)/k**.74 for k in range(1,18))
-        add(at,v*env(t,.028,d*.56),amp,pan)
+def decode(path, channels=1):
+    raw = subprocess.check_output([
+        'ffmpeg', '-v', 'error', '-nostdin', '-i', str(path), '-f', 'f32le',
+        '-ac', str(channels), '-ar', str(sr), 'pipe:1'])
+    x = np.frombuffer(raw, dtype='<f4')
+    return x if channels == 1 else x.reshape((-1, channels))
 
-def metal(at,n,amp,pan):
-    t=time(.48)
-    wave=sum(np.sin(t*2*pi*note(n)*r)*np.exp(-t*11*r) for r in [1,2.53,3.89,6.15])
-    add(at,(wave+noise(t,850,6200)*np.exp(-30*t))*env(t,.002,.12),amp,pan)
 
-# The music, gestures, captions and source recordings are placed on the
-# same 24 fps time line. At 48 kHz each frame holds exactly 2,000 samples.
-def mono(path):
-    out=subprocess.check_output(['ffmpeg','-loglevel','error','-nostdin','-i',str(path),
-          '-f','f32le','-ac','1','-ar',str(sr),'pipe:1'])
-    return np.frombuffer(out,dtype='<f4')
+def gain(db):
+    return np.power(10., db / 20)
 
-def string(at,n,d,amp,pan):
-    t=time(d)
-    f=note(n)
-    p=2*pi*t*f+.025*np.sin(2*pi*4.8*t)*np.clip(4*t,0,1)
-    overtones=sum(np.sin(k*p+.21*k)*np.exp(-.087*k)/k**.52 for k in range(1,11))
-    add(at,overtones*env(t,min(.18,d*.18),d*.46),amp,pan)
 
-# A three-note call on the platform. The low brass takes over on red.
-for n,at in [(62,.25),(69,.75),(74,1.5),(76,2),(77,2.25)]:
-    ping(at,n,.112,-.3)
-for i,rootnote in enumerate([38,34,36,33,38,41,36,33,34,36,38,33,33,38,41,34,31,33,33,38,38]):
-    at=2*i
-    third=rootnote+(4 if rootnote in [34,36,41,33] else 3)
-    if at not in (24,30,36):
-        for n in [rootnote,rootnote+12,third+12,rootnote+19,rootnote+26]:
-            brass(at,n,2.55,.024 if at<26 else .031)
-    for k in range(8):
-        b=at+k/4
-        if b>=40 or 2.4<=b<6 or 15<=b<18.5 or 22.92<=b<26 or 30<=b<34 or 36.72<b<37.5:continue
-        if 26<=b<30:
-            if k%2==0:ping(b,[rootnote+24,rootnote+31,third+24,rootnote+36][k//2],.054,.28*np.sin(b))
-            continue
-        if b<6:continue
-        heavy=(8.5<=b<15 or 20.5<=b<23 or 34<=b<36.75)
-        if k%2==0 or heavy:bass(b,rootnote-12+(12 if k%4==3 else 0),.112 if k%2==0 else .050)
-        if heavy:
-            if k in [0,3,4,6]:kick(b)
-            if k in [2,6]:snap(b)
-            if k%2:
-                t=time(.16)
-                add(b,noise(t,6700,12400)*np.exp(-23*t)*env(t,.002,.11),.037,(-1)**(k//2)*.37)
-            string(b,[rootnote+24,rootnote+19,third+24,rootnote+31][k%4],.36,.064,(-1)**k*.38)
+def fade(data, attack=.004, release=.018):
+    x = np.arange(len(data)) / sr
+    v = np.minimum(1, np.minimum(x / attack, (x[-1] - x) / release))
+    return data * (v if data.ndim == 1 else v[:, None])
 
-for at,n,d in [(1,69,1.65),(2.5,65,2),(4.5,67,1.6),(8.5,62,1.1),(9.5,65,.95),
-               (10.5,69,1.55),(12,72,1.08),(13,74,1),(14,76,1.05),(15,77,2),
-               (17,74,1.5),(18.5,72,1.0),(19.5,69,1),(20.5,74,1),(21.5,76,1.4),
-               (26,62,1.6),(27,69,1),(28,72,1.5),(29,77,1.5),
-               (34,57,1.6),(35,64,1.3),(36,67,.82),(37.5,62,2.85),(39.5,69,2.35)]:
-    for dn,pan in [(0,.56),(-12,-.6)]:string(at,n+dn,d,.051,pan)
-for name in ['home','teo','alarm','run','ladder','summit','relay','radio','convert','subscriber','fence','switch','sky','storage','hard','long','title']:
-    hit=cue[name]
-    big=name in ('home','alarm','switch','title')
-    impact(hit,1.17 if big else .55)
-    if big:
-        brasshit(hit,38,2.73,.068)
-        brasshit(hit,45,2.13,.055)
-    if name not in ('home','radio','relay','summit','teo','storage','title'):
-        swell(hit,1.5 if big else .62,.055 if big else .032)
 
-for name in ['teo','radio','warning']:
-    for j,n in enumerate([80,84,76]):
-        metal(cue[name]+j*.084,n,.037,-.27)
-for j in range(4):ping(cue['alarm']+.5*j,[86,81][j%2],.104,.24)
-for i in range(9):metal(cue['ladder']+.3+i*.222,51+(i%3)*4,.073,.32*(-1)**i)
-for name,n in [('summit',74),('relay',88),('choose',64),('freezeDDL',67),('preflight',69),('subscriber',74),('binaries',72),('origin',76),('hold',52),('sync',69),('short',68),('long',60)]:
-    ping(cue[name],n,.122)
-    metal(cue[name],n-7,.049,-.21)
-for j in range(10):
-    at=cue['hold']+j*.25
-    metal(at,78 if j%2 else 71,.044+j*.003,.25*(-1)**j)
-    if j%2==0:kick(at)
-for j,n in enumerate([50,57,62,65,69,74]):brasshit(cue['switch']+.08*j,n,2.26,.025)
-for j,n in enumerate([62,69,74,77,81,86,81]):ping(cue['title']+j*.5,n,.122)
+def place(at, data, level, pan=0):
+    first = round(at * sr)
+    v = data[max(0, -first):min(len(data), length-first)]
+    if not len(v):
+        return
+    if v.ndim == 1:
+        v = v[:, None] * np.sqrt([1-pan, 1+pan])
+    first = max(0, first)
+    mix[first:first+len(v)] += v * gain(level)
 
-# Actual game recordings, including individual shoe contacts on wet paving.
-locations=json.loads((root/'src/cues.json').read_text())
-bank=mono(root/'src/districts.mp3')
-shoes=mono(root/'src/steps.mp3')
-stride=json.loads((root/'src/footfalls.json').read_text())['slot']
-def sound(at,name,gain,pan=0):
-    offset,duration=locations[name]
-    v=bank[round(sr*offset):round(sr*(offset+duration))]
-    add(at,v,gain,pan)
-sound(0,'carriages',.64,-.21)
-sound(.26,'bell',.51,.22)
-sound(3.4,'pod',.37,.23)
-sound(5.5,'rotor',.52,-.26)
-sound(9,'viaduct',.54,-.31)
-sound(19.05,'typing',.35,.15)
-sound(26.2,'receipt',.46,.2)
-sound(30.53,'spindle',.67,-.25)
-sound(31.9,'drip',.64,.32)
-sound(34.0,'seek',.48,-.34)
-sound(37.5,'wheels',.47,.3)
-for j,k in enumerate([7,12,14,16,37,40,11,13,17]):
-    add(cue['run']+.169*j,shoes[round(k*sr*stride):round((k+1)*sr*stride)],.79,.08*(-1)**j)
 
-echo=np.zeros_like(mix)
-for a in [.069,.103,.176,.289,.412,.583]:
-    k=round(sr*a)
-    echo[k:]+=mix[:-k,::-1]*.064
-mix+=echo
-# Clear the orchestra for the two clock previews and go quiet before
-# the title. Pull back under every spoken line, leaving the voice centred.
-clock=time(end)
-mix*=np.interp(clock,[0,.14,22.8,23.2,25.45,25.91,26,30,30.43,30.5,36.48,36.91,37.45,37.50,40.8,42],
-                   [.36,1,1,.48,.65,.12,1,1,.05,.64,1,.025,.025,1,1,0])[:,None]
-for name,line in [('teo','crew-7-0'),('radio','pg19-0-dispatch'),('uma','case-pg19-0-solved'),('warning','report-pg19-9-7')]:
-    v=mono(root/'public/voices'/(line+'.mp3'))
-    v=signal.sosfilt(signal.butter(2,[115,8100],btype='band',fs=sr,output='sos'),v)
-    at=cue[name]
-    finish=at+len(v)/sr
-    mix*=np.interp(clock,[at-.16,at+.045,finish-.24,finish+.18],[1,.315,.315,1])[:,None]
-    add(at,v,1.41)
-    add(at+.069,v,.066,-.24)
-    add(at+.115,v,.047,.19)
-# Roll one bar before the existing downbeat. Keep the radio and all actions
-# locked to the original score. The rise finishes on the cut to Home.
-lead=cue['home']-cue['island']
-assert lead==2
-mix=np.pad(mix,((round(sr*lead),0),(0,0)))
-impact(0,.69)
-brasshit(0,38,2.28,.053)
-for n in [38,50,57,62,65]:
-    brass(.03,n,2.27,.018)
-for at,n,amp,pan in [(0,74,.107,.25),(.5,69,.082,-.3),(1,65,.089,-.18),(1.5,69,.07,.32)]:
-    ping(at,n,amp,pan)
-    string(at,n-12,1.48,.036,-pan)
-swell(lead,1.42,.056)
-# Small, spatially separated indicators land when the aerial labels appear.
-for frame,n,pan in [(3,74,-.44),(6,77,.54),(10,81,.12),(16,86,-.23)]:
-    metal(lead+frame/24,n,.03,pan)
-mix=np.tanh(mix*1.47)*.866
-mix[-sr:]*=np.linspace(1,0,sr)[:,None]
-assert len(mix)==sr*(end+lead)
-write(sys.argv[1],sr,(mix*32767).astype(np.int16))
+def band(x, low, high):
+    filt = signal.butter(2, [low, high], btype='band', fs=sr, output='sos')
+    return signal.sosfilt(filt, x, axis=0)
+
+
+# Pin gestures in this specific take to picture, preserving pitch. A new
+# performance will have different attacks and should get its own spotting pass.
+anchors = [
+    (0, 0), (6.78, 6.77), (8.84, cue['teo']), (14.88, cue['run']),
+    (19.06, cue['summit']), (22.90, cue['convert']), (25.62, cue['subscriber']),
+    (27.86, cue['fence']), (29.96, cue['switch']), (33.20, cue['storage']),
+    (36.02, cue['hard']), (38.90, cue['title']), (43.4, cue['out'])]
+original = decode(args.music, 2)
+if len(original) < sr * anchors[-1][0]:
+    raise ValueError('Orchestral performance is incomplete')
+with TemporaryDirectory() as work:
+    work = Path(work)
+    points = work / 'timings'
+    points.write_text(''.join(f'{round(a*sr)} {round(b*sr)}\n' for a, b in anchors[1:-1]))
+    write(work/'source.wav', sr, original[:round(sr*anchors[-1][0])])
+    subprocess.run(['rubberband', '-q', '-3', '--centre-focus', '-D', str(cue['out']),
+                    '-M', points, work/'source.wav', work/'print.wav'], check=True)
+    orchestra = decode(work/'print.wav', 2)
+assert abs(len(orchestra)-length) < sr*.05
+orchestra = np.pad(orchestra[:length], ((0, max(0, length-len(orchestra))), (0, 0)))
+# Bring forward the felt piano and first low strings. Leave headroom for
+# the elevated train in the descent. Pull the hall away before the title.
+dynamics = [(0, 1), (3, 1), (5.3, -1), (6.8, -2), (8.3, -3), (12, -2),
+            (14.5, -.8), (19.9, -2), (21, -3), (25.8, -3), (28.8, -4),
+            (31.8, -8), (32, -1), (36.2, -3), (36.5, -9), (39.98, -3),
+            (40, -1), (42.22, -2), (42.9, -26), (43.37, -32),
+            (43.50, -.5), (46.6, 0), (48, -28)]
+music = band(orchestra, 28, 20200) * gain(np.interp(clock, *zip(*dynamics)))[:, None]
+# Build the downbeats from the orchestra's actual bass drum and brass release.
+# Keep the low end mono. Reverse the room tails only on changes of scene.
+def section(a, b):
+    return original[round(sr*a):round(sr*b)].mean(axis=1)
+
+
+big = section(38.84, 42.7)
+drum = band(section(6.68, 7.52), 28, 250)
+def accent(at, level, scale=1):
+    tail = signal.resample_poly(big, round(100*scale), 100)
+    place(at-.065*scale, fade(band(tail, 28, 470), .025, 1.7), level)
+    place(at-.084, fade(drum, .025, .54), level-1.8)
+
+
+def rise(at, duration, level):
+    tail = section(38.95, 38.95+duration)[::-1]
+    place(at-duration, fade(band(tail, 95, 5600), duration*.75, .04), level)
+
+
+accent(.09, -1)
+rise(cue['home'], 1.86, -7)
+accent(cue['home'], -6)
+rise(6.78, 1.4, -6)
+accent(6.78, -5, 2)
+accent(cue['alarm'], -4)
+rise(cue['run'], .72, -8)
+accent(cue['run'], -5)
+accent(cue['summit'], -7)
+rise(cue['convert'], .74, -9)
+accent(cue['fence'], -8)
+rise(cue['switch'], 1.62, -8)
+accent(cue['switch'], -4, 2)
+accent(cue['storage'], -4)
+accent(cue['hard'], -4)
+accent(cue['title'], -1, 2)
+place(cue['title']-.052, fade(big, .01, .95), -7)
+# Protect the centre channel under the crew without shrinking the stereo hall.
+speech = []
+for name, key in [('teo', 'crew-7-0'), ('radio', 'pg19-0-dispatch'),
+                  ('uma', 'case-pg19-0-solved'), ('warning', 'report-pg19-9-7')]:
+    line = band(decode(root/'public/voices'/(key+'.mp3')), 100, 11300)
+    at = cue[name]
+    stop = at + len(line)/sr
+    dip = np.interp(clock, [at-.21, at+.025, stop-.15, stop+.18], [0, 1, 1, 0])
+    centre = music.mean(axis=1)
+    music -= (dip*(.25*centre + .14*band(centre, 340, 4800)))[:, None]
+    music *= gain(-5.3*dip)[:, None]
+    speech.append((at, line))
+mix += music
+
+# Physical sounds come from the same banks as the game. No electronic beat,
+# repetitive warning tones or synthesized clicks in the dialogue track.
+bank = decode(root/'src/districts.mp3')
+locations = json.loads((root/'src/cues.json').read_text())
+def sound(at, name, level, pan=0, span=None):
+    offset, duration = locations[name]
+    v = bank[round(offset*sr):round((offset+min(span or duration, duration))*sr)]
+    place(at, fade(v, .009, min(.22, duration*.13)), level, pan)
+
+
+sound(.02, 'ferry', -3, -.22)
+sound(2.85, 'carriages', -2, -.17)
+sound(5.15, 'tyres', 0, .29, 2.8)
+sound(6.33, 'viaduct', 2, -.12, 2.12)
+sound(7.33, 'pod', 1, .35)
+sound(7.92, 'awning', -5, .19, 3.2)
+sound(11.67, 'rotor', -1, -.29)
+sound(cue['alarm'], 'relay', 1)
+sound(cue['run']+.04, 'viaduct', -2, -.23)
+shoes = decode(root/'src/steps.mp3')
+stride = json.loads((root/'src/footfalls.json').read_text())['slot']
+for j, k in enumerate([7, 12, 14, 16, 37, 40, 11, 13, 17]):
+    place(cue['run'] + .169*j, shoes[round(k*stride*sr):round((k+1)*stride*sr)], 0, .1*(-1)**j)
+for j in range(9):
+    sound(cue['ladder']+.17+.23*j, ['bracket','latch','rack'][j%3], -4, .23*(-1)**j, .28)
+sound(cue['relay'], 'cable', -5, .09, 1.6)
+sound(cue['convert']+.12, 'typing', -2, .15)
+for label in ['choose', 'freezeDDL', 'preflight', 'subscriber', 'binaries', 'origin', 'hold', 'sync', 'short', 'long']:
+    sound(cue[label], 'enter' if label in ['subscriber','sync'] else 'relay', -4, -.24, .34)
+sound(cue['hold'], 'print', -4, .2, 2.36)
+sound(cue['switch'], 'receipt', -1, .18)
+sound(cue['sky'], 'carriages', -3, -.22, 3.3)
+sound(cue['storage'], 'spindle', 0, -.29)
+sound(cue['storage']+1.72, 'drip', -2, .31)
+sound(cue['hard'], 'seek', 1, -.34)
+sound(cue['long'], 'bolt', 2, .24, .92)
+sound(cue['title'], 'wheels', -3, .18)
+
+for at, line in speech:
+    rms = np.sqrt(np.mean(line**2))
+    level = -17.8 - 20*np.log10(rms)
+    place(at, line, level)
+    place(at+.055, line, level-29, -.33)
+    place(at+.102, line, level-32, .36)
+
+mix = fade(mix, .018, 1.06)
+# Stereo-linked lookahead limiter. Leave headroom for AAC true peaks.
+peak = maximum_filter1d(abs(mix).max(axis=1), 2401)
+control = np.minimum(1, .817/np.maximum(peak, 1e-6))
+control = signal.fftconvolve(np.pad(control, 600, mode='edge'), np.hanning(1201)/600, mode='valid')
+mix *= control[:, None]
+assert np.isfinite(mix).all() and np.max(abs(mix)) < .86
+write(args.output, sr, np.round(mix*32767).astype(np.int16))

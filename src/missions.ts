@@ -16,7 +16,7 @@ export const campaigns = {
       'Buffer waits and the missing alert',
       'NOT IN, NULLs and anti joins',
       'Autovacuum priorities and parallel workers',
-      'Native REPACK · Storage −52 m',
+      'REPACK (CONCURRENTLY) · Storage −52 m',
     ],
   },
   rush: {

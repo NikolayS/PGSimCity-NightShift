@@ -68,7 +68,7 @@ export function missionBoard(
           (mission, index) => `
       <button data-mission="${index}">
         <span class="index">${pad(index + 1)}</span>
-        <span><strong>${mission.name}</strong><span class="topic">${level === 'hard' && key === 'pg19' && index === 4 ? 'REPACK vs pg_repack · 60 s reader' : level === 'hard' && key === 'pg19' && index === 2 ? 'NOT IN · Online NOT NULL on 2.4 TiB' : group.topics[index]}</span></span>
+        <span><strong>${mission.name}</strong><span class="topic">${level === 'hard' && key === 'pg19' && index === 4 ? 'REPACK (CONCURRENTLY) vs pg_repack · 60 s reader' : level === 'hard' && key === 'pg19' && index === 2 ? 'NOT IN · Online NOT NULL on 2.4 TiB' : group.topics[index]}</span></span>
         <span class="risk">${risk(key, index)}</span><span aria-hidden="true">→</span>
       </button>
       ${archived(key, index)}`,
