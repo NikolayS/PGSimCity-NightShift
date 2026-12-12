@@ -743,13 +743,12 @@ function jump() {
   if (mode === 'play' && player.height === 0) player.velocity = 6.3
 }
 
-// Browsers permit playback on the first gesture. Sound starts enabled.
+// A reload or audio interruption can suspend the context even after the
+// first gesture. Keep listening so the next deliberate input can resume it.
 function unlockSound(e: Event) {
   if (!e.isTrusted || (e.type === 'pointerdown' && (e as PointerEvent).pointerType !== 'mouse')) return
+  if (e.type === 'keydown' && (e as KeyboardEvent).repeat) return
   wakeAudio()
-  if (audible && document.body.dataset.mode !== 'trailer')
-    for (const event of ['pointerdown', 'pointerup', 'keydown', 'click'])
-      removeEventListener(event, unlockSound, true)
 }
 for (const ev of ['pointerdown', 'pointerup', 'keydown', 'click']) addEventListener(ev, unlockSound, true)
 function leaveTrailer() {

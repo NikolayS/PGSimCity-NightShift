@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 export async function runSequence({ send, logs, url }) {
   const ev = async (expression) => {
-    const r = await send('Runtime.evaluate', { expression, returnByValue: true })
+    const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
     if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description)
     return r.result.value
   }
@@ -49,6 +49,12 @@ export async function runSequence({ send, logs, url }) {
   console.log('Touch sound running')
   await touch('sound')
   assert.equal(await ev("sound.getAttribute('aria-label')"), 'Turn on audio')
+  if (!url.includes('/street/')) {
+    await ev('testSound.suspend()')
+    await ev('testSound.dispatchEvent(new Event("error"))')
+    await wait(500)
+    assert.equal(await ev('testSound.state'), 'suspended')
+  }
   await touch('sound')
   assert.equal(await ev("sound.getAttribute('aria-label')"), 'Mute audio')
   if (!url.includes('/street/')) {
@@ -64,7 +70,7 @@ export async function runSequence({ send, logs, url }) {
           return
         await wait(50)
       }
-      throw Error('Did not hear ' + (await ev('panel.innerText')))
+      throw Error('Did not hear ' + (await ev('[testSound.state, testSound.currentTime, panel.innerText]')))
     }
     await checkPlaying()
     console.log('Playing', await ev('heading.innerText'))
@@ -76,8 +82,18 @@ export async function runSequence({ send, logs, url }) {
     await ev("for(const j of [2,1,0])panel.querySelectorAll('.actions button')[j].click()")
     await checkPlaying()
     assert.match(await ev('panel.querySelector("p").textContent'), /system ID/)
+    await ev('testSound.suspend()')
+    assert.equal(await ev('testSound.state'), 'suspended')
     await touch('replay')
+    assert.equal(await ev('testSound.state'), 'running')
     await checkPlaying()
+    console.log('Replay resumed an interrupted audio context')
+    const before = await ev('testSound.currentTime')
+    await ev('testSound.suspend()')
+    await ev('testSound.dispatchEvent(new Event("error"))')
+    for (let i = 0; i < 60 && (await ev('testSound.currentTime')) < before + 0.2; i++) await wait(100)
+    assert.ok((await ev('testSound.currentTime')) >= before + 0.2)
+    console.log('Audio clock resumed after a simulated device error. Mute respected.')
     await ev("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}))")
     assert.equal(await ev('replay.disabled'), true)
     await ev("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}))")
@@ -95,7 +111,9 @@ export async function runSequence({ send, logs, url }) {
     await touch('start')
     await touch('talk')
     assert.equal(await ev("spoken.getAttribute('aria-pressed')"), 'false')
+    await ev('testSound.suspend()')
     await touch('spoken')
+    assert.equal(await ev('testSound.state'), 'running')
     await checkPlaying()
     console.log('Voice activity, replay, overlapping responses, separate mute and return visits passed.')
   }

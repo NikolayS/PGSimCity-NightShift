@@ -2,9 +2,20 @@ import { carriageX } from './rail'
 let ctx: AudioContext, bus: GainNode, noise: AudioBuffer
 export let audible = true
 export function wakeAudio() {
-  if (!audible || typeof AudioContext === 'undefined') return
+  if (!audible || typeof AudioContext === 'undefined' || ctx?.state === 'running') return
   if (!ctx) {
     ctx = new AudioContext()
+    // Chrome can report a device error shortly after a successful start,
+    // then suspend the context. Retry just that failure, on the same output.
+    // Ordinary suspensions still wait for input. Never retry while muted.
+    let retries = 0
+    ctx.addEventListener('error', () => {
+      if (retries >= 2 || !audible || document.hidden || trailer) return
+      const delay = retries++ ? 1250 : 300
+      setTimeout(() => {
+        if (!document.hidden && !trailer && audible && ctx.state === 'suspended') wakeAudio()
+      }, delay)
+    })
     bus = ctx.createGain()
     bus.connect(ctx.destination)
     noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
@@ -30,7 +41,7 @@ export function wakeAudio() {
     }
   }
   mix()
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
 }
 export function switchAudio() {
   audible = !audible
@@ -41,7 +52,7 @@ export function switchAudio() {
   if (audible) chime([330, 495])
 }
 export function chime(notes: number[]) {
-  if (!audible || !ctx) return
+  if (!audible || ctx?.state !== 'running') return
   notes.forEach((n, i) => {
     const tone = ctx.createOscillator(),
       gain = ctx.createGain(),
@@ -57,7 +68,7 @@ export function chime(notes: number[]) {
   })
 }
 export function footstep() {
-  if (!audible || !ctx) return
+  if (!audible || ctx?.state !== 'running') return
   const src = ctx.createBufferSource(),
     filter = ctx.createBiquadFilter(),
     gain = ctx.createGain()
