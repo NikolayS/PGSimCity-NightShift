@@ -115,6 +115,7 @@ if (!pg19) {
   }
 }
 let city: Awaited<ReturnType<typeof buildCity>>
+let theme: Loader['theme']
 let mode = 'loading',
   brief = 0,
   now = 0
@@ -376,6 +377,10 @@ function setMode(next: string) {
     if (old === 'terminal' || old === 'failed') stopVoice()
   }
   mode = document.body.dataset.mode = next
+  if (next === 'play' || next === 'film') {
+    theme?.end()
+    theme = undefined
+  } else theme?.update()
   resetInput()
   el('overlay').hidden = ['play', 'loading', 'menu', 'film'].includes(mode)
   el('hud').hidden = mode !== 'play'
@@ -1066,6 +1071,7 @@ function jump() {
 // first gesture. Keep listening so the next deliberate input can resume it.
 function unlockSound(e: Event) {
   if (mode === 'loading') return
+  if (theme?.waiting() && (e.target as Element)?.closest?.('#sound')) return
   if (!e.isTrusted || (e.type === 'pointerdown' && (e as PointerEvent).pointerType !== 'mouse')) return
   if (e.type === 'keydown' && (e as KeyboardEvent).repeat) return
   wakeAudio()
@@ -1120,6 +1126,7 @@ el('watch').onclick = () => {
 function sound() {
   radioStation.off()
   switchAudio()
+  theme?.update()
   paintSound()
   const note = panel.querySelector<HTMLButtonElement>('.crewNote button')
   if (note) note.disabled = !audible || !spoken
@@ -1138,7 +1145,11 @@ function sound() {
 }
 function paintSound() {
   el('wave').setAttribute('d', audible ? 'M16 8q4 4 0 8m3-11q7 7 0 14' : 'm16 10 5 5m0-5-5 5')
-  el('sound').setAttribute('aria-label', audible ? 'Mute audio' : 'Turn on audio')
+  const button = el('sound')
+  const playMusic = mode === 'menu' && !!theme?.waiting()
+  button.toggleAttribute('data-music', playMusic)
+  button.setAttribute('aria-label', playMusic ? 'Play music' : audible ? 'Mute audio' : 'Turn on audio')
+  button.title = playMusic ? 'Play Night Express' : 'Sound (M)'
 }
 function full() {
   if (document.fullscreenElement) void document.exitFullscreen()
@@ -1152,7 +1163,10 @@ el('start').onclick = () => {
 el('choose').onclick = () => chooseMission()
 el('fresh').onclick = fresh
 el('help').onclick = help
-el('sound').onclick = sound
+el('sound').onclick = () => {
+  if (mode === 'menu' && theme?.waiting()) theme.resume()
+  else sound()
+}
 el('full').onclick = full
 el('pause').onclick = pause
 el('use').onclick = use
@@ -1706,6 +1720,8 @@ function frame(t: number) {
   requestAnimationFrame(frame)
 }
 export async function init(loader: Loader) {
+  theme = loader.theme
+  theme?.bind(paintSound)
   if (!film) loadCityAudio()
   loader.report('Loading typefaces')
   await Promise.all([

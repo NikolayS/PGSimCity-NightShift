@@ -153,6 +153,7 @@ export function introScore(ctx: BaseAudioContext, output: AudioNode) {
   }
   return {
     bar,
+    bars: bars.length,
     seconds: 4 * beat,
     stop() {
       for (const voice of voices) voice.stop()

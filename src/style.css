@@ -101,6 +101,28 @@ button:active {
   border: 1px solid #dcf4ff4d;
   border-radius: 3px;
 }
+.settings #sound[data-music] {
+  width: auto;
+  padding: 0 12px;
+  font: 500 12px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-color: var(--aqua);
+  color: var(--aqua);
+  background: #071827eb;
+}
+#sound[data-music] svg {
+  display: none;
+}
+#sound[data-music]::after {
+  content: '▶ ' attr(aria-label);
+}
+@media (max-width: 380px) {
+  .settings #sound[data-music] {
+    font-size: 10px;
+    padding: 0 8px;
+  }
+}
 .settings button:hover,
 .secondary:hover {
   background: #32668599;

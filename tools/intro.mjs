@@ -86,7 +86,7 @@ export async function runSequence({ send, output, logs }) {
     )
     if (!autoplay) {
       await snap(phone ? 'phone' : 'prompt')
-      assert.match(await ev('intro.textContent'), /Play intro/)
+      assert.match(await ev('intro.textContent'), /Play music/)
       await click(phone ? 'arrival' : 'intro')
     }
     await until("intro.dataset.playing==='true' && rms()>.009")
@@ -109,11 +109,16 @@ export async function runSequence({ send, output, logs }) {
   await mute()
   await until("intro.dataset.playing==='true'&&rms()>.004")
   await finish()
-  await until('device.currentTime > 5 && rms()===0')
+  await until('device.currentTime > 5 && rms()>.003')
+  await click('choose')
+  await until("document.body.dataset.mode==='missions' && rms()>.003")
+  await click('closeBoard')
+  await until("document.body.dataset.mode==='menu' && rms()>.003")
+  console.log('Music continued through the title and mission board')
   await click('start')
   await until("document.body.dataset.mode==='play'&&rms(2)>.002")
   assert.equal(await ev('devices'), 1)
-  assert.equal(await ev('rms()'), 0)
+  await until('rms()===0')
   console.log('Music faded before dispatch. One audio device.')
   await load(true)
   await mute()
@@ -130,19 +135,43 @@ export async function runSequence({ send, output, logs }) {
   assert.ok(
     await ev("!performance.getEntriesByType('resource').some(x=>x.name.includes('night-express.mp3'))"),
   )
-  // On a fast load, an already-playing score can still be fading at Start.
+  // A fast load can reach the title before the first gesture.
   await send('Network.setCacheDisabled', { cacheDisabled: false })
-  await ev('window.outgoing=true')
-  await send('Page.reload')
-  await wait(170)
-  await until("!window.outgoing&&document.body?.dataset.mode==='menu'&&!document.getElementById('arrival')")
-  if (await ev("device.state==='running' && meters.length===1")) {
-    console.log('Quick load', await ev('[device.currentTime,rms()]'))
-    await click('start')
-    await until("document.body.dataset.mode==='play' && rms(2)>.002")
-    await wait(180)
-    assert.equal(await ev('rms()'), 0)
-    assert.equal(await ev('devices'), 1)
+  const freshTitle = async () => {
+    await ev('window.outgoing=true')
+    await send('Page.reload')
+    await wait(170)
+    await until(
+      "!window.outgoing&&document.body?.dataset.mode==='menu'&&!document.getElementById('arrival')",
+    )
   }
+  await freshTitle()
+  const blocked = await ev("device.state!=='running'")
+  console.log('Quick load', await ev("[device.state, sound.getAttribute('aria-label'),rms()]"))
+  await snap('title')
+  if (blocked) {
+    assert.equal(await ev("sound.getAttribute('aria-label')"), 'Play music')
+    await click('sound')
+  }
+  await until("device.state==='running' && sound.getAttribute('aria-label')==='Mute audio' && rms()>.003")
+  await click('sound')
+  await until("sound.getAttribute('aria-label')==='Turn on audio' && rms()===0")
+  await click('sound')
+  await until('rms()>.003')
+  await click('start')
+  await until("document.body.dataset.mode==='play' && rms(2)>.002")
+  await until('rms()===0')
+  assert.equal(await ev('devices'), 1)
+  await freshTitle()
+  await click('choose')
+  await until("document.body.dataset.mode==='missions' && meters.some((_,i)=>rms(i)>.003)")
+  await wait(950)
+  await until('meters.some((_,i)=>rms(i)>.003)')
+  console.log('First gesture on Choose mission', await ev('[device.state,meters.map((_,i)=>rms(i))]'))
+  await click('closeBoard')
+  await click('watch')
+  await until("document.querySelector('video')?.currentTime>.1 && meters.every((_,i)=>rms(i)===0)")
+  assert.equal(await ev("document.querySelector('video').muted"), false)
+  console.log('No intro under the trailer')
   assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')), logs.join('\n'))
 }

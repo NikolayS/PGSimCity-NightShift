@@ -31,9 +31,9 @@ async function stage(name: keyof typeof stageNumbers, message: string) {
     await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 }
 
-export type Loader = { stage: typeof stage; report: typeof report }
+export type Loader = { stage: typeof stage; report: typeof report; theme: ReturnType<typeof beginIntro> }
 
-const endIntro = beginIntro()
+const theme = beginIntro()
 
 async function boot() {
   const module = import('./main')
@@ -44,8 +44,7 @@ async function boot() {
     if (dialog.open) game.earlyBoard(dialog)
   }
   const game = await module
-  await game.init({ stage, report })
-  endIntro?.(document.body.dataset.mode === 'menu')
+  await game.init({ stage, report, theme })
   cover.inert = true
   if (document.body.dataset.mode === 'menu' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     steps.at(-1)!.classList.add('passed')
@@ -62,7 +61,7 @@ async function boot() {
 
 boot().catch((error) => {
   document.querySelector<HTMLDialogElement>('#preboard')?.close()
-  endIntro?.(false)
+  theme?.end()
   console.error(error)
   document.body.dataset.mode = 'error'
   cover.classList.add('failed')
