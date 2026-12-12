@@ -23,3 +23,40 @@ https://github.com/thewh1teagle/kokoro-onnx
 Shoe recordings adapted from "Footsteps" by GboxMikeFozzy, CC0 1.0.
 https://opengameart.org/content/footsteps-0
 The six recordings were filtered, softened, level matched and combined.
+
+Location audio in src/districts.mp3 uses the following CC0 1.0 recordings.
+https://creativecommons.org/publicdomain/zero/1.0/
+Excerpts were mixed to mono, trimmed, filtered and level matched. Some were
+retimed or combined. The editing recipe is in tools/districts.py.
+
+Freesound
+express — Frecciarossa train passing.wav by ujonathan
+https://freesound.org/people/ujonathan/sounds/649369/
+train — Train passing by. by Tom_Kaszuba
+https://freesound.org/people/Tom_Kaszuba/sounds/660841/
+cafe — Coffee Shop Chatter by bvsowle
+https://freesound.org/people/bvsowle/sounds/457895/
+ticket — Ticket machine printing a ticket by Licorne_En_Fer
+https://freesound.org/people/Licorne_En_Fer/sounds/772976/
+receipt — Receipt Printing by mrlibrary03
+https://freesound.org/people/mrlibrary03/sounds/587801/
+press — epson receipt printer3 by azumarill
+https://freesound.org/people/azumarill/sounds/345056/
+lift — Elevator_Door_Ding by T.I.B
+https://freesound.org/people/T.I.B/sounds/788698/
+motor — Electrical mechanism (small chain motor) by xkeril
+https://freesound.org/people/xkeril/sounds/869543/
+door — Elevator door closing by LukaCafuka
+https://freesound.org/people/LukaCafuka/sounds/843022/
+harbor — WavesOnTheShore.wav by richardemoore
+https://freesound.org/people/richardemoore/sounds/260263/
+
+OpenGameArt
+Mechanical Sounds by BMacZero (Brian MacIntosh)
+https://opengameart.org/content/mechanical-sounds
+Keyboard Soundpack #1 by unicaegames
+https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes
+Object Dropping into Water by angeloyazar
+https://opengameart.org/content/object-dropping-into-water-0
+Solo Seagull Sound Effects by Rango Mango
+https://opengameart.org/content/solo-seagull-sound-effects
