@@ -156,7 +156,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   relay.position.set(0, 9.68, -144.5)
   scene.add(relay)
   const bloom = streetBloom(gfx)
-  const { night, occlusion, light, cage, wetAt, detail } = await nightlife(
+  const { night, occlusion, light, cage, wetAt, detail, splash } = await nightlife(
     scene,
     ground.group,
     collision,
@@ -286,7 +286,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     wetAt,
     camera,
     flights,
-    splash: water.splash,
+    splash,
     path,
     nav,
     garden,

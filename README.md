@@ -101,9 +101,11 @@ Read the green street signs at intersections or check the name under the minimap
 
 [Visit the north ramp](https://nikolays.github.io/PGSimCity-NightShift/?pool) to start a single incident next to the water without changing your mission checkpoint. From Backend Row, cross Query Lane and take the North Causeway. All four bridges have illuminated swimmer signs. Look for **Buffer Pool** in the centre of the map.
 
+[See the view at water level](https://nikolays.github.io/PGSimCity-NightShift/buffer-pool.png). In Auto and Ultra, the pool reflects the skyline, ramp signs and wall lights. Swim toward a gate to break up its reflection, then stop and watch your wake settle. Fast keeps the moving surface and uses the sky and gate lights for reflections.
+
 Walk down a ramp to start swimming. Use **WASD** to steer and **Shift** for a faster stroke. Hold **C** to dive, let go to float or hold **Space** to rise quickly. On touchscreens, use the stick and hold **↓ Dive** or **↑**. Swim up a ramp under a gold exit sign, or tap **Swim out** or hold **R** to return to your mission.
 
-The waterline tracks occupied frames in PGSimCity’s representative sample. It does not measure the cache hit ratio. The readout follows the tile beneath you. The simulation shows clean and dirty pages, pins and `usage_count`. Heights, swimming, and block labels are illustrative. Tiles outside the current sample have no page to inspect.
+The mean waterline tracks occupied frames in PGSimCity’s representative sample. The amber ring marks the position of the model’s clock hand. The waves and rain are visual effects. It does not measure the cache hit ratio. The readout follows the tile beneath you. The simulation shows clean and dirty pages, pins and `usage_count`. Heights, swimming, and block labels are illustrative. Tiles outside the current sample have no page to inspect.
 
 ### Down to storage
 
@@ -208,6 +210,8 @@ Serve the built `dist` directory with `npx vite preview`. Run `tools/opening.mjs
 Run `tools/loading.mjs` as the Chrome sequence to test the preloader. This check throttles a cold load, interrupts three requests in the isolated browser and verifies recovery, another visit and entry into play with reduced motion. The intentional interruptions produce network errors in the console.
 
 To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The default run uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. Use `?pg19&bench=laptop` for 1366 × 768 at scale 1 with 2× CPU slowdown or `?pg19&bench=phone` for 390 × 844 at scale 3 with touch and 4× CPU slowdown. Both profiles use the host GPU. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
+
+Run `tools/pool-play.mjs` on `?pool` to measure swimming and floating, check a dive and return, and compare the surface in Fast, Ultra and Auto. Use `?pool&bench=phone` for the same touch and CPU emulation as the frame benchmark. Run `tools/swimming.mjs` on the development URL `?film&pg19` to test all four ramps and the guided paths back to the street.
 
 Use `?pg19&surge` to exercise both optional street challenges, including failures, retries, a pause, the handoff to the queue and the extra lab clue. Use `?tryLevels` with `tools/missions.mjs` for the preloader, Easy retries and Hard countdown. Use `?difficulty=hard` with `tools/advanced.mjs` and `tools/walk.mjs` for the extra decisions. The mission picker test deliberately loses at the second REPACK stop and checks retry and checkpoint isolation. Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
 

@@ -139,7 +139,8 @@ export async function nightlife(
   )
   sky.name = 'Night sky'
   scene.add(sky)
-  poolOptics(scene, dusk)
+  const optics = poolOptics(scene, dusk)
+  const basinGroup = scene.getObjectByName('buffer.water')!
   // Preserve the model-owned Raft edges, positions and live reachability
   // colours. Their overview cross section is almost a metre wide at eye level.
   const links = scene.getObjectByName('ha.raft-links')
@@ -284,6 +285,8 @@ export async function nightlife(
     }
     mirror.layers.set(full ? 0 : reflectionLayer)
     aprons.visible = false
+    const basinVisible = basinGroup.visible
+    basinGroup.visible = false
     // The primary render has just updated all world transforms. Reuse them for
     // the nested mirror pass, including animated doors, pilots and passengers.
     const automatic = scene.matrixWorldAutoUpdate
@@ -293,6 +296,7 @@ export async function nightlife(
     } finally {
       scene.matrixWorldAutoUpdate = automatic
       aprons.visible = true
+      basinGroup.visible = basinVisible
     }
   }
   const b = new Batch()
@@ -904,11 +908,14 @@ export async function nightlife(
   const original = boards.map((q) => q.material.color.clone())
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
   // Let the reflected surfaces carry colour, without mirroring the haze itself.
+  street.layers.disable(reflectionLayer)
+  aprons.traverse((o) => o.layers.disable(reflectionLayer))
   shafts.layers.disable(reflectionLayer)
   mist.layers.disable(reflectionLayer)
   rain.layers.disable(reflectionLayer)
   function night(t: number, level: string, holder: number, elevation: number, submerged: boolean) {
     full = level === 'ultra'
+    optics.tick(t, level)
     rainMat.uniforms.time.value = clock.value = t
     rail.position.x = carriageX(t)
     boards.forEach((q, i) =>
@@ -918,5 +925,5 @@ export async function nightlife(
     mist.visible = !reduceMotion.matches && level !== 'low'
     rain.visible = !submerged && elevation > -5 && elevation < 105 && !reduceMotion.matches
   }
-  return { night, occlusion, light, cage, wetAt, detail }
+  return { night, occlusion, light, cage, wetAt, detail, splash: optics.splash }
 }
