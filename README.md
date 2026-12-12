@@ -33,17 +33,25 @@ The six markers follow the [August 2026 discussion on pgsql-hackers](https://www
 
 The first visit in a tab opens with a [54-second flight into the city](https://nikolays.github.io/PGSimCity-NightShift/?trailer). The game loads underneath. **Skip to game** or **Esc** takes you to the title, or to the loading screen if the city is still building. **Choose mission** lets you queue a shift immediately. The title screen has the full 1080p replay. To go directly to the title, [skip the trailer](https://nikolays.github.io/PGSimCity-NightShift/?play). Direct mission and destination links also skip it, as do reduced motion and browser-reported data saver mode.
 
-Sound starts enabled. If your browser blocks autoplay with sound, the speaker turns amber. Tap the picture, press **M** or click **Enable sound** to hear the trailer. The first ordinary interaction also unlocks the loading and title music. While sound is playing, the speaker or **M** mutes the whole game. Your mute carries into the shift until you turn sound back on. The piano, strings and station bell theme ends when the crew makes its first dispatch.
+Sound starts enabled. If your browser blocks autoplay with sound, the speaker turns amber. Tap the picture, press **M** or click **Sound on click** or **Sound on tap** to hear the trailer. The first ordinary interaction also unlocks the loading and title music. While sound is playing, the speaker or **M** mutes the whole game. Your mute carries into the shift until you turn sound back on. The piano, strings and station bell theme ends when the crew makes its first dispatch.
 
-## tmux at the consoles
+## The browser workstation
 
-[See the workstation](public/workstation.png). Each active console has a tmux strip below its title. Choose **0:psql** for database checks or **1:sh** for shell utilities. Use **Ctrl+B**, then **N** to switch windows. Tap a check or type `help` to see supported commands. Up and Down recall commands. In psql, `\x` turns on vertical output for narrow screens. **Esc** returns to the desk. The timer on Hard keeps running.
+Press **~** or the backtick key on the street or at a station to [open the workstation](public/workstation.png). The tmux-style bar also opens from the station panel. Use **Ctrl+B** then **N**, or choose a window directly. **Esc** goes back. The Hard timer keeps running at the desk.
 
-- At Backend Row, inspect Blue with `SHOW wal_level;` and **System ID**. Compare the full identifiers on a real system. The game abbreviates them. Once you match a spare and freeze schema changes, switch to Green’s shell and run **Dry run**. This advances the same preview as the desk button.
-- In [The empty train](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=3), try the three passenger filters in psql. Run **Original** first, then compare the counts. Your selection carries back to the desk, where you decide whether to open the gate.
-- During offline recovery, the shell stays available while the database session is unavailable.
+| Window | What runs | Try it |
+| --- | --- | --- |
+| **0:psql** | [PGlite](https://pglite.dev/) runs a real, disposable PostgreSQL 19 database in WebAssembly. The game implements a subset of psql commands against its catalogs. | `\d`, `\d orders`, `SELECT version();`, `EXPLAIN SELECT * FROM orders WHERE id = 55;` |
+| **1:sh** | [Bashkit](https://github.com/everruns/bashkit) runs a shell in WebAssembly with a virtual filesystem. PostgreSQL utilities, service state, and Patroni are simulated. | `ls`, `cat README`, `cat "$PGDATA/PG_VERSION"`, `systemctl status postgresql`, `echo $?` |
+| **2:case** | The current mission’s simulated readings, including properties of Blue and Green that differ from the local SQL sample. | At Backend Row choose **wal level** and **System ID**. IDs are shortened for the game. Compare full identifiers on real servers. |
 
-This is a simulation with a fixed set of commands. Results use the current case data. The terminal keeps history in memory, sends no commands to a server and runs no system processes. The original click controls still work independently. To check the SQL on local throwaway PostgreSQL 17, 18 and 19 instances, run `bash tools/check-console.sh`. The script checks the replay-pause function with EXPLAIN on a primary. A live result requires a standby.
+Each engine downloads only when you open its window. Type `help` for shortcuts. Up and Down recall commands. Use `\x` for vertical results. The display previews up to 80 rows and 36 columns. **Reset** discards changes in that window. **Ctrl+C** while busy resets a stalled session. Commands run locally in workers. Neither window connects to your machine’s files or an external cluster.
+
+- After matching a spare and freezing schema changes, choose **Dry run** in Green’s shell. This records the same free rehearsal as the desk button. The conversion still requires your decision.
+- In [The empty train](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=3), run **Original** and compare the two passenger filters in PostgreSQL. If your count matches the incident, the selection carries back to the desk. The sample resets at the next stop.
+- During offline recovery the shell opens first. The local practice database remains separate from the unavailable mission server.
+
+To check the SQL on local throwaway PostgreSQL 17, 18 and 19 instances, run `bash tools/check-console.sh`. The script checks the replay-pause function with EXPLAIN on a primary. A live result requires a standby.
 
 ## AI desk
 
@@ -113,7 +121,7 @@ Read the green street signs at intersections or check the name under the minimap
 
 [See the view at water level](https://nikolays.github.io/PGSimCity-NightShift/buffer-pool.png). In Auto and Ultra, the pool reflects the skyline, ramp signs and wall lights. Swim toward a gate to break up its reflection, then stop and watch your wake settle. Fast keeps the moving surface and uses the sky and gate lights for reflections.
 
-Walk down a ramp to start swimming. Use **WASD** to steer and **Shift** for a faster stroke. Hold **C** to dive, let go to float or hold **Space** to rise quickly. On touchscreens, use the stick and hold **↓ Dive** or **↑**. Swim up a ramp under a gold exit sign, or tap **Swim out** or hold **R** to return to your mission.
+Walk down a ramp to start swimming. Use **WASD** to steer and **Shift** for a faster stroke. Tap **C** or **Dive** to stay underwater. Press **Space** or **↑** to surface. Hold the dive control and release for a short dive. Move past the shallow ramp before diving. Swim up a ramp under a gold exit sign, or tap **Swim out** or hold **R** to return to your mission.
 
 The mean waterline tracks occupied frames in PGSimCity’s representative sample. The amber ring marks the position of the model’s clock hand. The waves and rain are visual effects. It does not measure the cache hit ratio. The readout follows the tile beneath you. The simulation shows clean and dirty pages, pins and `usage_count`. Heights, swimming, and block labels are illustrative. Tiles outside the current sample have no page to inspect.
 
@@ -127,7 +135,7 @@ The mean waterline tracks occupied frames in PGSimCity’s representative sample
 
 ## Your shift
 
-* Click the street to walk a short distance. Drag to look around. Click a nearby crew member to talk, or click the console to inspect it. The cursor stays free. For continuous mouse look, open **Pause** and choose **Resume with mouse lock**. Press **Esc** to release it.
+* Click the street to walk a short distance. Drag to look around. Click a nearby crew member to talk, or click the console to inspect it. The cursor stays free. For continuous mouse look, choose **Mouse look** or press **X**. Press **Esc** to release it.
 * Move with **WASD** and turn with the left and right arrow keys. Hold **Shift** to run. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
 * Click the gold diamond or the gold destination button to follow the route to the next stop. Use **Stop walking**, drag the view, or move manually to take over. You can also follow the gold arrows on foot. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
 * Walk around the crew. A direct approach stops at arm’s length. You can slide past a shoulder, and passing workers wait if you stand in their way. The guide takes you around patrol routes.
@@ -140,13 +148,13 @@ The mean waterline tracks occupied frames in PGSimCity’s representative sample
 * **Q** or the Traffic button labels visible pods with their backend PIDs. Blue pods carry SQL requests. Green pods bring back results. Red pods hover at blocked backends. The simulation supplies query, result and buffer events. The game samples busy routes and uses illustrative flight times.
 * Watch the kiosk and its six miniature drones while you work. The signal changes as you make decisions and the station stays green when you clear it. Larger screens show the street next to the controls. Tall phones keep a view above them. Press **Q** on the street to see the current route and reading. Open **City traffic** in a console to compare the impact of different actions. On wide screens it opens alongside the controls. Queue lengths and delays come from the exercise. Each miniature drone represents part of the display and has no backend PID.
 * The upper-right counter shows the frame rate while the city is running. The title screen idles at up to 30 FPS. Press **G** or click the counter to cycle through **Auto**, **Fast** and **Ultra**. Your browser remembers the choice. Auto keeps HDR lighting, rain, bloom and street reflections, adjusts the 3D resolution under load and keeps the HUD at display resolution. Fast skips bloom and the reflected city. Ultra uses the full effects and up to 2× display scale.
-* **P** or the pause button pauses play. Escape stops automatic walking or closes an open panel. Sound defaults on after a browser gesture. The title-screen trailer plays with stereo sound and respects mute. **M** toggles sound and **F** toggles fullscreen. On touchscreens, use the left stick, swipe on the right and use the on-screen buttons.
+* **Esc** releases mouse look, closes the active panel or pauses street play. **P** also opens Pause. Use **Bloom** there to switch off halos. The game saves that setting. Sound defaults on after a browser gesture. The title-screen trailer plays with stereo sound and respects mute. **M** toggles sound and **F** toggles fullscreen. On touchscreens, use the left stick, swipe on the right and use the on-screen buttons.
 
 ## PostgreSQL 19 field guide
 
 Open **PostgreSQL lab · View results** after each PG19 incident to see observations from small reproducible databases. [The verification notes](#checking-the-lessons) link each case to PostgreSQL source and explain what the tests cover.
 
-The browser uses local simulations. It never runs your SQL, connects to a database or administers a server. Backlogs, identifiers, table priorities, evidence and maintenance windows vary with the run. The numbers in the capacity exercises illustrate trade-offs. No production benchmark or zero-downtime guarantee is implied.
+The city simulates the mission clusters. Your SQL runs in a separate PostgreSQL 19 WASM database in this tab. Backlogs, identifiers, table priorities, evidence and maintenance windows vary with the run. The numbers in the capacity exercises illustrate trade-offs. No production benchmark or zero-downtime guarantee is implied.
 
 1. **The crossing** begins with a spare physical standby, a single database with keyed tables and a DDL freeze. The [18 pg_createsubscriber utility](https://www.postgresql.org/docs/18/app-pgcreatesubscriber.html), primary and standby must share a major version. Use the free **pg_createsubscriber --dry-run** preview at Backend Row, then convert on 18 and [upgrade the subscriber](https://www.postgresql.org/docs/19/pgupgrade.html) while blue serves. The city assumes a compatible filesystem for clone mode. The small database rehearsal uses default copy mode. The model subtracts incoming changes from apply capacity. It reserves a durable queue for a brief write pause, checks the last commit marker, transfers sequence state and switches to one writer. [REFRESH SEQUENCES](https://www.postgresql.org/docs/19/logical-replication-restrictions.html) cannot solve this 18-publisher case. A real migration also needs an application-specific consistency check, rollback path and load rehearsal.
 2. **A silent pager** covers [new Buffer events](https://www.postgresql.org/docs/19/monitoring-stats.html). A second instrumented trace supplies page-level data. The wait events alone do not identify a particular heap or page.

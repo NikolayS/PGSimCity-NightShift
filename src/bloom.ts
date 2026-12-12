@@ -26,7 +26,7 @@ export function streetBloom({ renderer, scene, camera }: RendererApi) {
     void main(){
       vec3 c=texture2D(city,st).rgb;
       float l=dot(c,vec3(.2126,.7152,.0722));
-      gl_FragColor=vec4(min(c,vec3(6.))*smoothstep(.56,1.04,l),1.);
+      gl_FragColor=vec4(min(c,vec3(2.2))*smoothstep(.78,1.32,l),1.);
     }`,
   })
   const finish = new T.ShaderMaterial({
@@ -39,10 +39,10 @@ export function streetBloom({ renderer, scene, camera }: RendererApi) {
     uniform sampler2D city,glow;
     void main(){
       vec3 c=texture2D(city,st).rgb;
-      c+=textureLod(glow,st,1.6).rgb*.22;
-      c+=textureLod(glow,st,2.9).rgb*.36;
-      c+=textureLod(glow,st,4.2).rgb*.45;
-      c+=textureLod(glow,st,5.5).rgb*.49;
+      c+=textureLod(glow,st,1.6).rgb*.14;
+      c+=textureLod(glow,st,2.9).rgb*.19;
+      c+=textureLod(glow,st,4.2).rgb*.18;
+      c+=textureLod(glow,st,5.5).rgb*.15;
       vec2 d=st-.5;
       gl_FragColor=vec4(c*(1.04-.49*dot(d,d)),1.);
       #include <tonemapping_fragment>

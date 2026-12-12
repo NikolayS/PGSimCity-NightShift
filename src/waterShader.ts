@@ -85,7 +85,7 @@ vec3 pathLight(vec2 source,vec3 viewDir,vec3 normal,vec3 tone){
  vec2 gloss=1./(1.+vec2(95.,1280.)*rough);
  gloss*=gloss;
  float falloff=1./(1.+dot(delta,delta)*.0004);
- return tone*falloff*max(0.,dot(viewDir,-lightDir))*(gloss.x*.27+gloss.y*4.8);
+ return tone*falloff*max(0.,dot(viewDir,-lightDir))*(gloss.x*.11+gloss.y*1.12);
 }
 vec3 sky(vec3 r){
  vec2 uv=vec2(.5-atan(r.z,r.x)*.159155,.5+asin(clamp(r.y,-1.,1.))*.31831);
@@ -168,7 +168,7 @@ void main(){
     uv=clamp(uv,dd,1.-dd);
     vec3 image=texture2D(tDiffuse,uv).rgb*.58
       +texture2D(tDiffuse,uv+dd).rgb*.21+texture2D(tDiffuse,uv-dd).rgb*.21;
-    reflection=mix(reflection,image,coverage*uReflectionStrength);
+    reflection=mix(reflection,image/(1.+image*.69),coverage*uReflectionStrength);
  }
  float glimmer=max(0.,a.z+b.z*.6+c.z*.42);
  float absorption=1.-exp(-depth*.61/max(.22,verticalCos));
@@ -194,7 +194,7 @@ void main(){
    // in the foreground where the reflection contains only the night sky.
    vec3 key=normalize(vec3(.31,.78,1.));
    float shine=max(0.,dot(R,key));
-   float sheen=pow(shine,23.)*.055+pow(shine,210.)*.26+pow(shine,1600.)*1.8;
+   float sheen=pow(shine,23.)*.055+pow(shine,210.)*.26+pow(shine,1600.)*.7;
    sheen+=pow(max(0.,dot(R,normalize(vec3(-.66,.82,-.65)))),64.)*.065;
    glints+=vec3(.38,.76,1.)*sheen;
    vec3 gold=vec3(1.,.52,.155);
@@ -217,7 +217,7 @@ void main(){
     glints*=.36;
  }
  float alpha=mix(coverage,1.,mirror);
- vec3 lit=tint*coverage*(1.-mirror)+spec*mirror+glints*strength;
+ vec3 lit=tint*coverage*(1.-mirror)+spec*mirror+glints/(1.+glints*.82)*strength;
  if(uDetail>.001){
    vec2 screen=gl_FragCoord.xy/uCanvas;
    vec2 bend=screen+distortion*vec2(-.215,.28)*strength;
@@ -264,15 +264,15 @@ void main(){
  colour+=vec3(.046,.12,.18)*rib;
  float seamLight=abs(y-3.12);
  float rail=1.-smoothstep(4.6,5.1,abs(x));
- vec3 cyan=vec3(.15,1.52,1.84);
- vec3 amber=vec3(2.35,.96,.18);
- colour+=cyan*(.37+.63*rail)*(2.4*stripe(seamLight,.043)+.37*exp(-seamLight*5.2));
+ vec3 cyan=vec3(.07,.61,.79);
+ vec3 amber=vec3(.92,.42,.11);
+ colour+=cyan*(.37+.63*rail)*(1.08*stripe(seamLight,.036)+.15*exp(-seamLight*5.2));
  float panel=abs(y-1.47);
  float bezel=stripe(x,1.03)*stripe(panel,.34);
  colour=mix(colour,vec3(.004,.016,.025),bezel);
  vec3 light=mix(cyan,amber,step(.5,mod(floor((along+6.)/12.),3.)));
- colour+=light*(3.8*stripe(x,.71)*stripe(panel,.116)+.51*exp(-length(vec2(x*.72,panel*1.65))*1.96));
- colour+=amber*stripe(abs(x)-5.4,.056)*stripe(panel,.72)*1.75;
+ colour+=light*(1.18*stripe(x,.71)*stripe(panel,.098)+.19*exp(-length(vec2(x*.72,panel*1.65))*1.96));
+ colour+=amber*stripe(abs(x)-5.4,.056)*stripe(panel,.72)*.96;
  vec3 n=texture2D(waves,v*.053+uTime*vec2(.015,.02)).rgb;
  float caustic=pow(max(0.,1.-abs(n.x+n.z*.65-.84)*4.),5.);
  colour+=under*vec3(.015,.19,.19)*caustic;

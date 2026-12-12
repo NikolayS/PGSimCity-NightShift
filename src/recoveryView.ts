@@ -125,7 +125,7 @@ export function recoveryView(r: Recovery, guided = r.pg19 && r.index === 0) {
   <div class="steps">${Array.from({ length: r.single ? 2 : 2 * r.list.length }, (_, i) => '<i class="' + (i < (r.single ? 0 : r.index * 2) + r.phase ? 'clear' : i === (r.single ? 0 : r.index * 2) + r.phase ? 'active' : '') + '"></i>').join('')}</div>
   ${body}
   ${r.error ? '<p class="note" role="alert">' + (r.freePreview ? 'Free preview · ' : guided ? 'Try again · ' : r.shielded ? 'Relay used · ' : '−25 · ') + r.error + '</p>' : ''}
-  <div class="meta">${r.pg19 ? 'PG19 simulation' : r.rush ? 'Workload model' : r.index === 0 ? 'PGSimCity restore drill' : 'PG18 simulation'} · No live database · ${r.score} pts</div>
+  <div class="meta">${r.pg19 ? 'PG19 simulation' : r.rush ? 'Workload model' : r.index === 0 ? 'PGSimCity restore drill' : 'PG18 simulation'} · ${r.score} pts</div>
  </div>`
 }
 function rushView(r: Recovery) {

@@ -155,7 +155,7 @@ function readClip(key: string) {
       if (!response.ok) throw Error('Voice unavailable')
       return response.arrayBuffer()
     })
-    .then((bytes) => ctx.decodeAudioData(bytes))
+    .then((bytes) => audioDevice().decodeAudioData(bytes))
   if (decoded.size >= 10) decoded.delete(decoded.keys().next().value!)
   decoded.set(key, req)
   req.catch(() => {
@@ -164,7 +164,7 @@ function readClip(key: string) {
   return req
 }
 export function prepareVoice(key: string) {
-  if (ctx && audible && spoken && !trailer) void readClip(key)
+  if (audible && spoken && !trailer && typeof AudioContext !== 'undefined') void readClip(key)
 }
 export function stopVoice() {
   ticket++

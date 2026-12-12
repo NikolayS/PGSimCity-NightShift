@@ -68,6 +68,8 @@ export type Splash = (x: number, z: number, strength: number, under: boolean) =>
 export class Swim {
   wet = false
   submerged = false
+  depth = 0
+  shallow = false
   eye = 1.7
   private vx = 0
   private vz = 0
@@ -77,6 +79,8 @@ export class Swim {
     this.wet = this.submerged = false
     this.vx = this.vz = this.stroke = this.immersion = 0
     this.eye = 1.7
+    this.shallow = false
+    this.depth = 0
   }
   // Input is the requested step in world coordinates. Drag applies only
   // in water. The existing collision solver still resolves the final step.
@@ -126,16 +130,18 @@ export class Swim {
       if (!p.height) p.velocity = 0
       return
     }
+    this.shallow = level - bed < 0.38
     const duck = dive && !rise
     // Fold into a swimming posture to go under even when the sample
     // is only a third occupied. Never push feet through the basin floor.
     this.immersion += (Number(duck) - this.immersion) * (1 - Math.exp(-dt * (rise ? 9 : 4.5)))
-    this.eye = 1.7 - this.immersion * 1.15
+    this.eye = 1.7 - this.immersion * (1.7 - Math.min(0.55, Math.max(0.24, (level - bed) * 0.5)))
     const target = Math.max(bed, level - 1.48 - this.immersion * 4)
     const rate = rise ? 5.5 : duck ? 3.4 : 2.25
     p.floor = Math.max(bed, feet + Math.max(-dt * 4.6, Math.min(dt * rate, target - feet)))
     p.height = p.velocity = 0
-    const under = p.floor + this.eye < level
+    this.depth = Math.max(0, level - p.floor - this.eye)
+    const under = this.depth > 0
     this.stroke += distance
     if (under !== this.submerged || this.stroke >= 4.8) {
       splash(x, z, under !== this.submerged ? 0.48 : 0.2, under)

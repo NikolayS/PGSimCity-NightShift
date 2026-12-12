@@ -146,7 +146,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     collision.addBox(new T.Box3().setFromObject(housing), 'metal')
     return Object.assign(station, { marker })
   })
-  const lamp = new T.PointLight(0xffae49, 16, 8, 2)
+  const lamp = new T.PointLight(0xffae49, 4.2, 7, 2)
   const fill = new T.PointLight(0x84caff, 9, 9, 1.6)
   scene.add(lamp, fill)
   const relay = new T.Mesh(
@@ -156,6 +156,10 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   relay.position.set(0, 9.68, -144.5)
   scene.add(relay)
   const bloom = streetBloom(gfx)
+  const glow = { enabled: true }
+  try {
+    glow.enabled = localStorage.getItem('nightShift.bloom') !== 'false'
+  } catch {}
   const { night, occlusion, light, cage, wetAt, detail, splash } = await nightlife(
     scene,
     ground.group,
@@ -249,17 +253,17 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
           : 0xf0941e
       s.accent.color
         .setHex(i === target ? (inspection ?? normal) : s.resolved ? 0x48ffaf : normal)
-        .multiplyScalar(i === target ? 1.27 : 1)
+        .multiplyScalar(i === target ? 0.96 : 0.84)
     }
     lamp.color.setHex(inspection ?? 0xffae49)
     lamp.position.copy(stations[target]?.group.position ?? camera.position)
-    lamp.position.y += 2.9
+    lamp.position.y += 2.25
     fill.position.copy(camera.position)
     fill.position.y += 0.55
     relay.rotation.y = t * 1.8
     relay.position.y = 9.68 + 0.16 * Math.sin(t * 2)
     garden.update(t, camera.position)
-    staff.update(t, camera.position, target, preview, inspection !== undefined, stations[target]?.resolved)
+    staff.update(t, camera.position, preview)
     if (!film) details()
     night(
       t,
@@ -272,6 +276,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     // The play loop manages resolution from wall time. Avoid a second,
     // independent preset switch in PGSimCity when running at native refresh.
     if (film || first) gfx.render(dt)
+    else if (!glow.enabled) gfx.renderer.render(scene, camera)
     else if (gfx.quality.level === 'reduced') bloom()
     else gfx.renderStill()
     if (first) {
@@ -282,6 +287,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   }
   return {
     render,
+    glow,
     cage,
     wetAt,
     camera,

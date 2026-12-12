@@ -98,3 +98,15 @@ test('frame numbers, state and occupancy come from the live representative sampl
   assert.equal(reading().detail, 'Frame 0 · Free')
   assert.match(poolReading(0, 0, sim).detail, /Outside sample/)
 })
+
+test('shallow water uses a lower diving posture and reports depth', () => {
+  const s = new Swim(),
+    p = walker()
+  const water = { sampleFrames: 256, usedCount: 22 }
+  advance(s, p, 2, water, true)
+  assert.equal(s.submerged, true)
+  assert.ok(s.depth > 0.1 && s.depth < 0.45)
+  advance(s, p, 2, water, false, true)
+  assert.equal(s.depth, 0)
+  assert.equal(s.submerged, false)
+})

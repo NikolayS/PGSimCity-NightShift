@@ -159,6 +159,57 @@ export async function runSequence({ send, logs, output, url }) {
   await until(is('play'))
   const start = await ev('performance.now()')
   await snap('street')
+  if (new URL(url).searchParams.has('free')) {
+    assert.ok(
+      await ev('!performance.getEntriesByType("resource").some(r=>/worker.*js|\\.wasm/.test(r.name))'),
+    )
+    const esc = async () => {
+      await key('Escape')
+      await key('Escape', 'keyup')
+    }
+    await key('Backquote')
+    await key('Backquote', 'keyup')
+    await until('mux.open && mux.dataset.busy==="false"', 600)
+    console.log(await ev('mux.innerText.slice(0,530)'))
+    assert.match(await ev('mux.innerText'), /orders_id_seq/)
+    await esc()
+    await until('!mux.open')
+    await esc()
+    await until(is('pause'))
+    await hit('#audioLayers button')
+    await esc()
+    await until(is('play'))
+    await snap('noBloom')
+    await send('Page.bringToFront')
+    await ev(
+      'window.originalLock=world.requestPointerLock;world.requestPointerLock=function(){window.lockCalled=true;return originalLock.call(this).catch(e=>{window.lockDenied=String(e);throw e})}',
+    )
+    await click('mouseLook')
+    await until('!!document.pointerLockElement||!!window.lockDenied', 45)
+    console.log(await ev('[window.lockCalled,window.lockDenied,document.hasFocus(),brief.textContent]'))
+    if (await ev('!!window.lockDenied')) {
+      assert.match(await ev('brief.textContent'), /unavailable/)
+      console.log('Browser refused capture, drag fallback tested')
+      return
+    }
+    await snap('locked')
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Escape',
+      code: 'Escape',
+      windowsVirtualKeyCode: 27,
+    })
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Escape',
+      code: 'Escape',
+      windowsVirtualKeyCode: 27,
+    })
+    await until('!document.pointerLockElement')
+    assert.ok(await ev(is('play')))
+    console.log('Street console, Escape, bloom and pointer lock passed')
+    return
+  }
   if (new URL(url).searchParams.has('roam')) {
     const mouse = (type, x, y) =>
       send('Input.dispatchMouseEvent', {
@@ -243,14 +294,26 @@ export async function runSequence({ send, logs, output, url }) {
   console.log('First decision ms', Math.round((await ev('performance.now()')) - start))
   await shot('decision')
   if (new URL(url).searchParams.has('mux')) {
+    const idle = async () => {
+      await until('mux.dataset.busy==="false"', 700)
+    }
+    const last = async () => await ev("mux.querySelector('.muxLog>div:last-child')?.innerText")
+    const typeLine = async (text) => {
+      await click('muxInput')
+      await send('Input.insertText', { text })
+      await hit('#mux form button')
+      await idle()
+      console.log(text, (await last())?.slice(0, 150))
+    }
     if (new URL(url).searchParams.has('recovery')) {
-      assert.ok(await ev('openPsql.disabled'))
+      assert.ok(await ev('openPsql'))
       await click('openSh')
+      await idle()
       assert.match(await ev('mux.innerText'), /pg_verifybackup/)
       await snap('offline')
       await click('muxBack')
       assert.ok(await ev('!mux.open'))
-      console.log('Stopped server offers shell only')
+      console.log('Stopped server defaults to shell')
       return
     }
     const gate = new URL(url).searchParams.get('mission') === '3'
@@ -259,11 +322,17 @@ export async function runSequence({ send, logs, output, url }) {
       assert.ok(await ev('mux.open && mux.scrollWidth<=mux.clientWidth+1'))
     }
     await click('openPsql')
+    await idle()
+    console.log(await ev('mux.innerText.slice(0,520)'))
     await checkWindow('psql')
+    assert.match(await ev('mux.innerText'), /PostgreSQL 19.*WASM/)
+    assert.match(await last(), /orders_id_seq/)
     if (gate) {
       await hit('.muxChecks button:nth-child(1)')
+      await idle()
       assert.match(await ev('mux.innerText'), /0\n\(1 row\)/)
       await hit('.muxChecks button:nth-child(3)')
+      await idle()
       assert.match(await ev('mux.innerText'), /9999/)
       await checkWindow('gate')
       await click('muxBack')
@@ -271,32 +340,58 @@ export async function runSequence({ send, logs, output, url }) {
       await hit('[data-op=release]')
       await until(is('notes'))
     } else {
-      assert.match(await ev('mux.innerText'), /logical/)
-      const typeLine = async (text) => {
-        await click('muxInput')
-        await send('Input.insertText', { text })
-        await hit('#mux form button')
-      }
+      await typeLine('\\d orders')
+      assert.match(await last(), /orders_pkey/)
+      await typeLine('SELECT version();')
+      assert.match(await last(), /PostgreSQL 19.*wasm32/)
       await typeLine('select pg_is_in_recovery();')
-      assert.match(await ev('mux.innerText'), /pg_is_in_recovery\s+[-]+\s+f/)
-      await hit('.muxChecks button:nth-child(2)')
-      assert.match(await ev('mux.innerText'), /7D2/)
-      await checkWindow('id')
-      if (finger) await click('muxSh')
-      else {
-        await ev(
-          "dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',ctrlKey:true}));dispatchEvent(new KeyboardEvent('keydown',{code:'KeyN'}))",
-        )
-      }
-      await checkWindow('shell')
-      assert.match(await ev('mux.innerText'), /18\.7/)
-      await click('muxPsql')
-      assert.match(await ev('mux.innerText'), /7D2/)
+      assert.match(await last(), /pg_is_in_recovery\s+[-]+\s+f/)
+      await typeLine(
+        'BEGIN; CREATE TABLE trial(a int); INSERT INTO trial VALUES(21); SELECT a * 2 FROM trial;',
+      )
+      assert.match(await last(), /42/)
+      await typeLine('ROLLBACK;')
+      await typeLine('SELECT * FROM trial;')
+      assert.match(await last(), /42P01/)
+      await typeLine('SELEC 42')
+      assert.match(await last(), /42601/)
       await typeLine('\\x')
       await typeLine('SHOW wal_level;')
-      assert.match(await ev('mux.innerText'), /wal_level\s+\| logical/)
+      assert.match(await last(), /wal_level\s+\| replica/)
       await typeLine('SELECT 12345;')
-      assert.match(await ev('mux.innerText'), /Outside this exercise/)
+      assert.match(await last(), /\| 12345/)
+      await click('muxCase')
+      assert.match(await last(), /logical/)
+      await hit('.muxChecks button:nth-child(2)')
+      assert.match(await last(), /7D2/)
+      await checkWindow('id')
+      if (finger) await click('muxSh')
+      else
+        await ev(
+          "dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',ctrlKey:true}));dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1'}))",
+        )
+      await idle()
+      console.log(await ev('mux.innerText.slice(0,500)'))
+      assert.match(await last(), /18\.7/)
+      await typeLine('ls')
+      assert.match(await last(), /README/)
+      await typeLine('cat "$PGDATA/PG_VERSION" | grep 18')
+      assert.match(await last(), /\n18/)
+      await typeLine('pg_createsubscriber --versio')
+      assert.match(await last(), /hint:[\s\S]*exit 1/i)
+      await typeLine('echo $?')
+      assert.match(await last(), /\n1/)
+      await typeLine('pg_createsubscriber')
+      assert.match(await last(), /no subscriber data directory specified/)
+      await checkWindow('shell')
+      await typeLine('wrongcommand')
+      assert.match(await last(), /command not found/)
+      await typeLine('systemctl status postgresql')
+      assert.match(await last(), /inactive/)
+      await typeLine('patronictl list')
+      assert.match(await last(), /Leader/)
+      await click('muxPsql')
+      assert.match(await last(), /\| 12345/)
       await send('Input.dispatchKeyEvent', {
         type: 'keyDown',
         code: 'Escape',
@@ -318,7 +413,10 @@ export async function runSequence({ send, logs, output, url }) {
       await op('select', spare)
       await op('toggle', 0)
       await click('openSh')
+      await idle()
       await hit('.muxChecks button:first-child')
+      await idle()
+      console.log(await last())
       assert.match(await ev('mux.innerText'), /Green passed/)
       await typeLine('echo $?')
       await checkWindow('dryrun')
@@ -327,6 +425,7 @@ export async function runSequence({ send, logs, output, url }) {
       await op('convert', 18)
       await shot('converted')
       await click('openSh')
+      await idle()
       await checkWindow('upgrade')
       assert.ok(await ev('mux.innerText.includes("Upgrade tool")'))
       await click('muxBack')
@@ -359,8 +458,16 @@ export async function runSequence({ send, logs, output, url }) {
   await op('convert', 18)
   await shot('convert')
   assert.equal(await ev('document.body.dataset.inspect'), 'wait')
-  await op('toggle', 1)
-  await op('toggle', 2)
+  for (const n of [1, 2]) {
+    const rect =
+      'panel.querySelector(\'[data-op="toggle"][data-n="' + n + '"]\').getBoundingClientRect().top'
+    await ev('panel.scrollTop=panel.scrollHeight')
+    const y = await ev(rect)
+    const scroll = await ev('panel.scrollTop')
+    await op('toggle', n)
+    console.log('toggle', n, scroll, await ev('panel.scrollTop'), y, await ev(rect))
+    assert.ok(Math.abs(y - (await ev(rect))) < 2)
+  }
   await op('upgrade')
   await shot('upgrade')
   assert.equal(await ev('document.body.dataset.inspect'), 'verified')

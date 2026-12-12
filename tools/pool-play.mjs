@@ -105,6 +105,16 @@ export async function runSequence({ send, logs, output, url }) {
   await until("!hud.classList.contains('submerged')")
   await sleep(350)
   await snap('rise')
+  // Tapping should latch a dive even though the key is already up.
+  await key('KeyC')
+  await release('KeyC')
+  await until("hud.classList.contains('submerged')")
+  await sleep(750)
+  assert.ok(await ev("hud.classList.contains('submerged')"))
+  await key('Space')
+  await release('Space')
+  await until("!hud.classList.contains('submerged')")
+  console.log('Hold, release, tap-to-dive and Space to surface passed')
   await stats('float', 2400)
   await snap('float')
   if (!profile) {

@@ -117,13 +117,7 @@ function parts() {
   }
   for (let j = -1; j <= 1; j++) add(0.033 * j, -0.687, 0.147, 0.029, 0.094, 0.083, ink, 0.013, -0.38)
   const arm = pack()
-  add(0, 0, 0, 0.36, 0.2, 0.46, ink, -1)
-  for (const k of [-1, 1]) {
-    add(k * 0.081, 0.057, 0.143, 0.104, 0.073, 0.132, 0xff1f11, -1, 0, 3)
-    for (let i = -1; i <= 1; i++)
-      add(k * 0.179, -0.055, i * 0.12, 0.059, 0.228, 0.064, copper, 0.018, i * 0.6)
-  }
-  return { body, head, light, leg, arm, bug: pack() }
+  return { body, head, light, leg, arm }
 }
 export function crew(
   scene: T.Scene,
@@ -257,11 +251,6 @@ export function crew(
     if (Array.from({ length: 11 }, (_, i) => nav.walkable(x, -169 + i)).every(Boolean))
       create(7, x, -164, 0, 5)
   for (const a of actors) nav.reserveLane(a.x, a.z, a.dx, a.dz, a.y)
-  const bugs = Array.from({ length: 4 }, () => {
-    const b = new T.Mesh(g.bug, sun)
-    scene.add(b)
-    return b
-  })
   let talking = -1,
     speech = 0
   const from = new T.Vector3(),
@@ -287,14 +276,7 @@ export function crew(
   }
   let previous = 0
   const steps: T.Vector3[] = []
-  function update(
-    t: number,
-    cam: T.Vector3,
-    target: number,
-    preview: boolean,
-    inspecting = false,
-    resolved = false,
-  ) {
+  function update(t: number, cam: T.Vector3, preview: boolean) {
     steps.length = 0
     const dt = Math.max(0, Math.min(0.12, t - previous))
     previous = t
@@ -340,20 +322,6 @@ export function crew(
             : step * (k ? -0.42 : 0.42) - 0.085 + 0.055 * Math.sin(2 * t + i + k)
         a.arms[k].rotation.z = (k ? 1 : -1) * 0.12
       }
-    }
-    const q = sites[target]
-    const baseY = q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45 ? (q.y ?? floor(q.x, q.z)) : 0
-    for (const [j, b] of bugs.entries()) {
-      b.visible = !preview && !resolved && !!q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45
-      if (!b.visible) continue
-      const angle = t * 1.48 + j * 1.57
-      b.position.set(
-        q.x + Math.sin(angle) * 1.05,
-        // Circle the base while a player reads the display. Disperse on success.
-        baseY + (inspecting ? 0.4 + 0.16 * Math.sin(t * 3 + j) : 1.2 + 0.56 * Math.sin(t * 3 + j)),
-        q.z + 0.94 * Math.cos(angle),
-      )
-      b.rotation.set(0.15, angle + Math.PI / 2, 0.35 * Math.sin(t * 4 + j))
     }
   }
   return {

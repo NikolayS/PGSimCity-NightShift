@@ -11,7 +11,7 @@ export function beginIntro(opening?: HTMLDialogElement) {
   } catch {
     return
   }
-  button.append(document.querySelector('#sound svg')!.cloneNode(true))
+  button.prepend(document.querySelector('#sound svg')!.cloneNode(true))
   const output = ctx.createGain()
   output.gain.value = 0
   const controller = new AbortController()

@@ -88,7 +88,8 @@ export async function runSequence({ send, output, logs }) {
       ),
     )
     assert.equal(await ev("intro.getAttribute('aria-label')"), autoplay ? 'Mute audio' : 'Enable sound')
-    assert.ok(await ev("intro.innerText.trim()===''&&intro.querySelector('svg [data-wave]')!==null"))
+    assert.ok(await ev("intro.querySelector('svg [data-wave]')!==null"))
+    assert.equal(await ev('!!intro.innerText.trim()'), !autoplay)
     if (!autoplay) {
       await snap(phone ? 'phone' : 'suspended')
       if (phone) await mute()
@@ -156,7 +157,9 @@ export async function runSequence({ send, output, logs }) {
   const waiting = await ev("device.state !== 'running'")
   assert.equal(await ev("sound.getAttribute('aria-label')"), waiting ? 'Enable sound' : 'Mute audio')
   assert.ok(
-    await ev("sound.querySelector('svg').getBoundingClientRect().width>0 && sound.innerText.trim()===''"),
+    await ev(
+      "sound.querySelector('svg').getBoundingClientRect().width>0 && sound.classList.contains('blocked')===!!sound.innerText.trim()",
+    ),
   )
   if (waiting) {
     await click('sound')

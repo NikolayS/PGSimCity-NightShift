@@ -112,7 +112,7 @@ export function terminalHousing(i: number) {
     }),
   )
   group.add(housing, new T.Mesh(mergeGeometries(bulbs), accent))
-  const mat = new T.MeshBasicMaterial({ map: display(i, '', '') })
+  const mat = new T.MeshBasicMaterial({ map: display(i, '', ''), color:0xdfebf3 })
   let last = ''
   let original = mat.map!
   let monitor: CanvasRenderingContext2D | undefined

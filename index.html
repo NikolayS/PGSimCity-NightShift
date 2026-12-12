@@ -9,7 +9,10 @@
       content="Run a rain-soaked city as the PostgreSQL DBA on call. Upgrade a 50 TiB cluster from 18 to 19, learn new PostgreSQL features and take on three other missions."
     />
     <meta name="theme-color" content="#071522" />
-    <link rel="icon" href="./icon.svg" />
+    <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <!-- Keep this first paint independent of the game bundle, its CSS and WebGL. -->
     <style>
       @font-face {
@@ -262,7 +265,16 @@
       #opening button:hover {background:#1a394e}
       #opening svg {width:21px;height:21px;fill:currentColor}
       #opening #filmAudio svg {fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-      #opening #filmAudio span {font:bold 13px Arial,sans-serif;text-transform:none;letter-spacing:0}
+      #opening #filmAudio span, #intro span, #sound span {font:bold 13px/1.1 Arial,sans-serif;text-transform:none;letter-spacing:0;white-space:nowrap}
+      #intro.blocked, body[data-mode="menu"] #sound.blocked {
+        display:flex; gap:7px; padding:0 11px; width:auto; align-items:center; justify-content:center;
+      }
+      #intro:not(.blocked) span, #sound:not(.blocked) span, body:not([data-mode="menu"]) #sound span {display:none}
+      @media(max-width:420px){
+        #intro.blocked,body[data-mode="menu"] #sound.blocked{gap:4px;padding:0 6px}
+        #intro span, #sound span {font-size:11px}
+        #sound.blocked svg,#intro.blocked svg {width:17px}
+      }
       #opening #filmAudio.blocked, #intro.blocked, #sound.blocked {
         background:#302312;color:#ffd691;border-color:#ffbc45;
         box-shadow:0 0 16px #ffad321c;
@@ -367,19 +379,21 @@
         </div>
       </dialog>
       <dialog id="preboard" aria-label="Choose mission"><div>Opening dispatch…</div></dialog>
-      <button id="intro" type="button" hidden aria-keyshortcuts="M" aria-label="Mute audio"></button>
+      <button id="intro" type="button" hidden aria-keyshortcuts="M" aria-label="Mute audio"><span></span></button>
     </section>
     <div id="world" aria-label="A first-person view of the city"></div>
     <div id="shade"></div>
     <header>
       <div class="brand"><img src="./icon.svg" alt="" />PGSimCity</div>
       <div class="settings">
+        <button id="mouseLook" aria-keyshortcuts="X" aria-pressed="false" title="Mouse look (X) · WASD to move · Esc releases the cursor">Mouse look · X</button>
         <button id="fps" type="button" aria-keyshortcuts="G"><span>– FPS</span><small>Auto ›</small></button>
         <button id="sound" aria-label="Mute audio" aria-keyshortcuts="M" title="Mute audio (M)">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 9h4l5-4v14l-5-4H3z" />
             <path data-wave d="M16 8q4 4 0 8m3-11q7 7 0 14" />
           </svg>
+          <span></span>
         </button>
         <button id="full" aria-label="Toggle fullscreen" title="Fullscreen (F)">
           <svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5" /></svg>
@@ -448,7 +462,7 @@
       <button id="yardNav" aria-keyshortcuts="H">H · Patch Graveyard</button>
       <div id="keys">
         <span><kbd>R</kbd> Follow</span> <span><kbd>WASD</kbd> Move</span> <span><kbd>Shift</kbd> Run</span>
-        <span><kbd>E</kbd> Use</span> <span><kbd>C</kbd> Climb</span> <span><kbd>P</kbd> Pause</span>
+        <span><kbd>E</kbd> Use</span> <span><kbd>C</kbd> Climb</span> <span><kbd>~</kbd> Console</span> <span><kbd>Esc</kbd> Pause</span>
       </div>
       <div id="touch">
         <div id="pad"><i></i></div>
@@ -464,7 +478,7 @@
       <button id="use" class="primary" hidden>Open terminal <kbd>E</kbd></button>
     </section>
     <dialog id="ticket" aria-labelledby="ticketTitle"></dialog>
-    <dialog id="mux" aria-label="Simulated tmux workstation"></dialog>
+    <dialog id="mux" aria-label="tmux-style workstation with PostgreSQL and shell in WASM"></dialog>
     <div id="overlay" hidden>
       <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading"></section>
     </div>

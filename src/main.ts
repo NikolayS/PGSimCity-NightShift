@@ -6,7 +6,7 @@ import { circuit, type Flow } from './circuit'
 import { streetAim, Trip } from './streetInput'
 import { stationLayout, stationLens, signalColor } from './stationView'
 import { instrument } from './telemetry'
-import { mountWorkstation, mux, muxKey } from './workstation'
+import { mountWorkstation, mux, muxKey, openStreetLab } from './workstation'
 import { station, crewNote } from './radio/player'
 import type { Reaction } from './radio'
 import { footing, type Surface } from './footing'
@@ -419,6 +419,8 @@ function load() {
 function resetInput() {
   keys.clear()
   diveId = riseId = -1
+  stayUnder = false
+  diveStart = undefined
   steering = false
   guideId = -1
   trip.stop()
@@ -633,7 +635,7 @@ function openTicket(selected: Topic) {
     ? 'You’re already at the console. Choose Back to console to continue with your current selections.'
     : pool
       ? 'Swim out follows a ramp back to the street and rejoins the route. ' +
-        (mobile ? 'Hold Dive to go under or ↑ to rise.' : 'Hold C to dive and Space to rise.')
+        (mobile ? 'Tap Dive to stay under or ↑ to rise.' : 'Tap C to stay under or Space to rise.')
       : close
         ? 'You’ve arrived. Choose ' +
           inspect +
@@ -673,7 +675,42 @@ function openTicket(selected: Topic) {
   el('ticket-' + selected).focus({ preventScroll: true })
 }
 
+// Rebuilding a station should leave the control under the same finger.
+function anchorChoice(button: HTMLButtonElement) {
+  const y = button.getBoundingClientRect().top,
+    top = panel.scrollTop
+  const props = Object.entries(button.dataset)
+  const open = Array.from(panel.querySelectorAll('details'), (d) => d.open)
+  return () => {
+    const current = Array.from(panel.querySelectorAll('button')).find((b) =>
+      props.every(([k, v]) => b.dataset[k] === v),
+    )
+    if (!current) return false
+    panel.querySelectorAll('details').forEach((d, i) => {
+      if (open[i]) d.open = true
+    })
+    if (!current.disabled) current.focus({ preventScroll: true })
+    panel.scrollTop = top ? panel.scrollTop + current.getBoundingClientRect().top - y : 0
+    return true
+  }
+}
+function fitStation() {
+  delete panel.dataset.fit
+  if (mode !== 'terminal' || shift.recovered) return
+  for (const fit of ['compact', 'snug']) {
+    if (panel.scrollHeight <= panel.clientHeight + 1) break
+    panel.dataset.fit = fit
+  }
+}
+addEventListener('resize', () => {
+  if (mode === 'terminal') {
+    const pos = panel.scrollTop
+    fitStation()
+    panel.scrollTop = pos
+  }
+})
 function modal(title: string, label: string, body: string, actions: [string, () => void][]) {
+  delete panel.dataset.fit
   panel.innerHTML =
     '<small>' + label + '</small><h2 id="heading">' + title + '</h2>' + body + '<div class="actions"></div>'
   actions.forEach(([name, run], i) => {
@@ -728,6 +765,7 @@ function modal(title: string, label: string, body: string, actions: [string, () 
     if (attempt.gate) crewNote(panel, campaign, shift.index, 'hard', heard)
     else if (!shift.phase && attempt.guided) crewNote(panel, campaign, shift.index, 'easy', heard)
   }
+  fitStation()
 }
 let leg = -1
 const departure = { ...player }
@@ -752,10 +790,17 @@ function returnToRoute() {
   if (wide) toggleMap()
   resume()
 }
-// Only the clearly labelled, explicit choice in Pause can request mouse lock.
+// Only an explicit Mouse look action can capture the pointer.
+const lookButton = el('mouseLook')
+lookButton.hidden = mobile || typeof world.requestPointerLock !== 'function'
+lookButton.onclick = lockMouse
 function lockMouse() {
+  if (document.pointerLockElement === world) return document.exitPointerLock()
   if (wide) toggleMap()
-  resume()
+  if (mode === 'pause') resume()
+  if (mode !== 'play') return
+  lookButton.blur()
+  resetInput()
   const declined = () => {
     if (mode !== 'play') return
     brief = 4
@@ -780,7 +825,7 @@ function pause() {
       shift.score +
       ' points · ' +
       attempt.label +
-      '</p><div id="audioLayers" role="group" aria-label="Sound layers"></div>',
+      '</p><div id="audioLayers" role="group" aria-label="Picture and sound"></div>',
     [
       ['Resume', resume],
       ...(!mobile && typeof world.requestPointerLock === 'function'
@@ -812,6 +857,16 @@ function pause() {
     sync()
     el('audioLayers').append(button)
   }
+  layer(
+    'Bloom',
+    () => city.glow.enabled,
+    () => {
+      city.glow.enabled = !city.glow.enabled
+      try {
+        localStorage.setItem('nightShift.bloom', String(city.glow.enabled))
+      } catch {}
+    },
+  )
   layer(
     'Steps',
     () => footstepsOn,
@@ -852,8 +907,8 @@ function help() {
     `
     <p><strong>Click the gold button to walk to your next stop.</strong> Click again to inspect the console and choose an action. You can also click the gold diamond. Click Stop or use the movement keys to take over.</p>
     <p>Each request is a database incident. Choose <strong>Request</strong> on the street or at the console to read it again. <strong>Navigate</strong> shows the route. <strong>Hint</strong> gives you a clue for the current step. Hints cost no points. On Hard, the console timer keeps running while you read the request or a hint.</p>
-    <p>Open <strong>tmux</strong> at a console for a simulated workstation. Choose <strong>0:psql</strong> for database queries or <strong>1:sh</strong> for shell checks. Tap a check or type <strong>help</strong>. Ctrl+B then N switches windows. Esc returns to the desk. These checks use mission data. On Hard the timer keeps running.</p>
-    <p>Click a spot on the street to walk a short distance. Drag to look around. On touchscreens use the left stick and swipe on the right. For hands-free mouse look, choose Resume with mouse lock from Pause. Escape releases the cursor.</p>
+    <p>Press <strong>~</strong> in the street or at a station. Try <strong>\\d</strong> in the PostgreSQL 19 WASM lab or <strong>ls</strong> in the virtual shell. Case readings and services are simulated. Ctrl+B then N switches windows. Esc goes back. The Hard timer keeps running at a station.</p>
+    <p>Click a spot on the street to walk a short distance. Drag to look around. On touchscreens use the left stick and swipe on the right. Press X or choose Mouse look for continuous turning. Move with WASD. Esc releases the cursor.</p>
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Use pg_createsubscriber on the matching PG18 standby, upgrade the subscriber, then learn what changes on 19 across five incidents. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Choose mission on the title screen or press P during play. Choose one of four missions or practice a single incident for a separate score out of 200. Single incidents leave your mission checkpoint intact.</p>
     <p>Press T near a crew member. Ask follow-up questions or reach a second voice by radio (↗). Each person has a story and remembers your reply this run. Dispatch replays the current assignment.</p>
@@ -861,7 +916,7 @@ function help() {
     <p>Each stop unlocks a Read explainer card with sources. Use E to continue from the first stop. Reading pauses the deadline. Reopen notes under Choose mission or on your final report.</p>
     <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <p>Press H or open the map and choose Visit Patch Graveyard. Follow the gold route and use E at the arch. Solve six mysteries from the PG19 Scary Patch Contest. Ask the crew personal questions and watch for ✦. Press H again to resume your mission route.</p>
-    <p>Swim in the Buffer Pool. Cross the North Causeway from Query Lane and walk down the blue ramp. Hold C to dive or Space to rise. On touchscreens hold Dive or ↑. Release to float. Hold R or tap Swim out to rejoin the route. Water level follows the fraction of occupied frames in the simulation’s sample.</p>
+    <p>Swim in the Buffer Pool. Cross the North Causeway from Query Lane and walk down the blue ramp. Tap C to stay underwater or hold it for a short dive. Space brings you up. On touchscreens tap Dive or ↑. Hold R or tap Swim out to rejoin the route. Water level follows the fraction of occupied frames in the simulation’s sample.</p>
     <p>Storage is 52 m below Query Lane. Walk down the seven flights at the east end or press C at the service lift farther west. For a trip between levels, L switches the gold route between stairs and lift. Hold R to follow it, including boarding the lift.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Drag / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>J</dt><dd>Start or stop a crew radio story. Also available from pause.</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second incident, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
@@ -1176,6 +1231,8 @@ function recoveryTerminal(r: Recovery) {
   panel.querySelectorAll<HTMLButtonElement>('[data-op]').forEach((btn) => {
     if (graded(attempt, btn.dataset.op!)) btn.classList.add('decision')
     btn.onclick = () => {
+      const restore = anchorChoice(btn)
+      const step = r.study.step
       const before = r.targetId
       const phase = r.phase
       const misses = r.misses
@@ -1186,6 +1243,7 @@ function recoveryTerminal(r: Recovery) {
       if (phase !== r.phase) return firstReport(before === r.targetId)
       else {
         recoveryTerminal(r)
+        if (!r.error && step === r.study.step && restore()) return
         if (!r.error && r.pg19 && !r.index && !r.phase && !r.study.step && r.study.matchedSpare) {
           const freeze = !(r.study.flags & 1)
           const next = panel.querySelector<HTMLButtonElement>(
@@ -1199,7 +1257,7 @@ function recoveryTerminal(r: Recovery) {
             .querySelector<HTMLButtonElement>(
               '[data-op="' + btn.dataset.op + '"][data-n="' + btn.dataset.n + '"]:enabled',
             )
-            ?.focus({ preventScroll: false })
+            ?.focus({ preventScroll: true })
       }
     }
   })
@@ -1218,8 +1276,10 @@ function pressureTerminal() {
   panel.querySelectorAll<HTMLButtonElement>('[data-preview]').forEach(
     (b) =>
       (b.onclick = () => {
+        const restore = anchorChoice(b)
         gate.select(Number(b.dataset.preview))
         pressureTerminal()
+        if (restore()) return
         panel
           .querySelector<HTMLButtonElement>('[data-preview][aria-pressed=true]')
           ?.focus({ preventScroll: true })
@@ -1346,9 +1406,11 @@ function terminal(reason = '', wrong = -1, protectedAttempt = false) {
   }
   panel.querySelectorAll<HTMLButtonElement>('[data-budget]').forEach((btn) => {
     btn.onclick = () => {
+      const restore = anchorChoice(btn)
       currentShift.benchmark(Number(btn.dataset.budget))
       chime(currentShift.lab?.files ? [248, 190] : [390, 510])
       terminal()
+      restore()
     }
   })
   panel.querySelectorAll<HTMLButtonElement>('.option').forEach((btn, i) => {
@@ -1425,6 +1487,9 @@ function jump() {
 // first gesture. Keep listening so the next deliberate input can resume it.
 function unlockSound(e: Event) {
   if (mode === 'loading') return
+  // Enabling the title audio collapses its caption. Let the adjacent FPS
+  // control receive its click before that changes its position.
+  if (e.type !== 'click' && e.type !== 'keydown' && (e.target as Element)?.closest?.('#fps')) return
   if ((e.target as Element)?.closest?.('#sound') || (e as KeyboardEvent).code === 'KeyM') return
   if (!e.isTrusted || (e.type === 'pointerdown' && (e as PointerEvent).pointerType !== 'mouse')) return
   if (e.type === 'keydown' && (e as KeyboardEvent).repeat) return
@@ -1556,13 +1621,28 @@ el('pause').onclick = pause
 el('use').onclick = use
 let diveId = -1,
   riseId = -1
+let stayUnder = false,
+  diveStart: number | undefined
+function duckDown() {
+  trip.stop()
+  steering = false
+  diveStart = performance.now()
+}
+function diveRelease(cancelled = false) {
+  if (!cancelled && diveStart !== undefined && swim.wet)
+    stayUnder = performance.now() - diveStart < 300 && !stayUnder
+  else stayUnder = false
+  diveStart = undefined
+}
 el('jump').onpointerdown = (e) => {
+  diveRelease(true)
   riseId = e.pointerId
   el('jump').setPointerCapture(riseId)
   jump()
 }
 el('dive').onpointerdown = (e) => {
   e.preventDefault()
+  duckDown()
   diveId = e.pointerId
   el('dive').setPointerCapture(diveId)
 }
@@ -1582,7 +1662,29 @@ addEventListener('keydown', (e) => {
     }
     return
   }
-  if (mode === 'terminal' && !deskOpen() && panel.querySelector('#muxPeek') && muxKey(e)) return
+  const consoleKey = e.code === 'Backquote' || e.key === '~' || e.key === '\x60'
+  if (
+    !deskOpen() &&
+    (mode === 'terminal' || mode === 'play') &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.metaKey &&
+    consoleKey &&
+    (!mux.open || !(e.target instanceof HTMLInputElement) || !e.target.value)
+  ) {
+    e.preventDefault()
+    if (e.repeat) return
+    if (mux.open) return mux.close()
+    if (mode === 'play') {
+      if (wide) toggleMap()
+      if (document.pointerLockElement) document.exitPointerLock()
+      resetInput()
+      openStreetLab(attempt)
+    } else panel.querySelector<HTMLButtonElement>('#openPsql')?.click()
+    return
+  }
+  if ((mux.open || (mode === 'terminal' && !deskOpen() && panel.querySelector('#muxPeek'))) && muxKey(e))
+    return
   if (mode === 'loading' || deskOpen() || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.code === 'KeyI' && !e.repeat) {
     consult()
@@ -1625,6 +1727,7 @@ addEventListener('keydown', (e) => {
     ].includes(e.code)
   )
     trip.stop()
+  if (mode === 'play' && e.code === 'KeyX' && !lookButton.hidden) return lockMouse()
   if (mode === 'play' && e.code === 'KeyH') return toggleGarden()
   if (mode === 'yard' && ['KeyP', 'Escape'].includes(e.code)) return resume()
   if (mode === 'play' && e.code === 'KeyB') reserve()
@@ -1684,16 +1787,25 @@ addEventListener('keydown', (e) => {
       leaveTrailer()
       return
     }
-    if (mode === 'play' && e.code === 'KeyP') pause()
+    if (mode === 'play' && document.pointerLockElement && e.code === 'Escape') document.exitPointerLock()
+    else if (mode === 'play') pause()
+    else if (mode === 'terminal' && shift.recovered)
+      panel.querySelector<HTMLButtonElement>('.actions .primary')?.click()
     else if (mode === 'pause' || mode === 'restart' || (mode === 'terminal' && !shift.recovered)) resume()
     else if (mode === 'help') panel.querySelector('button')?.click()
   } else if (mode === 'play') {
     if (e.code === 'KeyT') talk()
-    if (e.code === 'KeyC') doClimb()
+    if (e.code === 'KeyC') {
+      if (inBasin(player)) duckDown()
+      else doClimb()
+    }
     if (e.code === 'KeyL') switchAccess()
     if (e.code === 'KeyQ') scope.click()
     if (e.code === 'KeyE') use()
-    if (e.code === 'Space') jump()
+    if (e.code === 'Space') {
+      diveRelease(true)
+      jump()
+    }
   } else if (mode === 'terminal' && !attempt.gate && shift.needSample && e.code === 'KeyE') {
     el('observe').click()
   } else if (mode === 'terminal' && /^Digit[123]$/.test(e.code)) {
@@ -1706,7 +1818,10 @@ addEventListener('keydown', (e) => {
   } else if (mode === 'menu' && e.code === 'Enter' && document.activeElement === document.body)
     el('start').click()
 })
-addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('keyup', (e) => {
+  if (e.code === 'KeyC' && diveStart !== undefined) diveRelease()
+  keys.delete(e.code)
+})
 // Pointer capture is optional. Browser UI, notifications and Esc can all take it away.
 addEventListener('blur', resetInput)
 document.addEventListener('visibilitychange', () => {
@@ -1716,7 +1831,17 @@ document.addEventListener('visibilitychange', () => {
   previous = performance.now()
 })
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement === world && (mode !== 'play' || deskOpen())) document.exitPointerLock()
+  const locked = document.pointerLockElement === world
+  lookButton.setAttribute('aria-pressed', String(locked))
+  lookButton.textContent = locked ? 'Esc · Free cursor' : 'Mouse look · X'
+  if (locked && (mode !== 'play' || deskOpen() || mux.open || ticket.open))
+    return document.exitPointerLock()
+  if (mode === 'play' && !mux.open && !ticket.open) {
+    brief = 4
+    el('brief').textContent = locked
+      ? 'Mouse look · WASD to move · Esc releases the cursor'
+      : 'Cursor free · Drag to look · X for mouse look'
+  }
 })
 function look(dx: number, dy: number, speed: number) {
   player.yaw -= dx * speed
@@ -1811,7 +1936,10 @@ function move(e: PointerEvent) {
 }
 pad.onpointermove = move
 function release(e: PointerEvent) {
-  if (e.pointerId === diveId) diveId = -1
+  if (e.pointerId === diveId) {
+    diveRelease(e.type === 'pointercancel')
+    diveId = -1
+  }
   if (e.pointerId === riseId) riseId = -1
   if (e.pointerId === turnId) {
     turnId = -1
@@ -1906,14 +2034,17 @@ function splash(x: number, z: number, strength: number, under: boolean) {
   waterSound(strength, under)
 }
 function poolStep(x: number, z: number, dt: number) {
+  const diving = keys.has('KeyC') || diveId >= 0
+  const guideOut = steering || trip.route || keys.has('KeyR')
+  if (guideOut) stayUnder = false
   swim.step(
     player,
     x,
     z,
     dt,
     city.sim.state.buffers,
-    keys.has('KeyC') || diveId >= 0,
-    keys.has('Space') || riseId >= 0 || steering || trip.route || keys.has('KeyR'),
+    diving || stayUnder,
+    keys.has('Space') || riseId >= 0 || (guideOut && !diving),
     splash,
   )
 }
@@ -1987,6 +2118,7 @@ function simulate(dt: number) {
   traverse(city.collision, p, x, z, dt, city.staff.positions, poolStep)
   trip.moved(ox, oz, p, dt)
   if (swim.wet && !inBasin(p)) swim.reset()
+  if (!swim.wet) stayUnder = false
   if (!swim.wet)
     stride(Math.hypot(ox - p.x, oz - p.z), dt, run || follow || speed > 14, airborne && !p.height)
 }
@@ -2011,6 +2143,15 @@ function hud() {
   el('dive').hidden = !swim.wet || wide
   el('hud').classList.toggle('submerged', swim.submerged)
   if (!pool.hidden) {
+    const hint =
+      !swim.wet || swim.shallow
+        ? 'Shallows · Move toward the center to dive'
+        : swim.submerged
+          ? swim.depth.toFixed(1) + ' m under · ' + (mobile ? '↑ to rise' : 'Space to rise · R to exit')
+          : mobile
+            ? 'Tap Dive · ↑ to rise'
+            : 'Tap or hold C to dive · Space to rise · R to exit'
+    if (pool.children[2].textContent !== hint) pool.children[2].textContent = hint
     const { title, detail } = poolReading(p.x, p.z, city.sim.state)
     if (pool.children[0].textContent !== title) pool.children[0].textContent = title
     if (pool.children[1].textContent !== detail) pool.children[1].textContent = detail
@@ -2540,6 +2681,7 @@ export async function init(loader: Loader) {
     returning = !!resumeSlot
     const index = resumeSlot ? resumeSlot.index : shift.single ? shift.index : 0
     const detour = visitGarden ? 'graveyard' : visitPool && shift.single ? 'pool' : undefined
+    if (!visitGarden) prepareVoice(linesFor(0, campaign, index, 0, false)[3])
     welcome(el('welcome'), campaign, index, shift.single, detour)
     start.children[0].textContent =
       detour === 'graveyard'

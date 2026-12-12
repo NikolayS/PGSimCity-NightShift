@@ -98,7 +98,7 @@ export function welcome(host: HTMLElement, key: Campaign, index: number, single:
           request: 'Swim in from the north ramp. The readout identifies the buffer frame below you.',
           navigate:
             'Walk under the swimmer sign. ' +
-            (touch ? 'Hold Dive to go under or ↑ to rise.' : 'Hold C to dive or Space to rise.') +
+            (touch ? 'Tap Dive to go under or ↑ to rise.' : 'Tap C to stay underwater or Space to rise.') +
             ' Choose Swim out for a route back.',
           hint: 'The waterline follows the share of occupied frames in the sample. Look for clean, dirty and pinned pages.',
         }

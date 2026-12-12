@@ -3,9 +3,8 @@ import { Shift } from './shift'
 import { waits } from './operations'
 import { backendPid } from '../upstream/src/world/layout'
 
-// Small, deterministic transcripts. The browser never executes SQL, opens a
-// database connection or passes input to a shell. Only free previews are mapped
-// back to controls, and only if those controls are currently enabled.
+// Snapshot readings describe the mission hosts. The separate local WASM
+// database never substitutes these strings for the player's SQL results.
 export const preflight =
   'pg_createsubscriber -D /data/green -p 5433 -P "host=blue dbname=tickets" -d tickets --dry-run'
 export type Operation = { op: 'query' | 'preflight'; n: number }
@@ -441,6 +440,8 @@ export function workstation(a: Attempt) {
   return {
     host,
     shellHost,
+    gate: r instanceof Shift ? 17 : r.study.gate,
+    cleanGate: a.key === 'pg19' && i === 2 && second,
     version,
     offline,
     queries,

@@ -20,11 +20,24 @@ export function watchSpeaker(button: HTMLElement) {
 
 export function paintSpeaker(button: HTMLElement, playing = device?.state === 'running') {
   const enabled = audible && playing
+  const waiting = audible && !playing
   const label = enabled ? 'Mute audio' : audible ? 'Enable sound' : 'Turn on audio'
-  button.classList.toggle('blocked', audible && !playing)
+  button.classList.toggle('blocked', waiting)
+  const caption = button.querySelector('span')
+  if (caption)
+    caption.textContent = waiting
+      ? matchMedia('(pointer: coarse)').matches
+        ? 'Sound on tap'
+        : 'Sound on click'
+      : ''
   button.setAttribute('aria-label', label)
-  button.title = label + ' (M)'
+  button.title = waiting
+    ? 'Sound is enabled. The browser is waiting for a click, tap or keypress (M).'
+    : label + ' (M)'
   button
     .querySelector('[data-wave]')!
-    .setAttribute('d', enabled ? 'M16 8q4 4 0 8m3-11q7 7 0 14' : 'm16 10 5 5m0-5-5 5')
+    .setAttribute(
+      'd',
+      enabled ? 'M16 8q4 4 0 8m3-11q7 7 0 14' : waiting ? 'M16 8l6 4-6 4z' : 'm16 10 5 5m0-5-5 5',
+    )
 }

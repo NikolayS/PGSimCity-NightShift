@@ -66,9 +66,11 @@ export function studyView(s: Study, job: number, phase: number) {
               ? 'wal_level = logical · Stopped physical standby · 50 TiB in place'
               : 'Keep Blue online. Which spare already has its 50 TiB?',
           ) +
-          prompt(
-            'Match the major version and system ID on a physical standby. IDs are shortened. Inspection is free.',
-          ) +
+          (s.matchedSpare
+            ? ''
+            : prompt(
+                'Match the major version and system ID on a physical standby. IDs are shortened. Inspection is free.',
+              )) +
           pick(
             s.targets.map(
               (x, i) => '<kbd>' + (i + 1) + '</kbd> Spare ' + (i + 1) + '<span>PG' + x + '</span>',
@@ -86,9 +88,11 @@ export function studyView(s: Study, job: number, phase: number) {
               : '<p class="reading">Source matched. WAL retention, slots, senders and workers checked. Keep orders flowing. Logical replication won’t copy schema changes.</p>' +
                 toggles(['Freeze schema changes (DDL) on Blue'])[0] +
                 (s.flags & 1
-                  ? prompt(
-                      'Preview on Green. Match the binary to both servers. Conversion ends physical replication on this spare.',
-                    ) +
+                  ? (s.dryRun
+                      ? ''
+                      : prompt(
+                          'Preview on Green. Match the binary to both servers. Conversion ends physical replication on this spare.',
+                        )) +
                     '<pre class="command">' +
                     preflight +
                     '</pre>' +

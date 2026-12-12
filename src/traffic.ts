@@ -177,14 +177,14 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   let count = 0,
     close = 0,
     far = 0
-  function instance(tint: number, range: number) {
+  function instance(tint: number, range: number, brightness = 1) {
     pose.updateMatrix()
     if (eye && eye.distanceToSquared(pose.position) > range * range) {
       for (const m of distant) m.setMatrixAt(far, pose.matrix)
-      dots.setColorAt(far++, color.setHex(tint).multiplyScalar(2.9))
+      dots.setColorAt(far++, color.setHex(tint).multiplyScalar(2.9 * brightness))
     } else {
       for (const m of fleet) m.setMatrixAt(close, pose.matrix)
-      lights.setColorAt(close++, color.setHex(tint).multiplyScalar(3.5))
+      lights.setColorAt(close++, color.setHex(tint).multiplyScalar(3.5 * brightness))
     }
   }
   function place(slot: number, label: string, tint: number, scale: number, speed = 0) {
@@ -223,13 +223,13 @@ export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
         ? 0
         : T.MathUtils.smoothstep((clock / 1.5 + j * 0.044) % 1, 0.45, 0.95)
       const x = held || retry ? 1.45 - j * 0.53 + (retry ? release * 0.47 : 0) : 4 * u - 2
-      pose.position.set(x, 2.94 + (reduced.matches ? 0 : 0.046 * Math.sin(clock * 4 + j)), 0)
+      pose.position.set(x, 3.07 + (reduced.matches ? 0 : 0.046 * Math.sin(clock * 4 + j)), 0)
       pose.position.applyMatrix4(zone.matrixWorld)
       pose.rotation.set(0, zone.rotation.y + Math.PI / 2, 0)
-      pose.scale.setScalar(0.235 * (held ? 1 : retry ? 1 - release : Math.min(1, 12 * u, 12 * (1 - u))))
+      pose.scale.setScalar(0.186 * (held ? 1 : retry ? 1 - release : Math.min(1, 12 * u, 12 * (1 - u))))
       // These quarter-size craft keep their coloured beacons on approach.
       // Only draw the full duct and fan assemblies near the console.
-      instance(tint, 18)
+      instance(tint, 18, 0.26)
     }
   }
   function update(dt: number, s: SimState) {
