@@ -30,8 +30,7 @@ let turnId = -1,
   ty = 0,
   mx = 0,
   my = 0
-let returning = false,
-  wasLocked = false
+let returning = false
 const zero = (n: number) => String(n).padStart(2, '0')
 const timer = () => zero(Math.floor(shift.seconds / 60)) + ':' + zero(Math.floor(shift.seconds % 60))
 const film = import.meta.env.DEV && location.search.includes('film')
@@ -91,7 +90,6 @@ function setMode(next: string) {
   el('overlay').hidden = ['play', 'loading', 'menu', 'film'].includes(mode)
   el('hud').hidden = mode !== 'play'
   if (mode !== 'play') {
-    wasLocked = false
     if (document.pointerLockElement) document.exitPointerLock()
   }
   if (mode === 'play') {
@@ -317,7 +315,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') sound()
   if (e.code === 'KeyF') full()
   if (e.code === 'KeyP' || e.code === 'Escape') {
-    if (mode === 'play') pause()
+    if (mode === 'play' && e.code === 'KeyP') pause()
     else if (mode === 'pause' || mode === 'restart' || (mode === 'terminal' && !shift.recovered)) resume()
     else if (mode === 'help') panel.querySelector('button')?.click()
   } else if (mode === 'play') {
@@ -329,18 +327,14 @@ addEventListener('keydown', (e) => {
     el('start').click()
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
-addEventListener('blur', () => {
+// Pointer capture is optional. Browser UI, notifications and Esc can all take it away.
+addEventListener('blur', resetInput)
+document.addEventListener('visibilitychange', () => {
   resetInput()
-  if (!film) pause()
+  previous = performance.now()
 })
 document.addEventListener('pointerlockchange', () => {
-  const locked = document.pointerLockElement === world
-  if (locked && mode !== 'play') {
-    document.exitPointerLock()
-    return
-  }
-  if (wasLocked && !locked && mode === 'play') pause()
-  wasLocked = locked
+  if (document.pointerLockElement === world && mode !== 'play') document.exitPointerLock()
 })
 function look(dx: number, dy: number, speed: number) {
   player.yaw -= dx * speed
@@ -502,7 +496,7 @@ let previous = 0,
 function frame(t: number) {
   const elapsed = (t - previous) * 0.001
   previous = t
-  if (mode === 'play' || mode === 'menu') {
+  if (!document.hidden && (mode === 'play' || mode === 'menu')) {
     let dt = Math.min(elapsed, 0.12)
     now += dt
     if (mode === 'play') {
