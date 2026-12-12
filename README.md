@@ -27,6 +27,8 @@ The rehearsal compresses ten minutes into 24 seconds. In this exercise the subsc
 
 * Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
 * Follow the gold arrows. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
+* Walk around the crew. A direct approach stops at arm’s length. You can slide past a shoulder, and passing workers wait if you stand in their way. The guide takes you around patrol routes.
+* Listen for nearby patrols, rain and passing trains. Footsteps, landings, ladder rungs and alerts stay at full level during radio calls. **V** silences speech alone. **M** mutes the entire game.
 * Mara calls over the radio once at each new objective. **V** switches spoken dialogue on or off while running or talking. **P** shows the full dispatch.
 * Press **T** near the crew or tap their name. Ask about the evidence, the city or dispatch. End the conversation with **T** or Escape. Each of the eight characters has a pre-rendered synthetic voice. Every line has subtitles. Use **Replay** to hear the line again, or press **V** for text only. The game saves this preference separately from the city audio. Red mechanical mites mark a faulty terminal.
 * At either gold ladder on the front of the BACKEND ROW sign, press **C** or tap Climb. Walk to the cyan relay in the middle of the catwalk to cover one 25-point penalty. Move to either end and press **C** to descend, or hold **R** to return to the route.
@@ -102,7 +104,7 @@ gh release download model-files-v1.1 --repo thewh1teagle/kokoro-onnx --dir "$lab
 "$lab/runtime/bin/python" tools/voices.py "$lab" crew-0-0
 ```
 
-Omit the final clip name to render all lines. Run `npm test` to check coverage. Use `tools/audio.mjs` with the Chrome driver against a build that includes the trailer to check playback, muting, interruptions and return visits.
+Omit the final clip name to render all lines. Run `npm test` to check coverage. Use `tools/audio.mjs` with the Chrome driver against a build that includes the trailer to check playback, muting, interruptions and return visits. Run `tools/mix.mjs` against the production build to measure city sound and speech independently during movement and after muting. Use `tools/contacts.mjs` with the development URL `?film&pg19` to check crew contacts, patrols and guided routes.
 
 ### Trailer
 

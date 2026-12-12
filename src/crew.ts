@@ -1,5 +1,6 @@
 import { surface } from './materials'
 import { reflectionLayer } from './streetLight'
+import { shouldYield } from './pedestrians'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -25,7 +26,8 @@ function parts() {
     tilt = 0,
     power = 1,
   ) {
-    const g = r < 0 ? new T.SphereGeometry(0.5, 16, 10).toNonIndexed() : new RoundedBoxGeometry(w, h, d, 1, r)
+    const g =
+      r < 0 ? new T.SphereGeometry(0.5, 16, 10).toNonIndexed() : new RoundedBoxGeometry(w, h, d, 1, r)
     if (r < 0) g.scale(w, h, d)
     g.rotateX(tilt)
     g.translate(x, y, z)
@@ -139,6 +141,7 @@ export function crew(
   // Sample the same street light field as the wet ground. One shader program is
   // shared by the coats, visors and helmets. The rim follows their joint normals.
   for (const suit of [...fabric, metal]) {
+    suit.userData.pgTheme = true
     suit.onBeforeCompile = (shader) => {
       shader.uniforms.streetGlow = { value: grid }
       shader.vertexShader =
@@ -192,6 +195,7 @@ export function crew(
     dx: number
     dz: number
     y: number
+    phase: number
   }[] = []
   function create(id: number, x: number, z: number, dx = 0, dz = 0) {
     const body = new T.Group()
@@ -214,7 +218,7 @@ export function crew(
     shadow.layers.disable(reflectionLayer)
     const y = floor(x, z)
     body.position.set(x, y, z)
-    actors.push({ id, body, head, arms, legs, x, z, dx, dz, y })
+    actors.push({ id, body, head, arms, legs, x, z, dx, dz, y, phase: actors.length * 1.27 })
     scene.add(body)
   }
   create(0, -2.06, spawn.z + 4.65)
@@ -249,6 +253,7 @@ export function crew(
   for (const x of [-6, 7])
     if (Array.from({ length: 11 }, (_, i) => nav.walkable(x, -169 + i)).every(Boolean))
       create(7, x, -164, 0, 5)
+  for (const a of actors) nav.reserveLane(a.x, a.z, a.dx, a.dz)
   const bugs = Array.from({ length: 4 }, () => {
     const b = new T.Mesh(g.bug, sun)
     scene.add(b)
@@ -277,22 +282,42 @@ export function crew(
     }
     return best
   }
+  let previous = 0
+  const steps: T.Vector3[] = []
   function update(t: number, cam: T.Vector3, target: number, preview: boolean) {
+    steps.length = 0
+    const dt = Math.max(0, Math.min(0.12, t - previous))
+    previous = t
     for (const [i, a] of actors.entries()) {
       const patrol = !!(a.dx || a.dz),
-        p = a.body.position,
-        v = t * 0.28 + i * 1.27
-      const wave = Math.sin(v),
-        speed = patrol ? Math.cos(v) : 0
-      p.x = a.x + a.dx * wave
-      p.z = a.z + a.dz * wave
+        p = a.body.position
+      const old = a.phase,
+        v = a.phase + dt * 0.28,
+        wave = Math.sin(v)
+      const x = a.x + a.dx * wave,
+        z = a.z + a.dz * wave
+      const waiting = patrol && !preview && shouldYield(cam, p, x, z)
+      if (!waiting) {
+        a.phase = v
+        p.x = x
+        p.z = z
+      }
+      const speed = patrol && !waiting ? Math.cos(v) : 0
       const dist = p.distanceToSquared(cam)
       a.body.visible = dist < 3600 && dist > 0.235
       if (!a.body.visible) continue
       const step = Math.sin(wave * 15) * speed,
         active = i === talking
+      // Each boot lands at a reversal of the animated leg swing.
+      if (
+        !preview &&
+        dist < 121 &&
+        Math.abs(speed) > 0.3 &&
+        Math.cos(15 * Math.sin(old)) * Math.cos(15 * wave) < 0
+      )
+        steps.push(p)
       a.body.rotation.y = patrol
-        ? Math.atan2(a.dx, a.dz) + Math.PI * 0.5 * (1 - Math.tanh(speed * 9))
+        ? Math.atan2(a.dx, a.dz) + Math.PI * 0.5 * (1 - Math.tanh(Math.cos(a.phase) * 9))
         : Math.atan2(cam.x - p.x, cam.z - p.z)
       a.head.rotation.y = Math.sin(t * 1.21 + i) * 0.13
       a.head.rotation.x = Math.sin(t * 1.6 + i) * 0.045 + (active ? speech * 0.072 : 0)
@@ -322,6 +347,8 @@ export function crew(
   }
   return {
     actors,
+    positions: actors.map((a) => a.body.position),
+    steps,
     nearest,
     update,
     speaking: (level: number) => {

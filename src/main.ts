@@ -18,6 +18,7 @@ import { move as traverse } from './navigation'
 import {
   chime,
   footstep,
+  passingStep,
   audible,
   switchAudio,
   wakeAudio,
@@ -968,13 +969,14 @@ function simulate(dt: number) {
   const ox = p.x,
     oz = p.z
   const vertical = p.floor
+  const airborne = p.height > 0
   const wasClimbing = climb.moving
   if (climb.tick(p, x, z, dt, keys.has('KeyR') || steering, city.floor)) {
     if (!film && wasClimbing && climb.onDeck && !climb.moving) {
       p.yaw = (Math.sign(p.x) * Math.PI) / 2
       p.pitch = -0.1
     }
-    if (Math.floor(vertical * 2) !== Math.floor(p.floor * 2)) footstep()
+    if (Math.floor(vertical * 2) !== Math.floor(p.floor * 2)) footstep('rung')
   } else if ((keys.has('KeyR') || steering) && !nearby() && !dx && !dz) {
     const route = city.nav.route(p, shift.targetId, 6)
     const next = route[1] ?? shift.target
@@ -984,11 +986,20 @@ function simulate(dt: number) {
     p.yaw += change * Math.min(1, dt * 6)
     p.pitch += (0.035 - p.pitch) * dt * 4
     const f = Math.min(1, (dt * speed) / Math.max(0.01, Math.hypot(next.x - p.x, next.z - p.z)))
-    traverse(city.collision, p, p.x + f * (next.x - p.x), p.z + f * (next.z - p.z), dt)
-  } else traverse(city.collision, p, x, z, dt)
+    traverse(
+      city.collision,
+      p,
+      p.x + f * (next.x - p.x),
+      p.z + f * (next.z - p.z),
+      dt,
+      city.staff.positions,
+    )
+  } else traverse(city.collision, p, x, z, dt, city.staff.positions)
   const old = p.stride
   p.stride += Math.hypot(ox - p.x, oz - p.z) * 1.49
-  if (!p.height && Math.floor(old / Math.PI) !== Math.floor(p.stride / Math.PI)) footstep()
+  if (airborne && !p.height) footstep('landing')
+  else if (!climb.moving && !p.height && Math.floor(old / Math.PI) !== Math.floor(p.stride / Math.PI))
+    footstep(climb.onDeck ? 'rung' : 'street')
 }
 let routeX = NaN,
   routeZ = NaN,
@@ -1163,13 +1174,19 @@ function draw() {
       d = Math.hypot(p.x - a.x, p.z - a.z)
     const portrait = innerWidth < 740
     const fov = MathUtils.clamp(Math.atan((portrait ? 1.6 : 1.16) / d) * 115, 18, 90)
-    const bias = portrait ? 0 : Math.atan(0.44 * city.camera.aspect * Math.tan((fov * Math.PI) / 360))
+    // At shoulder distance frame the visor. Ease down to a wider portrait
+    // with distance, keeping the eye at the player's actual position.
+    const near = MathUtils.smoothstep(d, 0.75, 1.75)
+    const drop = portrait ? MathUtils.lerp(0.19, 0.65, near) : MathUtils.lerp(0.06, 0.35, near)
+    const bias = portrait
+      ? 0
+      : Math.atan(MathUtils.lerp(0.39, 0.44, near) * city.camera.aspect * Math.tan((fov * Math.PI) / 360))
     cameraPose(
       p.x,
       p.floor + 1.61,
       p.z,
       Math.atan2(p.x - a.x, p.z - a.z) - bias,
-      Math.atan2(a.y - p.floor - (portrait ? 0.65 : 0.35), d),
+      Math.atan2(a.y - p.floor - drop, d),
       fov,
     )
   } else if (mode === 'menu' || mode === 'loading') {
@@ -1179,7 +1196,10 @@ function draw() {
     else cameraPose(1.5 + sway * 1.25, 1.72, -176, Math.PI + 0.314 + sway * 0.024, 0.135, 63)
   }
   city.render(now, shift.count, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
-  if (!film && mode !== 'loading') railSound(now, city.camera.position, city.camera.rotation.y)
+  if (!film && mode !== 'loading') {
+    railSound(now, city.camera.position, city.camera.rotation.y)
+    for (const step of city.staff.steps) passingStep(step, city.camera.position, city.camera.rotation.y)
+  }
   if (mode === 'play') flightLabels()
 }
 let previous = 0

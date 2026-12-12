@@ -1,0 +1,93 @@
+// Measure only this game's Web Audio nodes, before the device volume control.
+// The first destination connection is the city bus. Voices have their own channel.
+import assert from 'node:assert/strict'
+export async function runSequence({ send, logs }) {
+  const ev = async (expression) => {
+    const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception.description)
+    return result.result.value
+  }
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `
+    const connect=AudioNode.prototype.connect
+    window.taps=[]
+    AudioNode.prototype.connect=function(...args){
+      if(args[0]===this.context.destination){
+        const meter=this.context.createAnalyser()
+        meter.fftSize=2048
+        connect.call(this,meter)
+        taps.push(meter)
+      }
+      return connect.apply(this,args)
+    }
+    const samples=new Float32Array(2048)
+    function rms(meter) {
+      if(!meter)return -150
+      meter.getFloatTimeDomainData(samples)
+      let power=0
+      for(const v of samples)power+=v*v
+      return Math.round(10*Math.log10(1e-15+power/samples.length))
+    }
+    window.measure=async function(ms) {
+      const city=[],speech=[]
+      const end=performance.now()+ms
+      do {
+        city.push(rms(taps[0]))
+        speech.push(rms(taps[1]))
+        await new Promise(r=>setTimeout(r,17))
+      }while(performance.now()<end)
+      city.sort((a,b)=>a-b)
+      return {bed:city[city.length>>1],effect:Math.max(...city),voice:Math.max(...speech)}
+    }
+  `,
+  })
+  await send('Page.reload')
+  for (
+    let i = 0;
+    i < 180 &&
+    !(await ev("window.taps && document.body.dataset.mode==='menu'&&!document.querySelector('#arrival')"));
+    i++
+  )
+    await wait(125)
+  const { x, y } = await ev(
+    '(()=>{const b=start.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2}})()',
+  )
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await send('Input.dispatchMouseEvent', { type, button: 'left', x, y, clickCount: 1 })
+  const key = async (k, down = true) =>
+    send('Input.dispatchKeyEvent', {
+      type: down ? 'keyDown' : 'keyUp',
+      key: k,
+      code: 'Key' + k.toUpperCase(),
+    })
+  const tap = async (k) => {
+    await key(k)
+    await key(k, false)
+  }
+  for (let i = 0; i < 80 && !(await ev('taps.length>1 && taps[0].context.currentTime>.35')); i++)
+    await wait(100)
+  const idle = await ev('measure(660)')
+  await key('r')
+  const running = await ev('measure(1350)')
+  await key('r', false)
+  await tap('v')
+  await wait(300)
+  const noVoice = await ev('measure(640)')
+  await tap('q')
+  const alert = await ev('measure(400)')
+  await tap('m')
+  await wait(320)
+  const silent = await ev('measure(300)')
+  await tap('m')
+  await wait(600)
+  const resumed = await ev('measure(600)')
+  console.table({ idle, running, noVoice, alert, silent, resumed })
+  assert.ok(idle.bed > -40 && running.voice > -37, 'Rain and dispatch must play together')
+  assert.ok(running.effect > -25 && running.effect > idle.bed + 4, 'Audible steps during speech')
+  assert.ok(noVoice.bed > -39 && noVoice.voice < -72, 'Text-only keeps city audio')
+  assert.ok(alert.effect > -25, 'Traffic scope chime')
+  assert.ok(silent.effect < -72 && silent.voice < -72, 'Master mute')
+  assert.ok(resumed.bed > -39, 'City audio returns')
+  assert.ok(!logs.some((l) => l.startsWith('[error]') || l.includes('EXCEPTION')))
+}

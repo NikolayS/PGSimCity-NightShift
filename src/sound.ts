@@ -1,5 +1,9 @@
 import { carriageX } from './rail'
-let ctx: AudioContext, bus: GainNode, noise: AudioBuffer
+import { makeStep, rain, type Step } from './foley'
+let ctx: AudioContext, bus: GainNode, ambience: GainNode, noise: AudioBuffer
+let boots: Record<Step, AudioBuffer[]>
+let foot = 0,
+  lastStep = -1
 export let audible = true
 export function wakeAudio() {
   if (!audible || typeof AudioContext === 'undefined' || ctx?.state === 'running') return
@@ -18,25 +22,27 @@ export function wakeAudio() {
     })
     bus = ctx.createGain()
     bus.connect(ctx.destination)
+    ambience = ctx.createGain()
+    ambience.connect(bus)
+    const pair = (kind: Step) => [makeStep(ctx, kind, 0), makeStep(ctx, kind, 1)]
+    boots = { street: pair('street'), rung: pair('rung'), landing: pair('landing') }
     noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
     const hiss = ctx.createBufferSource()
-    hiss.buffer = noise
+    hiss.buffer = rain(ctx)
     hiss.loop = true
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
-    filter.frequency.value = 1400
-    const gain = ctx.createGain()
-    gain.gain.value = 0.145
-    hiss.connect(filter).connect(gain).connect(bus)
+    filter.frequency.value = 4200
+    hiss.connect(filter).connect(ambience)
     hiss.start()
-    for (const f of [55, 82.41, 110.3, 164.8]) {
+    for (const f of [55, 82.41, 110.3, 164.8, 248.2]) {
       const tone = ctx.createOscillator(),
         gain = ctx.createGain()
       tone.frequency.value = f
-      gain.gain.value = 0.024
-      tone.connect(gain).connect(bus)
+      gain.gain.value = f < 100 ? 0.014 : 0.019
+      tone.connect(gain).connect(ambience)
       tone.start()
     }
   }
@@ -60,26 +66,44 @@ export function chime(notes: number[]) {
     tone.frequency.value = n
     tone.type = 'sine'
     gain.gain.setValueAtTime(0.001, t)
-    gain.gain.exponentialRampToValueAtTime(0.113, t + 0.016)
+    gain.gain.exponentialRampToValueAtTime(0.145, t + 0.016)
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6)
     tone.connect(gain).connect(bus)
     tone.start(t)
     tone.stop(t + 0.65)
   })
 }
-export function footstep() {
+export function footstep(kind: Step = 'street') {
   if (!audible || ctx?.state !== 'running') return
-  const src = ctx.createBufferSource(),
-    filter = ctx.createBiquadFilter(),
-    gain = ctx.createGain()
-  src.buffer = noise
   const t = ctx.currentTime
-  filter.frequency.value = 280
-  gain.gain.setValueAtTime(0.37, t)
-  gain.gain.exponentialRampToValueAtTime(0.002, t + 0.14)
-  src.connect(filter).connect(gain).connect(bus)
-  src.start(t, Math.random())
-  src.stop(t + 0.15)
+  if (kind !== 'landing' && t - lastStep < 0.118) return
+  lastStep = t
+  foot = 1 - foot
+  const src = ctx.createBufferSource(),
+    pan = ctx.createStereoPanner()
+  src.buffer = boots[kind][foot]
+  src.playbackRate.value = 0.94 + Math.random() * 0.12
+  pan.pan.value = kind === 'landing' ? 0 : foot ? 0.16 : -0.16
+  src.connect(pan).connect(bus)
+  src.start()
+}
+
+type Position = { x: number; y: number; z: number }
+export function passingStep(at: Position, eye: Position, yaw: number) {
+  if (!audible || ctx?.state !== 'running' || trailer) return
+  const x = at.x - eye.x,
+    z = at.z - eye.z
+  const distance = Math.hypot(x, at.y - eye.y, z)
+  if (distance >= 11) return
+  const src = ctx.createBufferSource(),
+    gain = ctx.createGain(),
+    pan = ctx.createStereoPanner()
+  src.buffer = boots.street[Math.random() < 0.5 ? 0 : 1]
+  src.playbackRate.value = 0.78 + Math.random() * 0.12
+  gain.gain.value = 0.5 * (1 - distance / 11)
+  pan.pan.value = (0.95 * (x * Math.cos(yaw) - z * Math.sin(yaw))) / Math.max(distance, 1)
+  src.connect(gain).connect(pan).connect(ambience)
+  src.start()
 }
 
 // Pre-rendered performances. Only the selected line and the next nearby
@@ -106,7 +130,11 @@ function mix() {
   if (!ctx) return
   const t = ctx.currentTime
   bus.gain.cancelScheduledValues(t)
-  bus.gain.setTargetAtTime(trailer || !audible ? 0 : utterance ? 0.33 : 0.68, t, utterance ? 0.045 : 0.18)
+  // Only the continuous bed gets softer during speech. The player still
+  // needs to hear footsteps, alarms and terminal acknowledgements.
+  bus.gain.setTargetAtTime(trailer || !audible ? 0 : 1, t, 0.018)
+  ambience.gain.cancelScheduledValues(t)
+  ambience.gain.setTargetAtTime(utterance ? 0.71 : 0.94, t, utterance ? 0.045 : 0.16)
 }
 function readClip(key: string) {
   const cached = decoded.get(key)
@@ -162,7 +190,7 @@ export async function voice(key: string, radio: boolean, state?: (s: string) => 
     tap.fftSize = samples.length
     src.connect(tap)
     const channel = ctx.createGain()
-    channel.gain.value = radio ? 0.96 : 0.92
+    channel.gain.value = radio ? 0.77 : 0.74
     channel.connect(ctx.destination)
     if (radio) {
       // Dispatch is a separate channel, with clear consonants and restrained filtering.
@@ -218,7 +246,7 @@ export function trailerAudio(playing: boolean) {
 // from the existing rain buffer and follows the train through the stereo field.
 let rail: { gain: GainNode; pan: StereoPannerNode; wheels: BiquadFilterNode } | undefined
 let lastRail = -Infinity
-export function railSound(t?: number, eye?: { x: number; z: number; y: number }, yaw = 0) {
+export function railSound(t?: number, eye?: Position, yaw = 0) {
   if (!ctx) return
   const at = ctx.currentTime
   if (t === undefined || !eye || !audible || trailer) {
@@ -252,7 +280,7 @@ export function railSound(t?: number, eye?: { x: number; z: number; y: number },
     axle.Q.value = 0.66
     src.connect(wheels).connect(gain)
     src.connect(axle).connect(gain)
-    gain.connect(pan).connect(bus)
+    gain.connect(pan).connect(ambience)
     src.start()
     rail = { gain, pan, wheels }
   }

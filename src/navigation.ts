@@ -4,18 +4,38 @@ import { createMoveResult } from '../upstream/src/engine/collision'
 import { CITY, BUFFER_POOL_GATES, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
 import { sampleOutline, outlineBounds } from '../upstream/src/world/slonik'
 import { sites as cases, siteCase, type Point } from './shift'
+import { playerRadius as radius, separation, slidePast } from './pedestrians'
 
 export type Walker = Point & { floor: number; height: number; velocity: number }
-const radius = 0.35
 const from = new Vector3(),
   to = new Vector3(),
   probe = new Vector3(),
   result = createMoveResult()
-export function move(collision: CollisionWorld, p: Walker, x: number, z: number, dt: number) {
+export function move(
+  collision: CollisionWorld,
+  p: Walker,
+  x: number,
+  z: number,
+  dt: number,
+  people: readonly Vector3[],
+) {
   from.set(p.x, p.floor + p.height, p.z)
   to.set(x, from.y, z)
   collision.move(from, to, radius, 1.8, result)
   const q = result.position
+  // Clip the world-constrained move to the crew. A shoulder can redirect
+  // the step towards a wall, so check the resulting path against the city.
+  for (let pass = 0; pass < 3; pass++) {
+    to.copy(q)
+    let touched = false
+    for (const person of people) {
+      if (slidePast(from, to, person)) touched = true
+    }
+    if (!touched) break
+    collision.move(from, to, radius, 1.8, result)
+    if (q.x === to.x && q.z === to.z) break
+    if (pass === 2) q.copy(from)
+  }
   const ground = collision.groundAt(probe.set(q.x, p.floor + 0.83, q.z), 1.64)
   // Do not let a spectator jump off the island or cross the excavation in midair.
   if (ground !== null && ground >= CITY.storage.y - 1) {
@@ -116,6 +136,21 @@ export function navigation(collision: CollisionWorld) {
   const next = new Int32Array(w * h),
     queue = new Int32Array(w * h)
   let destination = -1
+  // The guide can avoid the few short patrol lanes once at map generation
+  // instead of rebuilding the island distance field on every animated step.
+  // This has no effect on manual movement through an empty lane.
+  function reserveLane(x: number, z: number, dx: number, dz: number) {
+    const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) * 4))
+    for (let i = 0; i <= count; i++) {
+      const t = (i * 2) / count - 1
+      const a = x + dx * t,
+        b = z + dz * t
+      for (let ix = Math.floor(a); ix <= Math.ceil(a); ix++)
+        for (let iz = Math.floor(b); iz <= Math.ceil(b); iz++)
+          if (Math.hypot(ix - a, iz - b) < separation + 0.1) pass[index(ix, iz)] = 0
+    }
+    destination = -1
+  }
   function field(goal: number) {
     next.fill(-1)
     destination = goal
@@ -223,6 +258,7 @@ export function navigation(collision: CollisionWorld) {
     field,
     canvas: c,
     blockers,
+    reserveLane,
     obstructed,
     walkable: (x: number, z: number) => !!pass[index(x, z)],
   }
