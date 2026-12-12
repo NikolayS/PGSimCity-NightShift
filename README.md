@@ -73,6 +73,14 @@ You start on **Arrivals Ave** facing Backend Row. The street on the other side o
 
 Read the green street signs at intersections or check the name under the minimap. Press **Tab** or tap the map to show all six streets. The current street is highlighted in cyan. Follow the gold route to your active console.
 
+### Swim in the Buffer Pool
+
+[Visit the north ramp](https://nikolays.github.io/PGSimCity-NightShift/?pool) to start a single incident next to the water without changing your mission checkpoint. From Backend Row, cross Query Lane and take the North Causeway. All four bridges have illuminated swimmer signs. Look for **Buffer Pool** in the centre of the map.
+
+Walk down a ramp to start swimming. Use **WASD** to steer and **Shift** for a faster stroke. Hold **C** to dive, let go to float or hold **Space** to rise quickly. On touchscreens, use the stick and hold **↓ Dive** or **↑**. Swim up a ramp under a gold exit sign, or hold **R** or **Hold to exit** to return to your mission.
+
+The waterline tracks occupied frames in PGSimCity’s representative sample. It does not measure the cache hit ratio. The readout follows the tile beneath you. The simulation shows clean and dirty pages, pins and `usage_count`. Heights, swimming, and block labels are illustrative. Tiles outside the current sample have no page to inspect.
+
 ### Down to storage
 
 [The last swap](https://nikolays.github.io/PGSimCity-NightShift/?mission=5) and [Ghost passengers](https://nikolays.github.io/PGSimCity-NightShift/?recovery&mission=3) start with a trip 52 metres below Query Lane. The links open single incidents without spending a mission checkpoint. The first takes PGSimCity’s seven flights of stairs by default. The second takes Night Shift’s service lift. Both return to Backend Row.
@@ -193,7 +201,7 @@ gh release download model-files-v1.1 --repo thewh1teagle/kokoro-onnx --dir "$lab
 "$lab/runtime/bin/python" tools/voices.py "$lab" crew-0-0
 ```
 
-Omit the final clip name to render all lines. Run `npm test` to check coverage. Use `tools/audio.mjs` with the Chrome driver against a build that includes the trailer to check playback, muting, interruptions and return visits. Run `tools/mix.mjs` against the production build to measure city sound and speech independently during movement and after muting. Use `tools/contacts.mjs` with the development URL `?film&pg19` to check crew contacts, patrols and guided routes.
+Omit the final clip name to render all lines. Run `npm test` to check coverage. Use `tools/audio.mjs` with the Chrome driver against a build that includes the trailer to check playback, muting, interruptions and return visits. Run `tools/mix.mjs` against the production build to measure city sound and speech independently during movement and after muting. Use `tools/contacts.mjs` with the development URL `?film&pg19` to check crew contacts, patrols and guided routes. Use `tools/swimming.mjs` with the same URL to check all four causeways, dives and guided exits.
 
 ### Trailer
 

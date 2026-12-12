@@ -1,7 +1,7 @@
 import { contactMap } from './streetLight'
 import type { Loader } from './boot'
 import { crew } from './crew'
-import { CITY, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
+import { CITY, DISTRICT_BOUNDS, bufferPoolSurfaceY } from '../upstream/src/world/layout'
 import { streetBloom } from './bloom'
 import { createGround } from '../upstream/src/world/ground'
 import { nightlife } from './night'
@@ -27,6 +27,7 @@ import type { WorldContext, WorldModule } from '../upstream/src/core/types'
 import { createRenderer } from '../upstream/src/engine/renderer'
 import { createRoads } from '../upstream/src/engine/roads'
 import { createFlows } from '../upstream/src/engine/flows'
+import { inPool } from './pool'
 import { createBufferWater } from '../upstream/src/engine/water'
 import { createCollisionWorld, DEFAULT_EXCLUDE_IDS } from '../upstream/src/engine/collision'
 import { createSim } from '../upstream/src/sim/model'
@@ -233,7 +234,14 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     relay.position.y = 9.68 + 0.16 * Math.sin(t * 2)
     staff.update(t, camera.position, target, preview)
     if (!film) details()
-    night(t, gfx.quality.level, target === 5 ? 0 : -1, camera.position.y)
+    night(
+      t,
+      gfx.quality.level,
+      target === 5 ? 0 : -1,
+      camera.position.y,
+      camera.position.y < bufferPoolSurfaceY(sim.state.buffers) &&
+        inPool(camera.position.x, camera.position.z),
+    )
     // The play loop manages resolution from wall time. Avoid a second,
     // independent preset switch in PGSimCity when running at native refresh.
     if (film || first) gfx.render(dt)
@@ -251,6 +259,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     wetAt,
     camera,
     flights,
+    splash: water.splash,
     path,
     nav,
     staff,

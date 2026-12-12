@@ -35,5 +35,6 @@ test('the four existing trusses lead to shared memory', () => {
     [-99, -11, 'West'],
   ])
     assert.equal(streetAt(x, z), name + ' Causeway')
-  assert.equal(streetAt(5, 0), 'Shared Memory')
+  assert.equal(streetAt(5, -57), 'Shared Memory')
+  assert.equal(streetAt(5, 0), 'Buffer Pool')
 })

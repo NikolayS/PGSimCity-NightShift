@@ -1,6 +1,7 @@
 import { station, crewNote } from './radio/player'
 import type { Reaction } from './radio'
 import { footing, type Surface } from './footing'
+import { Swim, inPool, inBasin, poolReading, poolStart } from './pool'
 import { streetAt } from './streets'
 import type { Loader } from './boot'
 import { cast, conversation, greeting, linesFor, script, type Campaign, type Turn } from './dialogue'
@@ -30,6 +31,7 @@ import { move as traverse } from './navigation'
 import {
   chime,
   footstep,
+  waterSound,
   passingStep,
   footstepsOn,
   ambienceOn,
@@ -71,6 +73,7 @@ const pad = el('pad'),
   stick = pad.firstElementChild as HTMLElement
 const map = (el('map').firstElementChild as HTMLCanvasElement).getContext('2d')!
 const search = new URLSearchParams(location.search)
+const visitPool = search.has('pool')
 let difficulty = difficultyFrom(search)
 function campaignSettings(campaign: Campaign) {
   const route = campaigns[campaign]
@@ -85,11 +88,15 @@ function campaignSettings(campaign: Campaign) {
   }
 }
 let { campaign, pg19, rush, advanced, saved, total, routeName } = campaignSettings(initialCampaign(search))
-let shift: Shift | Recovery = makeRun(campaign, linkedMission(search, campaign))
+let shift: Shift | Recovery = makeRun(
+  campaign,
+  linkedMission(search, campaign) ?? (visitPool ? 0 : undefined),
+)
 let attempt = new Attempt(campaign, shift, difficulty)
 let retries = 0
 let firstConsole: typeof player | undefined
 let failure = ''
+const swim = new Swim()
 const climb = new Climb()
 const lift = new ServiceLift()
 let liftChoice: boolean | undefined
@@ -226,6 +233,7 @@ function retryMission() {
   climb.reset()
   lift.reset()
   liftChoice = undefined
+  swim.reset()
   Object.assign(player, firstConsole)
   leg = routeId = -1
   mapDirty = true
@@ -380,6 +388,7 @@ function load() {
 }
 function resetInput() {
   keys.clear()
+  diveId = riseId = -1
   steering = false
   turnId = moveId = -1
   mx = my = 0
@@ -491,6 +500,7 @@ function returnToRoute() {
   climb.reset()
   lift.reset()
   liftChoice = undefined
+  swim.reset()
   Object.assign(player, departure, { height: 0, velocity: 0, pitch: 0.035 })
   const next = city.nav.route(player, shift.targetId, 6, viaLift())[5] ?? shift.target
   player.yaw = Math.atan2(player.x - next.x, player.z - next.z)
@@ -583,6 +593,7 @@ function help() {
     <p>Press T near a crew member. Ask follow-up questions or reach a second voice by radio (↗). Each person has a story and remembers your reply this run. Dispatch replays the current assignment.</p>
     <p>Each stop unlocks a Read explainer card with sources. Use E to continue from the first stop. Reading pauses the deadline. Reopen notes under Choose mission or on your final report.</p>
     <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
+    <p>Swim in the Buffer Pool. Cross the North Causeway from Query Lane and walk down the blue ramp. Hold C to dive or Space to rise. On touchscreens hold Dive or ↑. Release to float. Hold R or Follow to swim out and rejoin the route. Water level follows the fraction of occupied frames in the simulation’s sample.</p>
     <p>Storage is 52 m below Query Lane. Walk down the seven flights at the east end or press C at the service lift farther west. For a trip between levels, L switches the gold route between stairs and lift. Hold R to follow it, including boarding the lift.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>J</dt><dd>Start or stop a crew radio story. Also available from pause.</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
     ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p><p>On the second incident, press B after repairing the pager. Press B when a buffer content lock appears. Let cleanup and mapping pass. Tag all three modes to unlock a clue from the lab.</p>' : ''}
@@ -597,7 +608,13 @@ function help() {
 function fresh() {
   startRun(campaign, shift.single ? shift.index : undefined, false)
 }
-function startRun(key: Campaign, mission?: number, restore = true, level: Difficulty = difficulty) {
+function startRun(
+  key: Campaign,
+  mission?: number,
+  restore = true,
+  level: Difficulty = difficulty,
+  atPool = false,
+) {
   difficulty = level
   ;({ campaign, pg19, rush, advanced, saved, total, routeName } = campaignSettings(key))
   document.title = routeName + ' • PGSimCity Night Shift'
@@ -619,8 +636,10 @@ function startRun(key: Campaign, mission?: number, restore = true, level: Diffic
   pulses = 0
   retries = 0
   returning = false
+  swim.reset()
   Object.assign(player, { ...spawn, floor: 0, height: 0, velocity: 0, stride: 0 })
   player.floor = city.floor(player.x, player.z)
+  if (atPool) Object.assign(player, poolStart)
   if (!shift.single) {
     if (restore) load()
     else save()
@@ -628,6 +647,7 @@ function startRun(key: Campaign, mission?: number, restore = true, level: Diffic
   // Links retain the mission and difficulty, while the root always opens PG19.
   const url = new URL(location.href)
   for (const id of [...Object.keys(campaigns), 'missions', 'mission']) url.searchParams.delete(id)
+  if (!atPool) url.searchParams.delete('pool')
   if (key !== 'pg19') url.searchParams.set(key, '')
   if (mission !== undefined) url.searchParams.set('mission', String(mission + 1))
   if (level !== 'medium') url.searchParams.set('difficulty', level)
@@ -1092,7 +1112,7 @@ function use() {
   }
 }
 function jump() {
-  if (lift.moving || climb.moving || climb.onDeck) return
+  if (swim.wet || lift.moving || climb.moving || climb.onDeck) return
   if (mode === 'play' && city.path.fire(shift.seconds)) {
     pulses++
     chime([440, 660, 880])
@@ -1191,7 +1211,8 @@ function full() {
 }
 if (!document.fullscreenEnabled) el('full').hidden = true
 el('start').onclick = () => {
-  if (returning) startRun(campaign)
+  if (visitPool && shift.single) startRun(campaign, shift.index, false, difficulty, true)
+  else if (returning) startRun(campaign)
   else fresh()
 }
 el('choose').onclick = () => chooseMission()
@@ -1204,7 +1225,18 @@ el('sound').onclick = () => {
 el('full').onclick = full
 el('pause').onclick = pause
 el('use').onclick = use
-el('jump').onpointerdown = jump
+let diveId = -1,
+  riseId = -1
+el('jump').onpointerdown = (e) => {
+  riseId = e.pointerId
+  el('jump').setPointerCapture(riseId)
+  jump()
+}
+el('dive').onpointerdown = (e) => {
+  e.preventDefault()
+  diveId = e.pointerId
+  el('dive').setPointerCapture(diveId)
+}
 const doClimb = () => {
   if (mode === 'play' && (lift.start(player) || climb.start(player))) {
     chime([440, 620])
@@ -1353,6 +1385,8 @@ function move(e: PointerEvent) {
 }
 pad.onpointermove = move
 function release(e: PointerEvent) {
+  if (e.pointerId === diveId) diveId = -1
+  if (e.pointerId === riseId) riseId = -1
   if (e.pointerId === turnId) turnId = -1
   if (e.pointerId === moveId) {
     mx = my = 0
@@ -1402,6 +1436,22 @@ function stride(distance: number, dt: number, running: boolean, landing = false,
     footstep(surface ?? footing(player, city.wetAt), landing ? 'land' : running ? 'run' : 'walk')
   }
 }
+function splash(x: number, z: number, strength: number, under: boolean) {
+  if (!reduced) city.splash(x, z, strength)
+  waterSound(strength, under)
+}
+function poolStep(x: number, z: number, dt: number) {
+  swim.step(
+    player,
+    x,
+    z,
+    dt,
+    city.sim.state.buffers,
+    keys.has('KeyC') || diveId >= 0,
+    keys.has('Space') || riseId >= 0 || steering || keys.has('KeyR'),
+    splash,
+  )
+}
 function simulate(dt: number) {
   const p = player
   shift.seconds += dt
@@ -1425,10 +1475,10 @@ function simulate(dt: number) {
     }
     return
   }
-  const speed = stair ? 8.4 : city.path.boost(shift.seconds) ? 23 : 13.5
-  const v = (dt * (run || speed > 14 ? speed : 6.3)) / Math.max(1, Math.hypot(dx, dz))
-  const x = p.x + v * (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw))
-  const z = p.z - v * (dz * Math.cos(p.yaw) + dx * Math.sin(p.yaw))
+  const speed = swim.wet ? 6.3 : stair ? 8.4 : !inBasin(p) && city.path.boost(shift.seconds) ? 23 : 13.5
+  const v = (dt * (run || speed > 14 ? speed : swim.wet ? 3.55 : 6.3)) / Math.max(1, Math.hypot(dx, dz))
+  let x = p.x + v * (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw))
+  let z = p.z - v * (dz * Math.cos(p.yaw) + dx * Math.sin(p.yaw))
   const vertical = p.floor
   const airborne = p.height > 0
   const wasClimbing = climb.moving
@@ -1438,7 +1488,9 @@ function simulate(dt: number) {
       p.pitch = -0.1
     }
     if (Math.floor(vertical * 2) !== Math.floor(p.floor * 2)) footstep('ladder')
-  } else if (follow) {
+    return
+  }
+  if (follow) {
     const route = city.nav.route(p, shift.targetId, 6, viaLift())
     const next = route[1] ?? shift.target
     const ahead = route[5] ?? (changeLevel() ? route.at(-1) : undefined) ?? shift.target
@@ -1448,18 +1500,16 @@ function simulate(dt: number) {
     const pitch = stair ? Math.atan2((ahead.y ?? p.floor) - p.floor, 5) - 0.085 : 0.035
     p.pitch += (pitch - p.pitch) * dt * 5
     const f = Math.min(1, (dt * speed) / Math.max(0.01, Math.hypot(next.x - p.x, next.z - p.z)))
-    traverse(
-      city.collision,
-      p,
-      p.x + f * (next.x - p.x),
-      p.z + f * (next.z - p.z),
-      dt,
-      city.staff.positions,
-    )
-  } else traverse(city.collision, p, x, z, dt, city.staff.positions)
-  if (!climb.moving)
+    x = p.x + f * (next.x - p.x)
+    z = p.z + f * (next.z - p.z)
+  }
+  if (swim.wet) ({ x, z } = swim.glide(p, x, z, dt, follow))
+  traverse(city.collision, p, x, z, dt, city.staff.positions, poolStep)
+  if (swim.wet && !inBasin(p)) swim.reset()
+  if (!swim.wet)
     stride(Math.hypot(ox - p.x, oz - p.z), dt, run || follow || speed > 14, airborne && !p.height)
 }
+let poolExit = -1
 let routeY = NaN,
   routeX = NaN,
   routeZ = NaN,
@@ -1472,6 +1522,17 @@ let routeY = NaN,
 function hud() {
   const c = shift.target,
     p = player
+  const basin = inBasin(p)
+  const pool = el('poolScan')
+  pool.hidden = !basin || wide
+  el('keys').hidden = basin
+  el('dive').hidden = !swim.wet || wide
+  el('hud').classList.toggle('submerged', swim.submerged)
+  if (!pool.hidden) {
+    const { title, detail } = poolReading(p.x, p.z, city.sim.state)
+    if (pool.children[0].textContent !== title) pool.children[0].textContent = title
+    if (pool.children[1].textContent !== detail) pool.children[1].textContent = detail
+  }
   const close = nearby(),
     distance = Math.hypot(c.x - p.x, c.z - p.z)
   const actor = climb.moving || lift.moving ? -1 : city.staff.nearest(p)
@@ -1529,7 +1590,13 @@ function hud() {
   const xCell = Math.round(p.x),
     zCell = Math.round(p.z)
   const yCell = Math.round(p.floor)
-  if (routeY !== yCell || routeX !== xCell || routeZ !== zCell || routeId !== shift.targetId) {
+  if (
+    basin !== poolExit >= 0 ||
+    routeY !== yCell ||
+    routeX !== xCell ||
+    routeZ !== zCell ||
+    routeId !== shift.targetId
+  ) {
     routeY = yCell
     const flight = Math.min(7, Math.floor(Math.max(0, -p.floor) / rise) + 1)
     const here = lift.moving
@@ -1544,6 +1611,7 @@ function hud() {
     if (el('street').textContent !== here) el('street').textContent = here
     if (routeId !== shift.targetId) el('mapGoal').textContent = '◆ ' + shift.target.area
     points = lift.moving ? [] : city.nav.route(p, shift.targetId, 4000, viaLift())
+    poolExit = basin ? points.findIndex((q) => !inPool(q.x, q.z)) : -1
     routeX = xCell
     routeZ = zCell
     routeId = shift.targetId
@@ -1562,31 +1630,45 @@ function hud() {
     lastYaw = p.yaw
     mapDirty = false
   }
-  if (close || lift.moving || climb.moving || climb.onDeck) city.path.clear()
+  if (basin || close || lift.moving || climb.moving || climb.onDeck) city.path.clear()
   else city.path.update(p, points, shift.targetId, shift.seconds)
   const boost = el('boost')
-  boost.hidden = close || lift.moving || inStair(p) || (!city.path.ready && !city.path.boost(shift.seconds))
+  boost.hidden =
+    basin || close || lift.moving || inStair(p) || (!city.path.ready && !city.path.boost(shift.seconds))
   boost.textContent = city.path.ready
     ? mobile
       ? 'Tap ↑ to boost'
       : 'SPACE  /  Boost now'
     : '»  SPEED BOOST  × ' + pulses
   el('guide').hidden = close
+  const label = basin ? 'Hold to exit' : 'Hold to follow'
+  if (el('guide').textContent !== label) el('guide').textContent = label
   if (close || lift.moving) return
-  const target = points.length > 18 ? points[inStair(p) ? 6 : 13] : changeLevel() ? (points.at(-1) ?? c) : c
+  const target =
+    poolExit >= 0
+      ? points[poolExit]
+      : points.length > 18
+        ? points[inStair(p) ? 6 : 13]
+        : changeLevel()
+          ? (points.at(-1) ?? c)
+          : c
   const delta = Math.atan2(target.x - p.x, p.z - target.z) + p.yaw
   const angle = Math.atan2(Math.sin(delta), Math.cos(delta))
   projection
     .set(
       target.x,
-      target === c ? city.stations[shift.targetId].group.position.y + 3.4 : (target.y ?? p.floor) + 1.2,
+      target === c
+        ? city.stations[shift.targetId].group.position.y + 3.4
+        : poolExit >= 0
+          ? poolStart.floor + 1.2
+          : (target.y ?? p.floor) + 1.2,
       target.z,
     )
     .project(city.camera)
   const edge = Math.abs(angle) > Math.PI / 2 || Math.abs(projection.x) > 0.85
-  const x = edge ? Math.sign(angle) * 0.84 : projection.x
+  const x = edge ? Math.sign(angle) * (basin ? 0.69 : 0.84) : projection.x
   beacon.style.left = 50 + x * 50 + '%'
-  beacon.style.top = MathUtils.clamp(50 - projection.y * 50, 34, 83) + '%'
+  beacon.style.top = MathUtils.clamp(50 - projection.y * 50, basin ? 40 : 34, basin ? 52 : 83) + '%'
   const toAccess = changeLevel()
   const meters = toAccess
     ? viaLift()
@@ -1595,8 +1677,8 @@ function hud() {
     : Math.max(distance, points.length + 1)
   el('meters').textContent =
     (edge && x < 0 ? '◀ ' : '') +
-    (toAccess ? (viaLift() ? 'Lift · ' : 'Stairs · ') : '') +
-    Math.ceil(Math.max(1, meters)) +
+    (basin ? 'Exit · ' : toAccess ? (viaLift() ? 'Lift · ' : 'Stairs · ') : '') +
+    Math.ceil(Math.max(1, basin ? poolExit : meters)) +
     ' m' +
     (edge && x > 0 ? ' ▶' : '')
 }
@@ -1668,7 +1750,10 @@ function draw() {
     const p = player
     cameraPose(
       p.x,
-      p.floor + 1.7 + p.height + (reduced ? 0 : Math.sin(p.stride) * 0.035),
+      p.floor +
+        swim.eye +
+        p.height +
+        (reduced ? 0 : swim.wet ? Math.sin(now * 2.2) * 0.022 : Math.sin(p.stride) * 0.035),
       p.z,
       p.yaw,
       p.pitch,
@@ -1802,6 +1887,7 @@ export async function init(loader: Loader) {
         lab: (index: number, seed = 42) => (shift = new Recovery(index, seed)),
         lens: () => createLens(city.gfx, city.collision),
         player,
+        swim,
         shift,
         draw,
         at: (t: number) => {
@@ -1862,6 +1948,11 @@ export async function init(loader: Loader) {
         : returning
           ? 'Resume shift'
           : 'Start shift'
+    if (visitPool && shift.single) {
+      start.children[0].textContent = 'Visit Buffer Pool'
+      el('menu').querySelector('p')!.textContent =
+        'North ramp · ' + shift.current.name + ' · Single incident'
+    }
     el('fresh').hidden = !returning
   }
   levelPicker(el('titleLevel'), difficulty, (level) => {

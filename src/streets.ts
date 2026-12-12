@@ -1,3 +1,4 @@
+import { inPool } from './pool'
 import { ANCHOR, BUFFER_POOL_GATES, CITY, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
 
 // These are labels for existing paint in the night pavement shader. They
@@ -23,6 +24,7 @@ export function streetAt(x: number, z: number) {
     )
       return gate.side[0].toUpperCase() + gate.side.slice(1) + ' Causeway'
   }
+  if (inPool(x, z)) return 'Buffer Pool'
   if (Math.abs(x) < CITY.deck.w / 2 && Math.abs(z) < CITY.deck.d / 2) return 'Shared Memory'
   let nearest: string = '',
     distance = 8

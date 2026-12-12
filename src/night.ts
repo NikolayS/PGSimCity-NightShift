@@ -1,4 +1,5 @@
 import { bottom, shaft } from './descent'
+import { poolOptics } from './poolOptics'
 import { streetSigns } from './streetSigns'
 import { lampMist, reflectionLayer, type Lamp } from './streetLight'
 import type { Loader } from './boot'
@@ -133,6 +134,7 @@ export async function nightlife(
     new T.MeshBasicMaterial({ map: dusk, color: 0x4876a2, fog: false, side: T.BackSide }),
   )
   scene.add(sky)
+  poolOptics(scene, dusk)
   // Preserve the model-owned Raft edges, positions and live reachability
   // colours. Their overview cross section is almost a metre wide at eye level.
   const links = scene.getObjectByName('ha.raft-links')
@@ -858,7 +860,7 @@ export async function nightlife(
   shafts.layers.disable(reflectionLayer)
   mist.layers.disable(reflectionLayer)
   rain.layers.disable(reflectionLayer)
-  function night(t: number, level: string, holder: number, elevation: number) {
+  function night(t: number, level: string, holder: number, elevation: number, submerged: boolean) {
     full = level === 'ultra'
     rainMat.uniforms.time.value = clock.value = t
     rail.position.x = carriageX(t)
@@ -867,7 +869,7 @@ export async function nightlife(
     )
     fallback.value = level === 'low'
     mist.visible = !reduceMotion.matches && level !== 'low'
-    rain.visible = elevation > -5 && !reduceMotion.matches
+    rain.visible = !submerged && elevation > -5 && !reduceMotion.matches
   }
   return { night, occlusion, light, cage, wetAt }
 }

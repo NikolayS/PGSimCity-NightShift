@@ -137,5 +137,26 @@ export function locationAudio(ctx: AudioContext, out: GainNode) {
       clip.filter.frequency.setTargetAtTime(1100 + near * 4700, at, 0.18)
     }
   }
-  return { update, quiet }
+  // A short, enveloped slice of the existing water recordings per stroke.
+  // Route through the same ambience and master controls as the pool itself.
+  function splash(power: number, under: boolean) {
+    if (!bank) return
+    const [start, span] = cues[power > 0.4 ? 'lapping' : 'ripples']
+    const rate = (under ? 0.62 : 0.9) + Math.random() * 0.2,
+      length = 0.29 + power * 0.47
+    const src = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain()
+    filter.type = 'lowpass'
+    filter.frequency.value = under ? 640 : 4100
+    src.buffer = bank
+    src.playbackRate.value = rate
+    const t = ctx.currentTime
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(0.25 + power * 0.75, t + 0.045)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    src.connect(filter).connect(gain).connect(out)
+    src.start(t, start + 0.2 + Math.random() * (span - length * rate - 0.4), length * rate)
+  }
+  return { update, quiet, splash }
 }

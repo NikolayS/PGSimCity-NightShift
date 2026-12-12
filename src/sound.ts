@@ -89,6 +89,9 @@ export function chime(notes: number[]) {
     }
   })
 }
+export function waterSound(power: number, under: boolean) {
+  if (audible && ambienceOn && !trailer && ctx?.state === 'running') locations?.splash(power, under)
+}
 export function footstep(surface: Surface, motion: Motion = 'walk') {
   if (!audible || !footstepsOn || ctx?.state !== 'running') return
   const t = ctx.currentTime

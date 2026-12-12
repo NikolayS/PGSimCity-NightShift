@@ -1,3 +1,4 @@
+import { inBasin, inPool, swimExit, gates } from './pool'
 import { bottom, hallEnd, inStair, lowerDock, stairPath, streetEnd, topDock } from './descent'
 import { streetAt, streets, streetLabels } from './streets'
 import { Box3, Ray, Vector3 } from 'three'
@@ -20,6 +21,7 @@ export function move(
   z: number,
   dt: number,
   people: readonly Vector3[],
+  poolStep: (x: number, z: number, dt: number) => void,
 ) {
   from.set(p.x, p.floor + p.height, p.z)
   to.set(x, from.y, z)
@@ -38,6 +40,9 @@ export function move(
     if (q.x === to.x && q.z === to.z) break
     if (pass === 2) q.copy(from)
   }
+  // Shared memory floats above storage. Only a player on this level may
+  // use the basin's volume instead of requiring a walkable mesh below.
+  if (p.floor >= CITY.buf.baseY - 0.1 && inPool(q.x, q.z)) return poolStep(q.x, q.z, dt)
   const ground = collision.groundAt(probe.set(q.x, p.floor + 0.83, q.z), 1.64)
   // Do not let a spectator jump off the island or cross the excavation in midair.
   if (ground !== null && ground >= CITY.storage.y - 1) {
@@ -253,6 +258,12 @@ export function navigation(collision: CollisionWorld) {
     limit = 4000,
     viaLift = goal !== storageSite,
   ): Point[] {
+    if (inBasin(p)) {
+      const { path, exit } = swimExit(p, limit)
+      if (path.length < limit)
+        path.push(...route({ ...exit, floor: deck.top }, goal, limit - path.length + 1, viaLift).slice(1))
+      return path
+    }
     const down = goal === storageSite
     if (inStair(p)) {
       const path: Point[] = stairPath(p, down, limit)
@@ -288,6 +299,7 @@ export function navigation(collision: CollisionWorld) {
     m.scale(scale, scale)
     m.translate(wide ? (under ? 0 : offsetX - w / 2) : -p.x, wide ? (under ? -2 : offsetZ - h / 2) : -p.z)
     m.drawImage(under ? hall : c, -offsetX, -offsetZ)
+    if (!under) drawPool(m, scale, wide, p)
     m.strokeStyle = '#ffc14b'
     m.lineWidth = 3.7 / scale
     m.beginPath()
@@ -344,11 +356,11 @@ export function navigation(collision: CollisionWorld) {
           const side = name === 'Lift' ? -1 : 1
           m.beginPath()
           m.moveTo(0, 0)
-          m.lineTo(11 * side, 10)
+          m.lineTo(21 * side, 4)
           m.lineWidth = 1
           m.strokeStyle = '#98f4e1'
           m.stroke()
-          m.translate(11 * side, 5)
+          m.translate(21 * side, -2)
         }
         m.fillStyle = '#052935'
         m.fillRect(-15, 5, 30, 13)
@@ -395,4 +407,45 @@ export function navigation(collision: CollisionWorld) {
     obstructed,
     walkable: (x: number, z: number) => !!pass[index(x, z)],
   }
+}
+
+function drawPool(m: CanvasRenderingContext2D, scale: number, wide: boolean, p: Point) {
+  const half = CITY.buf.halfSpan * scale
+  m.save()
+  m.scale(1 / scale, 1 / scale)
+  m.strokeStyle = '#5de3ef'
+  m.lineWidth = wide ? 1.2 : 2
+  m.strokeRect(-half, -half, half * 2, half * 2)
+  for (const g of gates) {
+    const q = g.point(CITY.buf.halfSpan)
+    m.save()
+    m.translate(q.x * scale, q.z * scale)
+    m.rotate(g.vertical ? (g.sign === 1 ? Math.PI : 0) : (g.sign * Math.PI) / 2)
+    const r = wide ? 3.2 : 6
+    m.fillStyle = '#96ffdf'
+    m.beginPath()
+    m.moveTo(-r, -r)
+    m.lineTo(r, -r)
+    m.lineTo(0, r)
+    m.fill()
+    m.restore()
+  }
+  // Keep the location arrow legible when crossing the centre.
+  const offset = Math.abs(p.x) < 35 && Math.abs(p.z) < 32 ? (p.z >= 0 ? -1 : 1) * (wide ? 11 : 24) : 0
+  m.translate(0, offset)
+  m.textAlign = 'center'
+  m.textBaseline = 'middle'
+  const size = wide ? 10 : 20
+  m.font = '800 ' + size + 'px "Barlow Condensed", sans-serif'
+  m.lineJoin = 'round'
+  m.lineWidth = wide ? 3 : 6
+  m.fillStyle = '#edffff'
+  m.strokeStyle = '#05394c'
+  const labels = wide ? ['BUFFER POOL'] : ['BUFFER', 'POOL']
+  labels.forEach((label, i) => {
+    const y = (i - (labels.length - 1) * 0.5) * size * 0.95
+    m.strokeText(label, 0, y)
+    m.fillText(label, 0, y)
+  })
+  m.restore()
 }

@@ -1985,7 +1985,7 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
 .explainer > summary b {
   font-weight: 500;
   color: #b5dced;
-  letter-spacing: .4px;
+  letter-spacing: 0.4px;
 }
 .firstRecap {
   border-block: 1px solid #99c3e332;
@@ -2690,5 +2690,118 @@ body:not([data-mode='menu']) #dispatchDock {
 @media (min-width: 761px) and (min-height: 530px) {
   #brief[data-radio] {
     bottom: 26%;
+  }
+}
+
+/* Buffer pool telemetry shares the keyboard strip's space on the deck. */
+#hud::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 12%, #39e5fc12, #00669a47 57%, #001630a6);
+  opacity: 0;
+  transition: opacity 0.28s;
+}
+#hud.submerged::before {
+  opacity: 1;
+}
+#poolScan {
+  position: absolute;
+  right: 2.5vw;
+  bottom: 4vh;
+  display: grid;
+  gap: 5px;
+  background: linear-gradient(110deg, #032636f5, #03111ff0);
+  border: 1px solid #6ce5f577;
+  border-left: 3px solid var(--aqua);
+  padding: 10px 16px;
+  font-size: 15px;
+  max-width: 43vw;
+}
+#poolScan strong {
+  color: var(--aqua);
+  font: 800 20px var(--cond);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+#poolScan small {
+  color: #ffd388;
+  font: 500 12px var(--mono);
+}
+#dive {
+  position: absolute;
+  bottom: calc(7% + 75px);
+  right: 6%;
+  font-size: 16px;
+  pointer-events: auto;
+  touch-action: none;
+  padding: 12px;
+  color: #abfafd;
+  background: #002032eb;
+  border: 1px solid #8bf1ff;
+  border-radius: 12px;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #poolScan {
+    bottom: 33%;
+    right: auto;
+    left: 4vw;
+    max-width: min(54vw, 300px);
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  #poolScan strong {
+    font-size: 16px;
+  }
+  #poolScan small {
+    display: none;
+  }
+  #hud:has(#dive:not([hidden])) #map:not(.wide) {
+    bottom: max(32%, 180px);
+  }
+}
+@media (max-height: 540px) {
+  #poolScan {
+    bottom: 6px;
+    max-width: 44vw;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    gap: 2px;
+    padding: 4px 9px;
+  }
+  #poolScan strong {
+    font-size: 14px;
+  }
+  #poolScan span {
+    font-size: 11px;
+  }
+  #dive {
+    bottom: calc(7% + 53px);
+    padding: 8px;
+  }
+  #hud:has(#dive:not([hidden])) #map:not(.wide) {
+    bottom: max(32%, 136px);
+  }
+  #hud:has(#poolScan:not([hidden])) #guide {
+    bottom: 65px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud::before {
+    transition: none;
+  }
+}
+@media (min-width: 761px) and (pointer: fine) {
+  #hud:has(#poolScan:not([hidden])) #brief {
+    bottom: calc(4vh + 116px);
+  }
+}
+@media (max-height: 540px) {
+  #hud:has(#poolScan:not([hidden])) #brief {
+    bottom: auto;
+    top: 18%;
+    left: 50%;
+    max-width: 42vw;
   }
 }
