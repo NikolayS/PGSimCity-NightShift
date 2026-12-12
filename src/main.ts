@@ -6,6 +6,7 @@ import { circuit, type Flow } from './circuit'
 import { streetAim, Trip } from './streetInput'
 import { stationLayout, stationLens, signalColor } from './stationView'
 import { instrument } from './telemetry'
+import { mountWorkstation, mux, muxKey } from './workstation'
 import { station, crewNote } from './radio/player'
 import type { Reaction } from './radio'
 import { footing, type Surface } from './footing'
@@ -457,6 +458,7 @@ function inspectStation() {
 }
 function setMode(next: string) {
   if (ticket.open) ticket.close()
+  if (mux.open) mux.close()
   display?.reset()
   const old = mode
   if (stationView && !['terminal', 'notes', 'failed'].includes(next)) {
@@ -710,6 +712,7 @@ function modal(title: string, label: string, body: string, actions: [string, () 
       view.setAttribute('aria-haspopup', 'dialog')
       view.onclick = () => openTicket('request')
       button.after(view)
+      if (!film && attempt.run === shift) mountWorkstation(attempt, panel)
     }
   }
   if (reply) {
@@ -849,6 +852,7 @@ function help() {
     `
     <p><strong>Click the gold button to walk to your next stop.</strong> Click again to inspect the console and choose an action. You can also click the gold diamond. Click Stop or use the movement keys to take over.</p>
     <p>Each request is a database incident. Choose <strong>Request</strong> on the street or at the console to read it again. <strong>Navigate</strong> shows the route. <strong>Hint</strong> gives you a clue for the current step. Hints cost no points. On Hard, the console timer keeps running while you read the request or a hint.</p>
+    <p>Open <strong>tmux</strong> at a console for a simulated workstation. Choose <strong>0:psql</strong> for database queries or <strong>1:sh</strong> for shell checks. Tap a check or type <strong>help</strong>. Ctrl+B then N switches windows. Esc returns to the desk. These checks use mission data. On Hard the timer keeps running.</p>
     <p>Click a spot on the street to walk a short distance. Drag to look around. On touchscreens use the left stick and swipe on the right. For hands-free mouse look, choose Resume with mouse lock from Pause. Escape releases the cursor.</p>
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Use pg_createsubscriber on the matching PG18 standby, upgrade the subscriber, then learn what changes on 19 across five incidents. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Choose mission on the title screen or press P during play. Choose one of four missions or practice a single incident for a separate score out of 200. Single incidents leave your mission checkpoint intact.</p>
@@ -1578,6 +1582,7 @@ addEventListener('keydown', (e) => {
     }
     return
   }
+  if (mode === 'terminal' && !deskOpen() && panel.querySelector('#muxPeek') && muxKey(e)) return
   if (mode === 'loading' || deskOpen() || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.code === 'KeyI' && !e.repeat) {
     consult()
@@ -2412,8 +2417,8 @@ function frame(t: number) {
     return
   }
   consoleClock(t)
-  if (ticket.open) {
-    const clock = ticket.querySelector('time')
+  if (ticket.open || mux.open) {
+    const clock = (mux.open ? mux : ticket).querySelector('time')
     if (clock) clock.textContent = countdown(attempt.remaining)
     previous = t
     requestAnimationFrame(frame)

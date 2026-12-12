@@ -35,6 +35,16 @@ The first visit in a tab opens with a [54-second flight into the city](https://n
 
 Sound starts enabled. If your browser blocks autoplay with sound, the speaker turns amber. Tap the picture, press **M** or click **Enable sound** to hear the trailer. The first ordinary interaction also unlocks the loading and title music. While sound is playing, the speaker or **M** mutes the whole game. Your mute carries into the shift until you turn sound back on. The piano, strings and station bell theme ends when the crew makes its first dispatch.
 
+## tmux at the consoles
+
+[See the workstation](public/workstation.png). Each active console has a tmux strip below its title. Choose **0:psql** for database checks or **1:sh** for shell utilities. Use **Ctrl+B**, then **N** to switch windows. Tap a check or type `help` to see supported commands. Up and Down recall commands. In psql, `\x` turns on vertical output for narrow screens. **Esc** returns to the desk. The timer on Hard keeps running.
+
+- At Backend Row, inspect Blue with `SHOW wal_level;` and **System ID**. Compare the full identifiers on a real system. The game abbreviates them. Once you match a spare and freeze schema changes, switch to Green’s shell and run **Dry run**. This advances the same preview as the desk button.
+- In [The empty train](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=3), try the three passenger filters in psql. Run **Original** first, then compare the counts. Your selection carries back to the desk, where you decide whether to open the gate.
+- During offline recovery, the shell stays available while the database session is unavailable.
+
+This is a simulation with a fixed set of commands. Results use the current case data. The terminal keeps history in memory, sends no commands to a server and runs no system processes. The original click controls still work independently. To check the SQL on local throwaway PostgreSQL 17, 18 and 19 instances, run `bash tools/check-console.sh`. The script checks the replay-pause function with EXPLAIN on a primary. A live result requires a standby.
+
 ## AI desk
 
 Press **I** on the street or at a console. Press **T** near a crew member and choose **AI desk** to let the current speaker ask a question. The Hard clock pauses while the desk is open. Reading, asking and challenging cost no points or attempts.
@@ -195,6 +205,7 @@ The launch check runs the opening upgrade with the keyboard, or with clicks when
 With the game running on port 5173, run the following commands from this repository.
 
 ```sh
+CDP_PORT=9647 CDP_SEQUENCE=tools/launch.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19&click&mux' /tmp/workstation.png 3000 1366 768
 CDP_PORT=9648 CDP_SEQUENCE=tools/launch.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19&brief' /tmp/brief.png 3000 1366 768
 CDP_PORT=9649 CDP_SEQUENCE=tools/launch.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19&click' /tmp/launch.png 3000 1366 768
 CDP_PORT=9650 CDP_SEQUENCE=tools/advanced.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?pg19' /tmp/campaign.png 3000 1280 800

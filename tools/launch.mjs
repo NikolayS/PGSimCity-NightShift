@@ -14,8 +14,8 @@ export async function runSequence({ send, logs, output, url }) {
     )
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-  const until = async (expression) => {
-    for (let i = 0; i < 180; i++) {
+  const until = async (expression, polls = 180) => {
+    for (let i = 0; i < polls; i++) {
       if (await ev(expression)) return
       await sleep(80)
     }
@@ -229,7 +229,10 @@ export async function runSequence({ send, logs, output, url }) {
     )
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] })
   } else await key('KeyR')
-  await until('!document.querySelector("#use").hidden')
+  await until(
+    '!document.querySelector("#use").hidden',
+    new URL(url).searchParams.has('mission') ? 850 : 180,
+  )
   if (!direct) {
     if (finger) await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     else await key('KeyR', 'keyup')
@@ -239,6 +242,100 @@ export async function runSequence({ send, logs, output, url }) {
   await until(is('terminal'))
   console.log('First decision ms', Math.round((await ev('performance.now()')) - start))
   await shot('decision')
+  if (new URL(url).searchParams.has('mux')) {
+    if (new URL(url).searchParams.has('recovery')) {
+      assert.ok(await ev('openPsql.disabled'))
+      await click('openSh')
+      assert.match(await ev('mux.innerText'), /pg_verifybackup/)
+      await snap('offline')
+      await click('muxBack')
+      assert.ok(await ev('!mux.open'))
+      console.log('Stopped server offers shell only')
+      return
+    }
+    const gate = new URL(url).searchParams.get('mission') === '3'
+    const checkWindow = async (tag) => {
+      await snap(tag)
+      assert.ok(await ev('mux.open && mux.scrollWidth<=mux.clientWidth+1'))
+    }
+    await click('openPsql')
+    await checkWindow('psql')
+    if (gate) {
+      await hit('.muxChecks button:nth-child(1)')
+      assert.match(await ev('mux.innerText'), /0\n\(1 row\)/)
+      await hit('.muxChecks button:nth-child(3)')
+      assert.match(await ev('mux.innerText'), /9999/)
+      await checkWindow('gate')
+      await click('muxBack')
+      assert.ok(await ev('!!panel.querySelector(\'[data-op=query][data-n="2"][aria-pressed=true]\')'))
+      await hit('[data-op=release]')
+      await until(is('notes'))
+    } else {
+      assert.match(await ev('mux.innerText'), /logical/)
+      const typeLine = async (text) => {
+        await click('muxInput')
+        await send('Input.insertText', { text })
+        await hit('#mux form button')
+      }
+      await typeLine('select pg_is_in_recovery();')
+      assert.match(await ev('mux.innerText'), /pg_is_in_recovery\s+[-]+\s+f/)
+      await hit('.muxChecks button:nth-child(2)')
+      assert.match(await ev('mux.innerText'), /7D2/)
+      await checkWindow('id')
+      if (finger) await click('muxSh')
+      else {
+        await ev(
+          "dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',ctrlKey:true}));dispatchEvent(new KeyboardEvent('keydown',{code:'KeyN'}))",
+        )
+      }
+      await checkWindow('shell')
+      assert.match(await ev('mux.innerText'), /18\.7/)
+      await click('muxPsql')
+      assert.match(await ev('mux.innerText'), /7D2/)
+      await typeLine('\\x')
+      await typeLine('SHOW wal_level;')
+      assert.match(await ev('mux.innerText'), /wal_level\s+\| logical/)
+      await typeLine('SELECT 12345;')
+      assert.match(await ev('mux.innerText'), /Outside this exercise/)
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        code: 'Escape',
+        key: 'Escape',
+        windowsVirtualKeyCode: 27,
+      })
+      await send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        code: 'Escape',
+        key: 'Escape',
+        windowsVirtualKeyCode: 27,
+      })
+      await until('!mux.open')
+      assert.equal(await ev('document.body.dataset.mode'), 'terminal')
+      assert.ok(await ev("!panel.querySelector('[data-op=select][aria-pressed=true]')"))
+      const spare = await ev(
+        '[...panel.querySelectorAll("[data-op=select]")].findIndex(b=>b.textContent.includes("7D2"))',
+      )
+      await op('select', spare)
+      await op('toggle', 0)
+      await click('openSh')
+      await hit('.muxChecks button:first-child')
+      assert.match(await ev('mux.innerText'), /Green passed/)
+      await typeLine('echo $?')
+      await checkWindow('dryrun')
+      await click('muxBack')
+      assert.ok(await ev('!!document.getElementById("dryResult")'))
+      await op('convert', 18)
+      await shot('converted')
+      await click('openSh')
+      await checkWindow('upgrade')
+      assert.ok(await ev('mux.innerText.includes("Upgrade tool")'))
+      await click('muxBack')
+    }
+    assert.ok(!logs.some((l) => /EXCEPTION|\[error\]/i.test(l)))
+    console.log('tmux console workflow passed')
+    return
+  }
+
   assert.equal(await ev('document.body.dataset.inspect'), 'flow')
   const index = await ev(
     '[...panel.querySelectorAll("[data-op=select]")].findIndex(b=>b.textContent.includes("physical · 7D2"))',

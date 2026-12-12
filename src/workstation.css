@@ -1,0 +1,341 @@
+/* A live prompt and a tmux status line in the existing station panel. */
+.muxStrip,
+#mux {
+  --phosphor: #93f3c2;
+  --glass: #040f17;
+  --rail: #276b56;
+  background: var(--glass);
+  color: #c6dbe9;
+  font: 500 13px/1.45 var(--mono);
+  font-variant-ligatures: none;
+}
+#panel .muxStrip {
+  border: 1px solid #427263;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 9px 0 11px;
+  clear: both;
+}
+#panel #muxPeek,
+.muxBar,
+#mux .muxSession,
+#mux form,
+#mux .muxHeader {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+#panel #muxPeek {
+  color: #dae6f1;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  padding: 6px 10px;
+  background: #041019;
+}
+#panel #muxPeek:hover {
+  background: #12303c;
+}
+#panel #muxPeek b,
+#mux .muxLog b,
+#mux form label {
+  color: var(--phosphor);
+  font-weight: 500;
+  white-space: nowrap;
+}
+#panel #muxPeek span,
+.muxBar span {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#panel #muxPeek i {
+  white-space: nowrap;
+  color: #ffd18c;
+  font:
+    700 14px Barlow,
+    sans-serif;
+}
+.muxBar {
+  background: #193c35;
+  color: #d3f5df;
+  gap: 0;
+  padding-right: 9px;
+  font: 500 12px/1.4 var(--mono);
+}
+.muxBar b {
+  background: var(--phosphor);
+  color: #062421;
+  padding: 5px 9px;
+  font-weight: 500;
+}
+.muxBar span {
+  color: #a2cdbd;
+  text-align: right;
+}
+#panel .muxBar button,
+#mux .muxBar button {
+  color: inherit;
+  font: inherit;
+  background: none;
+  padding: 5px 11px;
+  min-width: 0;
+}
+#panel .muxBar button:not(:disabled):hover,
+#mux .muxBar button:not(:disabled):hover,
+#mux .muxBar [aria-pressed='true'] {
+  background: #336e59;
+  color: #fff;
+}
+#mux .muxBar button:disabled,
+#panel .muxBar button:disabled {
+  opacity: 0.59;
+}
+#mux {
+  width: min(760px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 0;
+  border: 1px solid #4d8477;
+  border-top: 3px solid var(--phosphor);
+  border-radius: 5px;
+  box-shadow: 0 18px 65px #010a10b5;
+  font-size: 15px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  user-select: text;
+}
+#mux::backdrop {
+  background: #010714a1;
+  backdrop-filter: blur(3px);
+}
+#mux .muxHeader {
+  padding: 11px 17px;
+  background: linear-gradient(100deg, #113531, #102537);
+  gap: 12px;
+}
+#mux .muxHeader strong {
+  font-size: 19px;
+  color: var(--phosphor);
+}
+#mux .muxHeader > span {
+  font:
+    600 15px Barlow,
+    sans-serif;
+  color: #bed5dc;
+  flex: 1;
+}
+#mux .muxHeader time {
+  color: #ffc65c;
+}
+#muxBack,
+#mux form button {
+  background: #173c46;
+  border: 1px solid #4e7478;
+  color: #def5fc;
+  font:
+    700 16px Barlow,
+    sans-serif;
+  padding: 9px 13px;
+  border-radius: 3px;
+}
+#mux .muxSession {
+  justify-content: space-between;
+  font-size: 13px;
+  color: #87a6bf;
+  padding: 13px 19px 0;
+  flex-wrap: wrap;
+}
+#mux .muxSession strong {
+  color: #91dcff;
+  font-weight: 500;
+}
+#mux .muxLog {
+  height: clamp(154px, 32dvh, 350px);
+  overflow: auto;
+  padding: 12px 19px;
+  line-height: 1.52;
+  overscroll-behavior: contain;
+  scrollbar-color: #396b68 var(--glass);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#mux .muxLog > div + div {
+  margin-top: 13px;
+}
+#mux pre {
+  color: #ebf1ff;
+  font: inherit;
+  margin: 5px 0 0;
+  white-space: pre;
+  overflow-x: auto;
+  touch-action: pan-x pan-y;
+}
+#mux form {
+  padding: 9px 14px 9px 19px;
+  border-top: 1px solid #1f3942;
+  background: #071722;
+}
+#mux form:focus-within {
+  box-shadow: inset 3px 0 var(--phosphor);
+  background: #0a1e2a;
+}
+#mux form input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 8px 0;
+  background: transparent;
+  color: white;
+  font: inherit;
+  outline: 0;
+  caret-color: var(--phosphor);
+  user-select: text;
+}
+#mux form input::placeholder {
+  color: #94abbd;
+}
+#mux form button {
+  color: #05251e;
+  background: var(--phosphor);
+  border-color: var(--phosphor);
+}
+#mux .muxBar {
+  font-size: 14px;
+  padding-right: 16px;
+}
+#mux .muxBar button,
+#mux .muxBar b {
+  padding: 9px 16px;
+}
+#mux.prefix .muxBar span {
+  color: #ffcd64;
+}
+#mux .muxNote {
+  font:
+    500 17px/1.36 Barlow,
+    sans-serif;
+  background: #102433;
+  color: #d1e9f7;
+  padding: 15px 19px 9px;
+}
+#mux .muxChecks {
+  background: #102433;
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 3px 19px 18px;
+}
+#mux .muxChecks button {
+  text-align: left;
+  font:
+    700 15px Barlow,
+    sans-serif;
+  color: #adeaff;
+  border: 1px solid #365769;
+  border-radius: 3px;
+  padding: 9px 13px;
+}
+#mux .muxChecks button:hover,
+#muxBack:hover {
+  background: #255065;
+  color: #fff;
+}
+#mux form button:hover {
+  background: #c0ffdc;
+}
+@media (max-width: 660px), (max-height: 480px) {
+  #panel .muxStrip {
+    font-size: 11px;
+    margin: 7px 0;
+  }
+  #panel #muxPeek {
+    padding: 5px 7px;
+    gap: 5px;
+  }
+  #panel #muxPeek i {
+    font-size: 12px;
+  }
+  #panel .muxBar {
+    font-size: 11px;
+    padding-right: 5px;
+  }
+  #panel .muxBar b,
+  #panel .muxBar button {
+    padding: 6px;
+  }
+  #mux {
+    font-size: 13px;
+  }
+  #mux .muxHeader {
+    gap: 6px;
+    padding: 7px 9px;
+  }
+  #mux .muxHeader strong {
+    font-size: 16px;
+  }
+  #mux .muxHeader > span {
+    font-size: 13px;
+  }
+  #mux .muxLog {
+    padding: 9px 10px;
+    height: clamp(114px, 30dvh, 225px);
+  }
+  #mux .muxSession {
+    padding: 9px 10px 0;
+    font-size: 11px;
+  }
+  #mux form {
+    padding: 6px 7px;
+    gap: 6px;
+  }
+  #mux form input {
+    font-size: 16px;
+  }
+  #muxBack,
+  #mux form button {
+    padding: 8px;
+    font-size: 14px;
+  }
+  #mux .muxBar {
+    font-size: 12px;
+    padding-right: 8px;
+  }
+  #mux .muxBar b,
+  #mux .muxBar button {
+    padding: 9px;
+  }
+  #mux .muxNote {
+    font-size: 15px;
+    padding: 10px 10px 6px;
+  }
+  #mux .muxChecks {
+    gap: 5px;
+    padding: 4px 10px 10px;
+  }
+  #mux .muxChecks button {
+    padding: 8px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 360px) {
+  #mux .muxBar span {
+    display: none;
+  }
+  #mux .muxHeader > span {
+    max-width: 72px;
+  }
+}
+@media (max-height: 460px) {
+  #mux .muxSession {
+    display: none;
+  }
+  #mux .muxLog {
+    height: 26dvh;
+  }
+  #mux .muxHeader {
+    padding-block: 4px;
+  }
+}

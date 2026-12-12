@@ -1,3 +1,4 @@
+import { preflight } from './consoleCases'
 import { filters } from './scanner'
 import { windows, Study } from './study'
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -88,7 +89,9 @@ export function studyView(s: Study, job: number, phase: number) {
                   ? prompt(
                       'Preview on Green. Match the binary to both servers. Conversion ends physical replication on this spare.',
                     ) +
-                    '<pre class="command">pg_createsubscriber -D /data/green -p 5433 -P "host=blue dbname=tickets" -d tickets --dry-run</pre>' +
+                    '<pre class="command">' +
+                    preflight +
+                    '</pre>' +
                     (s.dryRun
                       ? '<p class="reading" id="dryResult">Dry run ✓ · Still a physical standby. Without --dry-run the tool creates a publication and slot on Blue, promotes Green and sets up its subscription. Keep another standby for failover.</p>'
                       : key('preflight', 'Preview pg_createsubscriber --dry-run · Free')) +
