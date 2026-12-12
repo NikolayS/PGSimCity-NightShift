@@ -4,6 +4,7 @@ import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-700.css'
 import './style.css'
 import { Vector3, MathUtils } from 'three'
+import { graphics } from './performance'
 import { buildCity } from './city'
 import { Shift, cases, sites, budgets, spawn, type Point } from './shift'
 import { move as traverse } from './navigation'
@@ -11,6 +12,7 @@ import { chime, footstep, audible, switchAudio } from './sound'
 
 const el = (id: string) => document.getElementById(id)!
 const world = el('world') as HTMLDivElement
+let display: ReturnType<typeof graphics> | undefined
 const panel = el('panel')
 const pad = el('pad'),
   stick = pad.firstElementChild as HTMLElement
@@ -96,6 +98,7 @@ function resetInput() {
   stick.style.transform = ''
 }
 function setMode(next: string) {
+  display?.reset()
   const old = mode
   mode = document.body.dataset.mode = next
   resetInput()
@@ -189,7 +192,8 @@ function help() {
     'PGSimCity / Night Shift',
     `
     <p>Follow the gold route. Tap the map or press Tab for an overview. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
-    <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>E / 1 2 3</dt><dd>Use terminal / Choose action</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
+    <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>E / 1 2 3</dt><dd>Use terminal / Choose action</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
+    <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
     <p>Diagnose each incident, then restore service. Each recovery is worth 200 points. A rejected action costs 25. Progress saves after each recovery.</p>
     <div class="meta">PGSimCity · PostgreSQL 18 model · No SQL execution</div>`,
@@ -425,11 +429,13 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.code === 'KeyM') sound()
   if (e.code === 'KeyF') full()
+  if (e.code === 'KeyG' && (mode === 'menu' || mode === 'play')) el('fps').click()
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (mode === 'play' && e.code === 'KeyP') pause()
     else if (mode === 'pause' || mode === 'restart' || (mode === 'terminal' && !shift.recovered)) resume()
     else if (mode === 'help') panel.querySelector('button')?.click()
   } else if (mode === 'play') {
+    if (e.code === 'KeyQ') scope.click()
     if (e.code === 'KeyE') use()
     if (e.code === 'Space') jump()
   } else if (mode === 'terminal' && shift.needSample && e.code === 'KeyE') {
@@ -443,6 +449,7 @@ addEventListener('keyup', (e) => keys.delete(e.code))
 // Pointer capture is optional. Browser UI, notifications and Esc can all take it away.
 addEventListener('blur', resetInput)
 document.addEventListener('visibilitychange', () => {
+  display?.reset()
   resetInput()
   previous = performance.now()
 })
@@ -541,6 +548,14 @@ function simulate(dt: number) {
   p.stride += Math.hypot(ox - p.x, oz - p.z) * 1.49
   if (!p.height && Math.floor(old / Math.PI) !== Math.floor(p.stride / Math.PI)) footstep()
 }
+let routeX = NaN,
+  routeZ = NaN,
+  routeId = -1,
+  lastYaw = NaN,
+  lastX = NaN,
+  lastZ = NaN,
+  lastWide = false,
+  mapDirty = true
 function hud() {
   const c = shift.target,
     p = player
@@ -550,9 +565,30 @@ function hud() {
   el('brief').hidden = brief <= 0 || close
   el('use').hidden = !close
   beacon.hidden = close
-  el('clock').textContent = timer() + '   •   ' + shift.score + ' PT'
-  points = city.nav.route(p, shift.targetId)
-  city.nav.draw(map, p, shift.targetId, points, wide)
+  const clock = timer() + '   •   ' + shift.score + ' PT'
+  if (el('clock').textContent !== clock) el('clock').textContent = clock
+  const xCell = Math.round(p.x),
+    zCell = Math.round(p.z)
+  if (routeX !== xCell || routeZ !== zCell || routeId !== shift.targetId) {
+    points = city.nav.route(p, shift.targetId)
+    routeX = xCell
+    routeZ = zCell
+    routeId = shift.targetId
+    mapDirty = true
+  }
+  if (
+    mapDirty ||
+    wide !== lastWide ||
+    p.yaw !== lastYaw ||
+    Math.abs(lastX - p.x) + Math.abs(lastZ - p.z) > 0.2
+  ) {
+    city.nav.draw(map, p, shift.targetId, points, wide)
+    lastWide = wide
+    lastX = p.x
+    lastZ = p.z
+    lastYaw = p.yaw
+    mapDirty = false
+  }
   if (close) city.path.clear()
   else city.path.update(p, points, shift.targetId, shift.seconds)
   const boost = el('boost')
@@ -594,6 +630,45 @@ function cameraPose(x: number, y: number, z: number, yaw: number, pitch: number,
   }
   cam.updateMatrixWorld()
 }
+const scope = el('scope')
+let reading = false
+scope.onclick = () => {
+  reading = !reading
+  scope.setAttribute('aria-pressed', String(reading))
+  chime(reading ? [520, 730] : [520, 350])
+}
+const tags = Array.from({ length: 4 }, () => el('tracks').appendChild(document.createElement('span')))
+const seen = new Vector3()
+function flightLabels() {
+  let shown = 0
+  const { camera, flights } = city
+  if (reading && !wide) {
+    for (let i = 0; i < flights.count && shown < tags.length; i++) {
+      const p = flights.locations[i]
+      if (p.pos.distanceToSquared(camera.position) > 72 * 72) continue
+      seen.copy(p.pos).project(camera)
+      if (seen.z > 1 || seen.z < 0 || Math.abs(seen.x) > 0.77 || Math.abs(seen.y) > 0.68) continue
+      const x = ((1 + seen.x) * innerWidth) / 2,
+        y = ((1 - seen.y) * innerHeight) / 2
+      let overlap = false
+      for (let j = 0; j < shown; j++)
+        if (
+          Math.abs(x - parseFloat(tags[j].style.left)) < 180 &&
+          Math.abs(y - parseFloat(tags[j].style.top)) < 48
+        )
+          overlap = true
+      if (overlap || city.nav.obstructed(camera.position, p.pos)) continue
+      const tag = tags[shown++]
+      tag.hidden = false
+      tag.textContent = p.label + '  /  ' + p.pid
+      tag.style.color = '#' + p.color.toString(16).padStart(6, '0')
+      tag.style.top = y + 'px'
+      tag.style.left = x + 'px'
+    }
+  }
+  for (let i = shown; i < tags.length; i++) tags[i].hidden = true
+  el('legend').hidden = !reading || wide
+}
 function draw() {
   if (mode === 'play') {
     const p = player
@@ -612,7 +687,8 @@ function draw() {
     if (portrait) cameraPose(0, 1.3, -176, Math.PI - 0.09 + sway * 0.05, 0.24, 81)
     else cameraPose(1.5 + sway * 1.25, 1.72, -176, Math.PI + 0.314 + sway * 0.024, 0.135, 63)
   }
-  city.render(now, shift.count, shift.targetId)
+  city.render(now, shift.count, shift.targetId, mode === 'menu' || mode === 'loading')
+  if (mode === 'play') flightLabels()
 }
 let previous = 0
 function frame(t: number) {
@@ -629,6 +705,7 @@ function frame(t: number) {
       }
     }
     draw()
+    display?.frame(t)
   }
   requestAnimationFrame(frame)
 }
@@ -637,14 +714,19 @@ async function init() {
     document.fonts.load('800 80px "Barlow Condensed"'),
     document.fonts.load('500 20px "IBM Plex Mono"'),
   ])
-  city = await buildCity(world)
+  const viewport = world.appendChild(document.createElement('div'))
+  viewport.id = 'viewport'
+  city = await buildCity(viewport, film)
+  if (!film) display = graphics(city.gfx, viewport, el('fps'))
   player.floor = city.floor(spawn.x, spawn.z)
   if (import.meta.env.DEV && film) {
     setMode('film')
+    const { createLens } = await import('./lens')
     Object.assign(window, {
       studio: {
         city,
         cameraPose,
+        lens: () => createLens(city.gfx, city.collision),
         player,
         shift,
         draw,

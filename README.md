@@ -15,6 +15,8 @@ Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/
 * Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
 * Follow the gold arrows. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
 * Press **E** within three metres of a console. Use **1**, **2** or **3** to choose an action. Sample again when prompted. In the Query Lab, click a budget to measure the effect before applying it.
+* **Q** or the Traffic button labels visible pods with their backend PIDs. Blue pods carry SQL requests. Green pods bring back results. Red pods hover at blocked backends. The simulation supplies query, result and buffer events. The game samples busy routes and uses illustrative flight times.
+* The upper-right counter shows the frame rate while the city is running. Press **G** or click the counter to cycle through **Auto**, **Fast** and **Ultra**. Your browser remembers the choice. Auto keeps HDR lighting, rain, bloom and street reflections, adjusts the 3D resolution under load and keeps the HUD at display resolution. Fast skips bloom and the reflected city. Ultra uses the full effects and up to 2× display scale.
 * **P** or the pause button pauses play. Escape releases the mouse or closes an open panel. Click the street to capture the mouse again. **M** toggles sound and **F** toggles fullscreen. On touchscreens, use the left stick, swipe on the right and use the on-screen buttons.
 * Earn 75 points for a diagnosis and 125 for verified recovery. Rejected actions cost 25. Navigation time and boosts are tracked separately. Moving to the next incident saves a local checkpoint.
 
@@ -44,13 +46,15 @@ CDP_PORT=9653 CDP_SEQUENCE=tools/focus.mjs node "$PGSIMCITY/tools/shoot.mjs" htt
 CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/walk.png 3000 960 640
 ```
 
-The trailer combines directed camera moves, in-game navigation and console choices. The capture controls are available only in development. The original score uses Python 3 with NumPy and SciPy. To render the trailer with FFmpeg, use a fresh frames directory.
+To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
+
+The trailer combines directed camera moves, in-game navigation and console choices. Continuous camera moves check for intersections with the city's solid geometry. A depth pass checks for objects close to the lens and controls the focus. The capture controls are available only in development. The original score uses Python 3 with NumPy and SciPy. To render the trailer with FFmpeg, use a fresh frames directory.
 
 ```sh
-mkdir -p frames
-CDP_PORT=9655 CDP_SEQUENCE=tools/trailer.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?film' frames/trailer.png 5000 1920 1080
+mkdir -p frames/feature
+CDP_PORT=9655 CDP_SEQUENCE=tools/trailer.mjs node "$PGSIMCITY/tools/shoot.mjs" 'http://127.0.0.1:5173/?film' frames/feature/trailer.png 5000 1920 1080
 python3 tools/score.py frames/score.wav
-ffmpeg -framerate 24 -i 'frames/%04d.jpg' -i frames/score.wav -vf 'scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p' -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -crf 17 -maxrate 7500k -bufsize 10M -c:a aac -b:a 192k -movflags +faststart night-shift.mp4
+ffmpeg -framerate 24 -i 'frames/feature/%04d.jpg' -i frames/score.wav -vf 'scale=1920:1080:flags=lanczos:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p' -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -crf 16 -maxrate 11500k -bufsize 18M -c:a aac -b:a 192k -movflags +faststart night-shift.mp4
 ```
 
 ## Credits

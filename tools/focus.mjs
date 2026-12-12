@@ -6,6 +6,31 @@ export async function runSequence({ send, logs }) {
   for (let i = 0; i < 140 && (await mode()) === 'loading'; i++) await new Promise((r) => setTimeout(r, 200))
   await ev("document.querySelector('#start').click()")
   assert.equal(await mode(), 'play')
+  for (const [key, selector, expected] of [
+    ['KeyQ', '#scope', 'true'],
+    ['KeyQ', '#scope', 'false'],
+    ['KeyG', '#fps', 'Fast'],
+    ['KeyG', '#fps', 'Ultra'],
+    ['KeyG', '#fps', 'Auto'],
+  ]) {
+    await ev("window.dispatchEvent(new KeyboardEvent('keydown',{code:'" + key + "'}))")
+    const text = await ev(
+      "document.querySelector('" +
+        selector +
+        "').getAttribute('" +
+        (key === 'KeyQ' ? 'aria-pressed' : 'aria-label') +
+        "')",
+    )
+    assert.ok(text.includes(expected))
+    assert.equal(await mode(), 'play')
+  }
+  for (
+    let i = 0;
+    i < 40 && !(await ev("/[0-9]+ FPS/.test(document.querySelector('#fps span').textContent)"));
+    i++
+  )
+    await new Promise((r) => setTimeout(r, 200))
+  assert.ok(await ev("/[0-9]+ FPS/.test(document.querySelector('#fps span').textContent)"))
   await ev("window.dispatchEvent(new Event('blur'))")
   assert.equal(await mode(), 'play', 'losing focus must not interrupt a shift')
   await ev("document.dispatchEvent(new Event('visibilitychange'))")

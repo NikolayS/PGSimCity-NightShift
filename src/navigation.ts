@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Box3, Ray, Vector3 } from 'three'
 import type { CollisionWorld } from '../upstream/src/engine/collision'
 import { createMoveResult } from '../upstream/src/engine/collision'
 import { CITY, BUFFER_POOL_GATES, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
@@ -89,6 +89,7 @@ export function navigation(collision: CollisionWorld) {
       raster.data.set([22, 113, 140, 255], 4 * index(x, z))
     }
   const mesh = collision.debugMesh()
+  const blockers: Box3[] = []
   const boxes = mesh.geometry.getAttribute('position').array
   // The collider's debug view represents each box with two four-edge rings and four uprights.
   for (let k = 0; k < boxes.length; k += 72) {
@@ -98,6 +99,7 @@ export function navigation(collision: CollisionWorld) {
       z1 = boxes[k + 11]
     const minY = boxes[k + 1],
       maxY = boxes[k + 25]
+    if (maxY > 1.7) blockers.push(new Box3(new Vector3(x0, minY, z0), new Vector3(x1, maxY, z1)))
     if (minY > 5 || maxY < 0.7) continue
     for (let z = Math.ceil(z0 - 0.84); z <= z1 + 0.84; z++)
       for (let x = Math.ceil(x0 - 0.84); x <= x1 + 0.84; x++) {
@@ -204,5 +206,15 @@ export function navigation(collision: CollisionWorld) {
     m.fill()
     m.stroke()
   }
-  return { draw, route, field, canvas: c }
+  const ray = new Ray(),
+    hit = new Vector3()
+  function obstructed(origin: Vector3, end: Vector3) {
+    ray.origin.copy(origin)
+    ray.direction.subVectors(end, origin).normalize()
+    const range = origin.distanceToSquared(end)
+    for (const b of blockers)
+      if (ray.intersectBox(b, hit) && hit.distanceToSquared(origin) < range) return true
+    return false
+  }
+  return { draw, route, field, canvas: c, obstructed }
 }

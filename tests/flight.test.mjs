@@ -1,0 +1,52 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Scene } from 'three'
+import { createTraffic, routeFor } from '../src/traffic.ts'
+import { createBus } from '../upstream/src/core/bus.ts'
+import { createSim } from '../upstream/src/sim/model.ts'
+import { backendPid, rid } from '../upstream/src/world/layout.ts'
+
+test('only model traffic can create a query or result flight', () => {
+  for (const [fn, label] of [
+    [rid.query, 'SQL request'],
+    [rid.result, 'Result'],
+    [rid.bufReq, 'Buffer request'],
+    [rid.bufRet, 'Buffer return'],
+  ]) {
+    const route = fn(2)
+    assert.equal(routeFor({ route, source: 'model' }).label, label)
+    assert.equal(routeFor({ route, source: 'model' }).slot, 2)
+    assert.equal(routeFor({ route, source: 'ambient' }), undefined)
+  }
+  assert.equal(routeFor({ route: 'unrelated', source: 'model' }), undefined)
+})
+
+test('each hovering pod represents a blocked backend in the lock scenario', () => {
+  globalThis.matchMedia = () => ({ matches: false })
+  try {
+    const pods = createTraffic(new Scene())
+    const bus = createBus(),
+      sim = createSim(bus)
+    bus.on('flow', (q) => pods.receive(q))
+    sim.runScenario('lock-pileup')
+    let sawWait = false,
+      sawSQL = false
+    for (let i = 0; i < 220; i++) {
+      sim.update(1 / 15)
+      pods.update(1 / 15, sim.state)
+      const active = pods.locations.slice(0, pods.count)
+      const waiting = active.filter((q) => q.label === 'Lock wait').map((q) => q.pid)
+      const expected = sim.state.backends
+        .filter((b) => b.state === 'blocked')
+        .map((b) => backendPid(b.slot))
+      assert.deepEqual(waiting, expected)
+      sawWait ||= waiting.length > 0
+      sawSQL ||= active.some((p) => p.label === 'SQL request')
+    }
+    assert.ok(sawWait && sawSQL)
+    pods.clear()
+    assert.equal(pods.count, 0)
+  } finally {
+    delete globalThis.matchMedia
+  }
+})

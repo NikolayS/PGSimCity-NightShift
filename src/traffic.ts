@@ -1,0 +1,205 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { CITY, CONDUIT, ROUTES, backendX, backendPid, rid, routeCurve } from '../upstream/src/world/layout'
+import { N_BACKEND_SLOTS, type FlowRequest, type SimState } from '../upstream/src/core/types'
+
+const routes = new Map<string, { slot: number; label: string; color: number; offset: number }>()
+for (let slot = 0; slot < N_BACKEND_SLOTS; slot++) {
+  routes.set(rid.query(slot), { slot, label: 'SQL request', color: 0x66ddff, offset: 0.58 })
+  routes.set(rid.result(slot), { slot, label: 'Result', color: 0x47ffac, offset: 0.58 })
+  routes.set(rid.bufReq(slot), { slot, label: 'Buffer request', color: 0x75a8ff, offset: 0 })
+  routes.set(rid.bufRet(slot), { slot, label: 'Buffer return', color: 0xafa2ff, offset: 0 })
+}
+export function routeFor(req: FlowRequest) {
+  return req.source === 'model' ? routes.get(req.route) : undefined
+}
+
+// A housing around the bright cargo, with a dark frame, four ducted fans,
+// landing skids, flight lights and a band of coloured glass. Three draws per fleet.
+function airframe() {
+  const body: T.BufferGeometry[] = [],
+    lights: T.BufferGeometry[] = [],
+    vanes: T.BufferGeometry[] = []
+  function add(
+    list: T.BufferGeometry[],
+    g: T.BufferGeometry,
+    x: number,
+    y: number,
+    z: number,
+    tint: number,
+  ) {
+    const geom = g.index ? g.toNonIndexed() : g
+    const c = new T.Color(tint),
+      cols = new Float32Array(geom.attributes.position.count * 3)
+    for (let i = 0; i < cols.length; i += 3) c.toArray(cols, i)
+    geom.setAttribute('color', new T.BufferAttribute(cols, 3))
+    list.push(geom.translate(x, y, z))
+  }
+  const steel = 0x61798c,
+    rubber = 0x101a24,
+    silver = 0xb3c9cf
+  add(body, new RoundedBoxGeometry(1.35, 0.76, 1.9, 2, 0.19), 0, 0, 0, rubber)
+  add(body, new RoundedBoxGeometry(1.45, 0.43, 1.62, 2, 0.16), 0, 0.23, -0.04, silver)
+  add(lights, new RoundedBoxGeometry(1.397, 0.14, 1.965, 2, 0.065), 0, 0.06, 0, 0xffffff)
+  for (let i = 0; i < 9; i++)
+    add(body, new T.BoxGeometry(1.1, 0.055, 0.046), 0, -0.38, i * 0.14 - 0.62, steel)
+  for (const x of [-1, 1]) {
+    add(body, new T.BoxGeometry(0.09, 0.08, 1.53), x * 0.47, -0.58, 0, silver)
+    for (const z of [-1, 1]) {
+      add(body, new T.BoxGeometry(0.075, 0.24, 0.08), x * 0.47, -0.46, z * 0.51, steel)
+      add(body, new T.BoxGeometry(0.74, 0.16, 0.2).rotateY(-x * z * 0.48), x * 0.82, 0.07, z * 0.57, steel)
+      add(body, new T.CylinderGeometry(0.102, 0.09, 0.26, 10), x * 1.16, 0.12, z * 0.73, rubber)
+      add(
+        body,
+        new T.TorusGeometry(0.407, 0.069, 6, 22).rotateX(Math.PI / 2),
+        x * 1.16,
+        0.12,
+        z * 0.73,
+        steel,
+      )
+      add(
+        lights,
+        new T.TorusGeometry(0.409, 0.022, 5, 22).rotateX(Math.PI / 2),
+        x * 1.16,
+        0.063,
+        z * 0.73,
+        0xffffff,
+      )
+      add(vanes, new T.CircleGeometry(0.372, 20).rotateX(-Math.PI / 2), x * 1.16, 0.12, z * 0.73, 0xffffff)
+      add(lights, new T.SphereGeometry(0.058, 8, 6), x * 0.48, -0.16, z * 0.92, 0xffffff)
+      add(body, new T.BoxGeometry(0.075, 0.62, 0.12), x * 0.66, -0.035, z * 0.56, steel)
+    }
+    for (let i = 0; i < 6; i++)
+      add(body, new T.BoxGeometry(0.096, 0.17, 0.043), x * 0.69, -0.15, i * 0.13 - 0.31, steel)
+  }
+  add(body, new T.CylinderGeometry(0.25, 0.24, 0.16, 16).rotateX(Math.PI / 2), 0, -0.046, 0.96, steel)
+  add(body, new T.CylinderGeometry(0.2, 0.2, 0.09, 16).rotateX(Math.PI / 2), 0, -0.046, 1.07, rubber)
+  add(lights, new T.SphereGeometry(0.134, 14, 10), 0, -0.046, 1.088, 0xffffff)
+  return [body, lights, vanes].map((gs) => mergeGeometries(gs))
+}
+
+type Flight = { route: string; t: number; speed: number }
+const capacity = 96
+export function createTraffic(scene: T.Scene) {
+  const [frame, glass, fan] = airframe()
+  const body = new T.InstancedMesh(
+    frame,
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      metalness: 0.54,
+      roughness: 0.32,
+      emissive: 0x0a1928,
+    }),
+    capacity,
+  )
+  const lights = new T.InstancedMesh(glass, new T.MeshBasicMaterial({ vertexColors: true }), capacity)
+  const blades = new T.InstancedMesh(
+    fan,
+    new T.MeshBasicMaterial({
+      color: 0x95afc9,
+      transparent: true,
+      opacity: 0.34,
+      side: T.DoubleSide,
+      depthWrite: false,
+    }),
+    capacity,
+  )
+  const fleet = [body, lights, blades]
+  for (const m of fleet) {
+    m.frustumCulled = false
+    m.count = 0
+    m.name = 'Night Shift / flight'
+    scene.add(m)
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  }
+  const flights: Flight[] = []
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  function receive(req: FlowRequest) {
+    if (!routeFor(req)) return false
+    const curve = routeCurve(req.route)!
+    // Opposing packets use opposite sides of the same conduit.
+    if (
+      flights.length < capacity - N_BACKEND_SLOTS &&
+      !flights.some((f) => f.route === req.route && (f.t < 0.06 || reduced.matches))
+    ) {
+      flights.push({
+        route: req.route,
+        t: 0,
+        speed: (req.speed ?? ROUTES[req.route].speed) / curve.getLength(),
+      })
+    }
+    return true
+  }
+  const pose = new T.Object3D(),
+    direction = new T.Vector3(),
+    ahead = new T.Vector3(0, 0, 1)
+  const offset = new T.Vector3(),
+    up = new T.Vector3(0, 1, 0),
+    color = new T.Color()
+  const locations = Array.from({ length: capacity }, () => ({
+    pos: new T.Vector3(),
+    label: '',
+    pid: 0,
+    color: 0,
+  }))
+  let count = 0
+  function place(slot: number, label: string, tint: number, scale: number) {
+    pose.scale.setScalar(scale)
+    pose.updateMatrix()
+    for (const m of fleet) m.setMatrixAt(count, pose.matrix)
+    lights.setColorAt(count, color.setHex(tint).multiplyScalar(3.5))
+    const p = locations[count++]
+    p.label = label
+    p.pid = backendPid(slot)
+    p.color = tint
+    p.pos.copy(pose.position)
+  }
+  function update(dt: number, s: SimState) {
+    count = 0
+    for (let i = flights.length - 1; i >= 0; i--) {
+      const f = flights[i]
+      f.t += dt * f.speed
+      if (f.t >= 1) {
+        flights.splice(i, 1)
+        continue
+      }
+      const r = routes.get(f.route)!,
+        c = routeCurve(f.route)!,
+        t = reduced.matches ? 0.5 : f.t
+      c.getPointAt(t, pose.position)
+      c.getTangentAt(t, direction)
+      pose.quaternion.setFromUnitVectors(ahead, direction)
+      pose.position.addScaledVector(offset.crossVectors(direction, up).normalize(), r.offset)
+      place(r.slot, r.label, r.color, 0.87 * Math.min(1, t * 16, (1 - t) * 11))
+    }
+    // A held request is a state marker at the backend, not an invented reply.
+    for (const b of s.backends) {
+      if (b.state !== 'blocked') continue
+      const slot = b.slot
+      pose.position.set(
+        backendX(slot),
+        CONDUIT.y - 1.2 + (reduced.matches ? 0 : Math.sin(s.t * 5 + slot) * 0.18),
+        CITY.backend.z - 9,
+      )
+      pose.rotation.set(0, Math.PI + (reduced.matches ? 0 : 0.16 * Math.sin(s.t * 4 + slot)), 0)
+      place(slot, 'Lock wait', 0xff3928, 0.78)
+    }
+    for (const m of fleet) {
+      m.count = count
+      m.instanceMatrix.needsUpdate = true
+    }
+    if (lights.instanceColor) lights.instanceColor.needsUpdate = true
+  }
+  return {
+    receive,
+    update,
+    clear() {
+      flights.length = count = 0
+    },
+    locations,
+    get count() {
+      return count
+    },
+  }
+}

@@ -1,3 +1,5 @@
+import { CITY, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
+import { streetBloom } from './bloom'
 import { createGround } from '../upstream/src/world/ground'
 import { nightlife } from './night'
 import { createShmem } from '../upstream/src/world/shmem'
@@ -28,13 +30,15 @@ import { createSim } from '../upstream/src/sim/model'
 import { cases, sites, siteCase } from './shift'
 import { navigation } from './navigation'
 import { signals } from './signals'
-import { sign } from './materials'
+import { createTraffic } from './traffic'
+import { terminalHousing } from './console'
 
-export async function buildCity(container: HTMLElement) {
+export async function buildCity(container: HTMLElement, film = false) {
   const bus = createBus(),
     registry = new Registry(),
     theme = createTheme()
   const gfx = createRenderer(container, bus)
+  if (!film) gfx.setQuality('reduced')
   const { scene, camera } = gfx
   camera.near = 0.095
   camera.updateProjectionMatrix()
@@ -88,49 +92,36 @@ export async function buildCity(container: HTMLElement) {
   collision.stepHeight = 0.82
   const water = createBufferWater(scene, gfx.quality, { camera, buffers: sim.state.buffers })
   scene.add(water.group, createRoads(theme))
-  const flows = createFlows(scene, bus, gfx.quality, theme)
+  const flights = createTraffic(scene)
+  // Route each sampled event once, with upstream's renderer handling the rest.
+  const flows = createFlows(scene, createBus(), gfx.quality, theme)
+  bus.on('flow', (r) => {
+    if (!flights.receive(r)) flows.emit(r)
+  })
+  bus.on('quality', () => flows.setQuality(gfx.quality))
   const probe = new T.Vector3()
   function floor(x: number, z: number) {
     return collision.groundAt(probe.set(x, 1, z), 1.5) ?? 0
   }
   const stations = sites.map((q, i) => {
-    const group = new T.Group(),
-      accent = new T.MeshBasicMaterial({ color: 0xffb540 })
-    const housing = new T.MeshStandardMaterial({ color: 0x2f4152, roughness: 0.33, metalness: 0.52 })
+    const { group, accent, housing } = terminalHousing(i)
     group.position.set(q.x, floor(q.x, q.z), q.z)
     group.rotation.y = (q.face * Math.PI) / 2
-    function box(y: number, w: number, h: number, d: number, mat: T.Material) {
-      const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), mat)
-      mesh.position.y = y
-      group.add(mesh)
-    }
-    box(0.13, 1.65, 0.26, 1.05, housing)
-    box(1.2, 1.41, 2.4, 0.79, housing)
-    box(2.44, 1.46, 0.12, 0.82, accent)
-    box(0.64, 1.42, 0.09, 0.8, accent)
-    const screen = new T.Mesh(
-      new T.PlaneGeometry(1.3, 1.31),
-      new T.MeshBasicMaterial({
-        map: sign('0' + (siteCase[i] + 1) + (i > 4 ? 'B' : ''), 1, '#ffc864', '#021120', 'DBA  /  ACCESS'),
-      }),
+    const marker = new T.Mesh(
+      new T.TorusGeometry(0.34, 0.039, 7, 4),
+      new T.MeshBasicMaterial({ color: 0xffbb42 }),
     )
-    screen.position.set(0, 1.54, 0.4)
-    group.add(screen)
-    for (let side = 1; side < 4; side++) {
-      const panel = screen.clone()
-      panel.rotation.y = (side * Math.PI) / 2
-      panel.position.set(Math.sin(panel.rotation.y) * 0.71, 1.54, Math.cos(panel.rotation.y) * 0.4)
-      if (side % 2) panel.scale.set(0.56, 0.64, 1)
-      group.add(panel)
-    }
-    const marker = new T.Mesh(new T.OctahedronGeometry(0.51), accent)
     marker.position.y = 3.7
     group.add(marker)
     scene.add(group)
     group.updateMatrixWorld(true)
-    collision.addBox(new T.Box3().setFromObject(group.children[1]), 'metal')
+    collision.addBox(new T.Box3().setFromObject(housing), 'metal')
     return { group, marker, accent }
   })
+  const lamp = new T.PointLight(0xffae49, 16, 8, 2)
+  const fill = new T.PointLight(0x84caff, 9, 9, 1.6)
+  scene.add(lamp, fill)
+  const bloom = streetBloom(gfx)
   const night = await nightlife(scene, ground.group, collision)
   const nav = navigation(collision),
     path = signals(scene, collision)
@@ -140,42 +131,86 @@ export async function buildCity(container: HTMLElement) {
       .filter((d) => d.id === 'client.pool' || d.id.startsWith('autovac.worker.'))
       .map((d) => d.object),
   )
+  // PGSimCity has its own detail levels. Keep structural geometry and all
+  // simulation updates, but only draw the finest parts close to a district.
+  const zones = modules
+    .filter((m) => m.setDetail && DISTRICT_BOUNDS[m.id])
+    .map((m) => ({ m, bounds: DISTRICT_BOUNDS[m.id], previous: 2 }))
+  const underground = modules.find((m) => m.id === 'storage')!.group
+  function details() {
+    const { x, z } = camera.position
+    // Street level hides the storage hall below the slab until the player
+    // reaches the rim. Keep the full upper world and collision mesh in place.
+    underground.visible =
+      gfx.quality.level === 'ultra' || (Math.abs(x) < CITY.pit.x + 46 && Math.abs(z) < CITY.pit.z + 46)
+    for (const zone of zones) {
+      const b = zone.bounds
+      const distance = Math.hypot(Math.max(0, b.x[0] - x, x - b.x[1]), Math.max(0, b.z[0] - z, z - b.z[1]))
+      const level = gfx.quality.level === 'ultra' || distance < 50 ? 2 : distance < 118 ? 1 : 0
+      if (zone.previous !== level) {
+        zone.m.setDetail!(level)
+        zone.previous = level
+      }
+    }
+  }
   let last = 0,
     first = true,
     active = -1
-  function render(t: number, count = 0, target = count) {
+  function render(t: number, count = 0, target = count, preview = false) {
     const dt = Math.min(0.1, Math.max(0.001, t - last))
     last = t
     // Ambient traffic runs at one fifth speed once a case opens. Terminal evidence
     // is sampled separately so walking slowly cannot time out the player's case.
-    if (active !== count) {
-      active = count
+    const workload = preview ? -2 : count
+    if (active !== workload) {
+      active = workload
+      flights.clear()
       sim.reset()
-      sim.runScenario(cases[count]?.scenario ?? null)
+      sim.runScenario(cases[workload]?.scenario ?? null)
+      if (preview) {
+        for (let i = 0; i < 90; i++) {
+          sim.update(1 / 60)
+          flights.update(1 / 60, sim.state)
+          flows.update(1 / 60)
+        }
+      }
       if (count === 3) sim.setKnob('walGArchiveCredentialsValid', false)
     }
-    sim.update(dt * 0.2)
+    const elapsed = dt * 0.2
+    sim.update(elapsed)
+    flights.update(elapsed, sim.state)
     water.update(dt, dt)
     for (const m of modules) m.update(dt, sim.state, sim.state.t)
     collision.syncDynamic()
-    flows.update(dt)
+    flows.update(elapsed)
     for (let i = 0; i < stations.length; i++) {
       const s = stations[i]
       s.group.visible = i < 5 || target === i || siteCase[i] < count
       s.marker.visible = i === target
       s.marker.position.y = 3.68 + 0.19 * Math.sin(t * 3)
-      s.marker.rotation.y = t
+      s.marker.rotation.y =
+        Math.atan2(camera.position.x - s.group.position.x, camera.position.z - s.group.position.z) -
+        s.group.rotation.y
       s.accent.color
         .setHex(siteCase[i] < count ? 0x48ffaf : 0xf0941e)
         .multiplyScalar(i === target ? 1.27 : 1)
     }
-    night(t, gfx.quality.level === 'low', target === 5 ? 0 : -1)
-    gfx.render(dt)
+    lamp.position.copy(stations[target]?.group.position ?? camera.position)
+    lamp.position.y += 2.9
+    fill.position.copy(camera.position)
+    fill.position.y += 0.55
+    if (!film) details()
+    night(t, gfx.quality.level, target === 5 ? 0 : -1)
+    // The play loop manages resolution from wall time. Avoid a second,
+    // independent preset switch in PGSimCity when running at native refresh.
+    if (film || first) gfx.render(dt)
+    else if (gfx.quality.level === 'reduced') bloom()
+    else gfx.renderStill()
     if (first) {
       setThemeMode('night', { persist: false })
       first = false
       gfx.render(0)
     }
   }
-  return { render, camera, path, nav, collision, stations, registry, gfx, floor, sim }
+  return { render, camera, flights, path, nav, collision, stations, registry, gfx, floor, sim }
 }

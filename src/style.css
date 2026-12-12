@@ -262,8 +262,7 @@ body[data-mode='play'] header {
 #clock,
 #keys {
   position: absolute;
-  background: linear-gradient(115deg, #040c18e8, #041325b5);
-  backdrop-filter: blur(9px);
+  background: linear-gradient(115deg, #040c18f5, #041325db);
   border: 1px solid #aadaff36;
 }
 #task {
@@ -786,4 +785,102 @@ dd {
   font: 500 14px var(--mono);
   white-space: nowrap;
   letter-spacing: 1px;
+}
+#scope {
+  font: 500 12px var(--mono);
+  letter-spacing: 1px;
+  color: #9be5ff;
+  pointer-events: auto;
+  padding: 6px 1px 0;
+  margin: 4px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#scope[aria-pressed='true'] {
+  color: var(--amber);
+}
+#scope kbd {
+  font-size: 11px;
+  padding: 1px 4px;
+}
+#tracks span,
+#legend {
+  position: absolute;
+  background: #030f1de6;
+  font: 500 12px var(--mono);
+  padding: 7px 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+#tracks span {
+  transform: translate(-50%, calc(-100% - 28px));
+  border-bottom: 2px solid currentColor;
+}
+#legend {
+  top: 11%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#legend b:nth-child(1) {
+  color: #66ddff;
+}
+#legend b:nth-child(2) {
+  color: #47ffac;
+}
+#legend b:nth-child(3) {
+  color: #ff6953;
+}
+@media (max-width: 760px) {
+  #scope kbd {
+    display: none;
+  }
+  #scope {
+    padding-top: 0;
+  }
+  #legend {
+    top: auto;
+    bottom: 19%;
+  }
+  #tracks span {
+    font-size: 10px;
+  }
+}
+#viewport {
+  width: 100%;
+  height: 100%;
+}
+#viewport canvas {
+  width: 100vw !important;
+  height: 100vh !important;
+}
+.settings #fps {
+  width: 82px;
+  padding: 5px 6px;
+  font: 500 13px/1.25 var(--mono);
+  font-variant-numeric: tabular-nums;
+  background: #061426dc;
+}
+#fps small {
+  font: 500 10px/1.15 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 1.25px;
+  color: var(--aqua);
+}
+#fps:hover small {
+  color: var(--amber);
+}
+body:not([data-mode='menu'], [data-mode='play']) #fps {
+  display: none;
+}
+@media (max-width: 840px) {
+  .settings #fps {
+    position: absolute;
+    top: calc(100% + 5px);
+    right: 0;
+    width: 77px;
+    height: 38px;
+    padding: 3px;
+  }
 }

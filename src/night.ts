@@ -4,6 +4,7 @@ import { clearance, sampleOutline } from '../upstream/src/world/slonik'
 import { CITY, backendX, backendPid, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
 import { N_BACKEND_SLOTS } from '../upstream/src/core/types'
 import type { CollisionWorld } from '../upstream/src/engine/collision'
+import { makeRng } from '../upstream/src/core/util'
 import { cases } from './shift'
 const pi = Math.PI,
   half = pi / 2
@@ -144,11 +145,38 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
   scene.add(aprons)
   const reflect = street.onBeforeRender.bind(street)
   const fallback = (street.material as T.ShaderMaterial).uniforms.fallback
+  // Street reflections are already distorted by the normal map. Keep their
+  // world-space projection between samples and refresh early on a quick turn.
+  // The detailed underground scene and a second reflecting pool never need
+  // to be drawn in the asphalt. The main camera still sees all of them.
+  const reflectionLayer = 2
+  let lastMirror = -Infinity,
+    full = false
+  const lastView = new T.Quaternion(),
+    lastEye = new T.Vector3()
   street.onBeforeRender = (...args) => {
     if (fallback.value) return
+    const eye = args[2]
+    const mirror = street.getReflectionCamera(eye)
+    if (!full) {
+      // The old texture is mapped in world coordinates, including during a turn.
+      if (
+        clock.value - lastMirror < 0.075 &&
+        lastEye.distanceToSquared(eye.position) < 0.55 &&
+        Math.abs(lastView.dot(eye.quaternion)) > 0.996
+      )
+        return
+      lastMirror = clock.value
+      lastView.copy(eye.quaternion)
+      lastEye.copy(eye.position)
+    }
+    mirror.layers.set(full ? 0 : reflectionLayer)
     aprons.visible = false
-    reflect(...args)
-    aprons.visible = true
+    try {
+      reflect(...args)
+    } finally {
+      aprons.visible = true
+    }
   }
   const b = new Batch()
   const box = b.box.bind(b)
@@ -286,7 +314,7 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
   const free = (x: number, z: number) => {
     if (
       clearance(ring, x, z) < 23 ||
-      (Math.abs(x) < 52 && z < -160) ||
+      (Math.abs(x) < 130 && z < -160 && z > -310) ||
       (x < 0 && x > -235 && z > 155 && z < 365)
     )
       return false
@@ -336,9 +364,9 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
     const color = parseInt(shades[num].slice(1), 16)
     const x = X - 10 * sin,
       z = Z - 10 * cos
-    box(0, 3.7, -10, 28, 7.4, 20, dark)
+    box(0, 2, -10, 28, 4, 20, dark)
     footprint(x, z, cos ? 28 : 20, cos ? 20 : 28, 68)
-    tower(x, z, 7.2, cos ? 27 : 19, cos ? 19 : 27, 23 + rand() * 44, num % 3)
+    tower(x, z, 8.65, cos ? 27 : 19, cos ? 19 : 27, 23 + rand() * 44, num % 3)
     b.frame(X, Z, f)
     function board(
       px: number,
@@ -369,14 +397,17 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
     }
     box(0, 4.18, 0.95, 28, 0.36, 2.02, dark)
     box(0, 4.21, 1.985, 28, 0.078, 0.045, color, 2.5)
-    box(0, 5.46, 0.31, 26, 1.78, 0.31, metal)
+    box(0, 8.55, -10, 28, 0.35, 20, metal)
+    box(0, 8.47, 0.07, 28, 0.06, 0.15, color, 2)
+    for (const x of [-13.75, 13.75]) box(x, 6.4, -0.5, 0.28, 4.3, 0.38, dark)
+    box(0, 9.4, 0.31, 26, 1.78, 0.31, metal)
 
-    board(0, 5.45, 0.48, 15, 1.73, title, () => sign(title, 8.65, shades[num]), 1.3)
+    board(0, 9.4, 0.48, 15, 1.73, title, () => sign(title, 8.65, shades[num]), 1.3)
     for (let side of [-1, 1])
-      for (let i = 0; i < 7; i++) box(side * 10.24, 4.81 + i * 0.206, 0.5, 4.84, 0.093, 0.12, dark)
+      for (let i = 0; i < 7; i++) box(side * 10.24, 8.8 + i * 0.206, 0.5, 4.84, 0.093, 0.12, dark)
     board(
       0,
-      12,
+      15,
       0.05,
       11,
       8,
@@ -402,11 +433,40 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
   arcade(77, -167, 0, 5, 'QUERY LAB')
 
   // Front signs use the same PID mapping as the simulation and diagnostic console.
+  // Use the same height sequence as createBackends. Keep each active shaft visible
+  // through a rain screen of narrow fins, service ladders and projecting sills.
+  const height = makeRng(0xb17e5)
+  const tubes = scene.getObjectByName('conn.conduit.tubes') as T.Mesh<T.BufferGeometry, T.ShaderMaterial>
+  if (tubes)
+    tubes.material.fragmentShader = tubes.material.fragmentShader.replace(
+      'vec4( col, 0.72 )',
+      'vec4( col, .117+.22*rim+.14*band )',
+    )
   const boards: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>[] = []
   for (let i = 0; i < N_BACKEND_SLOTS; i++) {
     const x = backendX(i),
       z = CITY.backend.z - 5.65
     b.frame(x, z, 2)
+    const top = CITY.backend.minH + height() * (CITY.backend.maxH - CITY.backend.minH) - 2.9
+    for (const side of [-1, 1]) {
+      box(side * 5.1, top / 2 + 1.1, -0.32, 0.29, top - 2.2, 0.66, metal)
+      for (const dx of [2.44, 4.64]) box(side * dx, (top + 7) / 2, -0.51, 0.092, top - 7, 0.32, dark)
+      box(side * 4.41, 3.79, 0.34, 0.24, 6.44, 0.28, metal)
+      box(side * 4.41, 3.89, 0.5, 0.062, 4.87, 0.04, ice, 1.21)
+      for (let j = 0; j < 7; j++) box(side * 4.86, 2.92 + j * 0.23, 0.14, 0.62, 0.11, 0.15, metal)
+      for (const dx of [5.36, 5.69]) box(side * dx, 4.36, -0.12, 0.097, 4.28, 0.16, dark)
+      for (let j = 0; j < 4; j++) box(side * 5.5, 2.66 + j * 1.19, -0.04, 0.66, 0.074, 0.1, metal)
+    }
+    for (let y = 7.42; y < top; y += 3.16) {
+      box(0, y, -0.32, 10.32, 0.21, 0.81, dark)
+      box(0, y + 0.081, 0.095, 10.34, 0.041, 0.095, concrete)
+      if (y + 1.6 < top)
+        for (let j = 0; j < 5; j++) box(4.1, y + 0.38 + j * 0.23, -0.31, 1, 0.13, 0.44, metal)
+    }
+    // The sign sits under a fluted stainless canopy with a recessed strip.
+    box(0, 7.22, 0.17, 9.86, 0.21, 1.29, dark)
+    box(0, 7.15, 0.78, 9.86, 0.12, 0.16, metal)
+    for (let j = -12; j <= 12; j++) box(j * 0.37, 7.08, 0.37, 0.13, 0.14, 0.84, metal)
     box(0, 6, 0, 9, 2.25, 0.45, dark)
     box(0, 4.84, 0.07, 9, 0.065, 0.48, ice, 1.6)
     const label = poster(
@@ -467,24 +527,25 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
   // Overhead rail and utility lines leave the crossings clear at street level.
   b.frame()
   for (const z of [-159]) {
-    box(0, 7.16, z, 245, 0.48, 4.58, concrete)
+    box(0, 9.56, z, 245, 0.48, 4.58, concrete)
     for (const s of [-1, 1]) {
-      box(0, 7.16, z + s * 2.34, 245, 0.87, 0.16, dark)
-      box(0, 7.23, z + s * 2.44, 245, 0.066, 0.055, ice, 2.1)
-      box(0, 7.98, z + s * 2.1, 245, 0.064, 0.073, metal)
-      for (let j = -82; j <= 82; j += 2) box(j, 7.6, z + s * 2.1, 0.055, 0.8, 0.055, metal)
+      box(0, 9.56, z + s * 2.34, 245, 0.87, 0.16, dark)
+      box(0, 9.63, z + s * 2.44, 245, 0.066, 0.055, ice, 2.1)
+      box(0, 10.38, z + s * 2.1, 245, 0.064, 0.073, metal)
+      for (let j = -82; j <= 82; j += 2) box(j, 10.0, z + s * 2.1, 0.055, 0.8, 0.055, metal)
     }
     for (let j = -80; j <= 80; j += 16) {
       if (j === 0) continue
-      footprint(j, z, 0.79, 1.48, 6.88)
-      box(j, 3.44, z, 0.79, 6.88, 1.48, concrete)
-      box(j, 6.46, z, 1.29, 0.74, 4.39, dark)
+      footprint(j, z, 0.79, 1.48, 9.28)
+      box(j, 4.64, z, 0.79, 9.28, 1.48, concrete)
+      box(j, 8.86, z, 1.29, 0.74, 4.39, dark)
       box(j, 3.45, z, 0.85, 0.25, 1.51, gold, 1.81)
-      box(j - 3, 6.83, z, 0.49, 0.08, 2.3, ice, 3)
+      box(j - 3, 9.23, z, 0.49, 0.08, 2.3, ice, 3)
       spill(j - 3, z, 5, ice, 0.7)
     }
   }
   const rail = new T.Group()
+  rail.position.y = 2.4
   scene.add(rail)
   const train = new Batch(),
     trainBox = train.box.bind(train)
@@ -535,14 +596,23 @@ export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: C
   rain.frustumCulled = false
   scene.add(rain)
 
+  for (const root of scene.children) {
+    if (['storage', 'buffer.water', 'roads', 'world.ground', 'world.handles', 'access'].includes(root.name))
+      continue
+    root.traverse((o) => {
+      if (!(o instanceof T.Line || o instanceof T.Points)) o.layers.enable(reflectionLayer)
+    })
+  }
   const original = boards.map((q) => q.material.color.clone())
-  return (t: number, low: boolean, holder: number) => {
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  return (t: number, level: string, holder: number) => {
+    full = level === 'ultra'
     rainMat.uniforms.time.value = clock.value = t
     rail.position.x = Math.sin(t * 0.187) * 88
     boards.forEach((q, i) =>
       q.material.color.copy(original[i]).multiplyScalar(i === holder ? 2.5 + Math.sin(t * 6) : 1),
     )
-    fallback.value = low
-    rain.visible = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    fallback.value = level === 'low'
+    rain.visible = !reduceMotion.matches
   }
 }
