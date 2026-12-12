@@ -21,7 +21,7 @@ Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/
 
 ## Night Express
 
-The opening piano, strings and station bell theme plays automatically when your browser permits it. If you see **Play music**, select it, tap the artwork or open **Choose mission**. The theme continues from the loading screen through the title and mission picker. **M** and the corner sound control apply to the whole game. Starting a shift ends the theme. The trailer plays its own soundtrack.
+Sound starts enabled. The piano, strings and station bell theme plays during loading and loops through the title and mission picker. If the browser holds audio until you interact, your first ordinary click, tap or keypress unlocks it. Use the speaker icon or **M** to mute or unmute the whole game. Starting a shift ends the theme. The trailer plays its own soundtrack.
 
 ## Can I fail an incident?
 

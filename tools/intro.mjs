@@ -78,18 +78,26 @@ export async function runSequence({ send, output, logs }) {
       "!window.outgoing&&document.getElementById('intro')?.offsetWidth>0 && document.querySelector('#arrival img.ready')",
     )
     const autoplay = await ev("device.state==='running'")
-    console.log('Initial state', await ev('[device.state,intro.innerText,document.body.dataset.mode]'))
+    console.log(
+      'Initial state',
+      await ev("[device.state,intro.getAttribute('aria-label'),document.body.dataset.mode]"),
+    )
     assert.ok(
       await ev(
         'intro.getBoundingClientRect().left>document.querySelector(".signature").getBoundingClientRect().right',
       ),
     )
+    assert.equal(await ev("intro.getAttribute('aria-label')"), 'Mute audio')
+    assert.ok(
+      await ev(
+        "intro.innerText.trim()===''&&intro.querySelector('svg').isEqualNode(sound.querySelector('svg'))",
+      ),
+    )
     if (!autoplay) {
-      await snap(phone ? 'phone' : 'prompt')
-      assert.match(await ev('intro.textContent'), /Play music/)
-      await click(phone ? 'arrival' : 'intro')
+      await snap(phone ? 'phone' : 'suspended')
+      await click('arrival')
     }
-    await until("intro.dataset.playing==='true' && rms()>.009")
+    await until("device.state==='running' && rms()>.009")
     console.log('Audible at', await ev('[activity.textContent,device.currentTime,rms()]'))
     assert.equal(await ev('document.body.dataset.mode'), 'loading')
     await snap(phone ? 'mobile' : 'music')
@@ -105,9 +113,9 @@ export async function runSequence({ send, output, logs }) {
   }
   await load(false)
   await click('intro')
-  await until("intro.dataset.playing==='false'&&rms()<.00001")
+  await until("intro.getAttribute('aria-label')==='Turn on audio'&&rms()<.00001")
   await mute()
-  await until("intro.dataset.playing==='true'&&rms()>.004")
+  await until("intro.getAttribute('aria-label')==='Mute audio'&&rms()>.004")
   await finish()
   await until('device.currentTime > 5 && rms()>.003')
   await click('choose')
@@ -122,7 +130,7 @@ export async function runSequence({ send, output, logs }) {
   console.log('Music faded before dispatch. One audio device.')
   await load(true)
   await mute()
-  await until("intro.dataset.playing==='false'&&rms()<.00001")
+  await until("intro.getAttribute('aria-label')==='Turn on audio'&&rms()<.00001")
   await finish()
   assert.equal(await ev("sound.getAttribute('aria-label')"), 'Turn on audio')
   await click('start')
@@ -146,21 +154,27 @@ export async function runSequence({ send, output, logs }) {
     )
   }
   await freshTitle()
-  const blocked = await ev("device.state!=='running'")
   console.log('Quick load', await ev("[device.state, sound.getAttribute('aria-label'),rms()]"))
   await snap('title')
-  if (blocked) {
-    assert.equal(await ev("sound.getAttribute('aria-label')"), 'Play music')
-    await click('sound')
-  }
-  await until("device.state==='running' && sound.getAttribute('aria-label')==='Mute audio' && rms()>.003")
+  assert.equal(await ev("sound.getAttribute('aria-label')"), 'Mute audio')
+  assert.ok(
+    await ev("sound.querySelector('svg').getBoundingClientRect().width>0 && sound.innerText.trim()===''"),
+  )
+  // Even when sound has not yet been allowed, the first speaker press
+  // must mute, and the second must unmute.
   await click('sound')
-  await until("sound.getAttribute('aria-label')==='Turn on audio' && rms()===0")
+  await until("sound.getAttribute('aria-label')==='Turn on audio' && meters.every((_,i)=>rms(i)<.00001)")
+  await snap('muted')
   await click('sound')
-  await until('rms()>.003')
+  await wait(950)
+  await until(
+    "device.state==='running' && sound.getAttribute('aria-label')==='Mute audio' && meters.some((_,i)=>rms(i)>.003)",
+  )
+  const music = await ev('meters.findIndex((_,i)=>rms(i)>.001)')
+  assert.ok(music >= 0)
   await click('start')
   await until("document.body.dataset.mode==='play' && rms(2)>.002")
-  await until('rms()===0')
+  await until('rms(' + music + ')===0')
   assert.equal(await ev('devices'), 1)
   await freshTitle()
   await click('choose')

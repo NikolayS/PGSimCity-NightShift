@@ -4,6 +4,7 @@ import { footing, type Surface } from './footing'
 import { Swim, inPool, inBasin, poolReading, poolStart } from './pool'
 import { streetAt } from './streets'
 import type { Loader } from './boot'
+import { paintSpeaker } from './audioDevice'
 import { cast, conversation, greeting, linesFor, script, type Campaign, type Turn } from './dialogue'
 import { campaigns, checkpoint, saveKey, initialCampaign, linkedMission, makeRun } from './missions'
 import { labResult } from './labResults'
@@ -1125,7 +1126,7 @@ function jump() {
 // first gesture. Keep listening so the next deliberate input can resume it.
 function unlockSound(e: Event) {
   if (mode === 'loading') return
-  if (theme?.waiting() && (e.target as Element)?.closest?.('#sound')) return
+  if ((e.target as Element)?.closest?.('#sound') || (e as KeyboardEvent).code === 'KeyM') return
   if (!e.isTrusted || (e.type === 'pointerdown' && (e as PointerEvent).pointerType !== 'mouse')) return
   if (e.type === 'keydown' && (e as KeyboardEvent).repeat) return
   wakeAudio()
@@ -1181,7 +1182,7 @@ function sound() {
   radioStation.off()
   switchAudio()
   theme?.update()
-  paintSound()
+  paintSpeaker(el('sound'))
   const note = panel.querySelector<HTMLButtonElement>('.crewNote button')
   if (note) note.disabled = !audible || !spoken
   if (mode === 'dialogue') {
@@ -1197,14 +1198,6 @@ function sound() {
     trailerAudio(true)
   }
 }
-function paintSound() {
-  el('wave').setAttribute('d', audible ? 'M16 8q4 4 0 8m3-11q7 7 0 14' : 'm16 10 5 5m0-5-5 5')
-  const button = el('sound')
-  const playMusic = mode === 'menu' && !!theme?.waiting()
-  button.toggleAttribute('data-music', playMusic)
-  button.setAttribute('aria-label', playMusic ? 'Play music' : audible ? 'Mute audio' : 'Turn on audio')
-  button.title = playMusic ? 'Play Night Express' : 'Sound (M)'
-}
 function full() {
   if (document.fullscreenElement) void document.exitFullscreen()
   else document.documentElement.requestFullscreen?.().catch(() => {})
@@ -1218,10 +1211,7 @@ el('start').onclick = () => {
 el('choose').onclick = () => chooseMission()
 el('fresh').onclick = fresh
 el('help').onclick = help
-el('sound').onclick = () => {
-  if (mode === 'menu' && theme?.waiting()) theme.resume()
-  else sound()
-}
+el('sound').onclick = sound
 el('full').onclick = full
 el('pause').onclick = pause
 el('use').onclick = use
@@ -1849,7 +1839,6 @@ function frame(t: number) {
 }
 export async function init(loader: Loader) {
   theme = loader.theme
-  theme?.bind(paintSound)
   if (!film) loadCityAudio()
   loader.report('Loading typefaces')
   await Promise.all([
@@ -1978,7 +1967,7 @@ export async function init(loader: Loader) {
     dock.append(b)
   }
   if (mode === 'loading') {
-    paintSound()
+    paintSpeaker(el('sound'))
     setMode('menu')
     if (queued) startRun(queued.key, queued.index, true, queued.level)
     else if (search.has('missions')) chooseMission()

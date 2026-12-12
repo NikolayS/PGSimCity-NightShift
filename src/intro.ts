@@ -1,8 +1,7 @@
-import { audible, audioDevice, toggleMaster } from './audioDevice'
+import { audible, audioDevice, paintSpeaker, toggleMaster } from './audioDevice'
 import { introScore } from './introScore'
 
 // One performance spans loading, the title and the first mission picker.
-// Keep the gesture path alive even when the city loads before the first click.
 export function beginIntro() {
   const button = document.querySelector<HTMLButtonElement>('#intro')!
   if (typeof AudioContext === 'undefined' || new URLSearchParams(location.search).has('film')) return
@@ -12,22 +11,20 @@ export function beginIntro() {
   } catch {
     return
   }
+  button.append(document.querySelector('#sound svg')!.cloneNode(true))
   const output = ctx.createGain()
   output.gain.value = 0
-  const label = button.querySelector('span')!
   const controller = new AbortController()
   const options = { signal: controller.signal }
   let score: ReturnType<typeof introScore> | undefined
   let next = 0,
     bar = 0,
     timer = 0
-  let finished = false
-  let paint = () => {}
   const loading = () => document.body.dataset.mode === 'loading'
-  const waiting = () => !controller.signal.aborted && audible && (finished || ctx.state !== 'running')
+  const playing = () =>
+    audible && !document.hidden && ctx.state === 'running' && document.body.dataset.mode !== 'trailer'
 
   function release() {
-    clearInterval(timer)
     score?.stop()
     score = undefined
     output.disconnect()
@@ -41,47 +38,26 @@ export function beginIntro() {
       output.gain.setTargetAtTime(0, ctx.currentTime, 0.006)
       window.setTimeout(release, 55)
     } else release()
-    paint()
   }
   // Schedule ahead on the audio clock through synchronous city generation.
-  // Restate the opening motif once, as in the standalone Night Express track.
+  // The last bar resolves back into the first while the menu stays open.
   function schedule() {
-    if (!score) return
-    if (bar > score.bars) {
-      if (ctx.currentTime >= next + score.seconds) {
-        finished = true
-        release()
-        update()
-      }
-      return
-    }
+    if (!score || !playing()) return
     if (next < ctx.currentTime) next = ctx.currentTime + 0.02
-    while (next < ctx.currentTime + 9 && bar <= score.bars) {
-      score.bar(bar++, next)
+    while (next < ctx.currentTime + 9) {
+      score.bar(bar, next)
+      bar = (bar + 1) % score.bars
       next += score.seconds
     }
   }
   function update() {
     if (controller.signal.aborted) return
-    const running =
-      !finished &&
-      ctx.state === 'running' &&
-      !document.hidden &&
-      audible &&
-      document.body.dataset.mode !== 'trailer'
-    if (loading()) {
-      button.dataset.playing = String(running)
-      button.setAttribute('aria-pressed', String(running))
-      button.title = running ? 'Mute all sound (M)' : audible ? 'Play Night Express' : 'Turn sound on (M)'
-      label.textContent = running ? 'Mute sound' : audible ? 'Play music' : 'Sound off'
-    }
+    if (loading()) paintSpeaker(button)
+    const running = playing()
     if (running && !score) {
       try {
         score = introScore(ctx, output)
         output.connect(ctx.destination)
-        next = ctx.currentTime + 0.02
-        bar = 0
-        schedule()
         timer = window.setInterval(schedule, 1000)
       } catch {
         button.hidden = true
@@ -90,28 +66,24 @@ export function beginIntro() {
       }
     }
     if (score) {
+      schedule()
       output.gain.cancelScheduledValues(ctx.currentTime)
       output.gain.setTargetAtTime(running ? 0.54 : 0, ctx.currentTime, 0.012)
     }
-    paint()
   }
   function resume() {
-    if (!audible || controller.signal.aborted) return
-    finished = false
-    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
-    else update()
+    if (audible && ctx.state !== 'running') void ctx.resume().catch(() => {})
   }
   function toggle() {
     toggleMaster()
-    if (audible) resume()
+    resume()
     update()
   }
-  button.addEventListener('click', () => (waiting() ? resume() : toggle()), options)
-  // Include early mission selection. Keep the music button's own click
-  // separate so a pointerdown can't turn play into mute on pointerup.
+  button.addEventListener('click', toggle, options)
+  // If autoplay is suspended, retry on an ordinary interaction. The game
+  // takes over these gestures after loading. Mute must work even in silence.
   function gesture(event: Event) {
-    if (!loading() || !event.isTrusted || !waiting() || finished) return
-    if ((event.target as Element)?.closest?.('#intro')) return
+    if (!loading() || !event.isTrusted || (event.target as Element)?.closest?.('#intro')) return
     if (event.type === 'pointerdown' && (event as PointerEvent).pointerType !== 'mouse') return
     resume()
   }
@@ -128,16 +100,7 @@ export function beginIntro() {
   document.addEventListener('visibilitychange', update, options)
   ctx.addEventListener('statechange', update, options)
   button.hidden = false
+  resume()
   update()
-  // A click on the cover can precede the module download.
-  if (navigator.userActivation?.hasBeenActive && waiting()) resume()
-  return {
-    end,
-    update,
-    resume,
-    waiting,
-    bind(fn: () => void) {
-      paint = fn
-    },
-  }
+  return { end, update }
 }
