@@ -1,0 +1,10 @@
+PGSimCity Night Shift
+Copyright 2026 Nikolay Samokhvalov. Apache License 2.0.
+An independent educational game inspired by PGSimCity (https://github.com/NikolayS/PGSimCity).
+PostgreSQL is a trademark of the PostgreSQL Community Association of Canada.
+This work is independent of the PostgreSQL project and Electronic Arts.
+Three.js (MIT) and the Barlow, Barlow Condensed and IBM Plex Mono fonts (OFL) are distributed with their respective licenses.
+CC0 textures and sky by Poly Haven
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/concrete_wall_007
+https://polyhaven.com/a/kloppenheim_06_puresky

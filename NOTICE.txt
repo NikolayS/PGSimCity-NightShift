@@ -1,6 +1,11 @@
 PGSimCity Night Shift
 Copyright 2026 Nikolay Samokhvalov. Apache License 2.0.
-An independent educational game inspired by PGSimCity (https://github.com/NikolayS/PGSimCity).
+This educational game bundles portions of PGSimCity v0.59.2 (https://github.com/NikolayS/PGSimCity).
+See PGSimCity-NOTICE.txt and LICENSE. The simulation and world modules come from the linked version.
+Night Shift adds a first-person game, missions and weather to the city.
+The island outline derives from Daniel Lundin’s elephant artwork.
+Copyright PostgreSQL Global Development Group. See PostgreSQL-LICENSE.txt.
+https://commons.wikimedia.org/wiki/File:Postgresql_elephant.svg
 PostgreSQL is a trademark of the PostgreSQL Community Association of Canada.
 This work is independent of the PostgreSQL project and Electronic Arts.
 Three.js (MIT) and the Barlow, Barlow Condensed and IBM Plex Mono fonts (OFL) are distributed with their respective licenses.
