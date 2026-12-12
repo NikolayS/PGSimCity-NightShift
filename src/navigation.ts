@@ -6,7 +6,10 @@ import type { CollisionWorld } from '../upstream/src/engine/collision'
 import { createMoveResult } from '../upstream/src/engine/collision'
 import { CITY, TABLES, tableX, BUFFER_POOL_GATES, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
 import { sampleOutline, outlineBounds } from '../upstream/src/world/slonik'
-import { sites as cases, siteCase, storageSite, type Point } from './shift'
+import { sites, siteCase, storageSite, type Point } from './shift'
+import { stops, gate } from './contest'
+export const gardenStart = sites.length
+const cases = [...sites, ...stops]
 import { playerRadius as radius, separation, slidePast } from './pedestrians'
 
 export type Walker = Point & { floor: number; height: number; velocity: number }
@@ -207,7 +210,7 @@ export function navigation(collision: CollisionWorld) {
         ? { ...cases[goal], z: cases[goal].z - 2 }
         : (cases[goal] ?? ports[goal - street])
     const grid = t.y === bottom ? open : pass
-    const reach = goal === storageSite || goal >= street ? 0 : 2.5
+    const reach = goal === storageSite || goal >= gardenStart ? 0 : 2.5
     const order = goal === storageSite ? hallDirs : dirs
     let n = 0
     for (let z = t.z - 2; z <= t.z + 2; z++)
@@ -319,7 +322,12 @@ export function navigation(collision: CollisionWorld) {
     m.stroke()
     for (let j = 0; j < cases.length; j++) {
       if ((j === storageSite) !== under || (j >= 5 && j !== goal && !under)) continue
-      m.fillStyle = j === goal ? '#ffc14b' : !recovery && j < siteCase[goal] ? '#74edc3' : '#cbd9eb'
+      m.fillStyle =
+        j === goal
+          ? '#ffc14b'
+          : !recovery && goal < gardenStart && j < siteCase[goal]
+            ? '#74edc3'
+            : '#cbd9eb'
       m.beginPath()
       m.arc(cases[j].x, cases[j].z, (j === goal ? 7 : 4) / scale, 0, Math.PI * 2)
       m.fill()
@@ -341,6 +349,44 @@ export function navigation(collision: CollisionWorld) {
       m.restore()
     }
     if (wide && !under) streetLabels(m, streetAt(p.x, p.z))
+    if (!under && (wide || goal < gardenStart)) {
+      m.save()
+      m.translate(gate.x, gate.z - 7)
+      m.scale(1 / scale, 1 / scale)
+      m.fillStyle = '#cba4ff'
+      m.strokeStyle = '#201631'
+      m.lineWidth = 1.6
+      m.beginPath()
+      m.arc(0, -2, 5, Math.PI, 0)
+      m.lineTo(5, 5)
+      m.lineTo(-5, 5)
+      m.closePath()
+      m.fill()
+      m.stroke()
+      m.fillStyle = '#201631'
+      m.fillRect(-1, -4, 2, 6)
+      m.fillRect(-3, -2, 6, 1.6)
+      if (wide) {
+        // Keep a slot between the Arrivals Ave and Query Lane labels.
+        m.strokeStyle = '#cba4ff'
+        m.lineWidth = 1
+        m.beginPath()
+        m.moveTo(4, -3)
+        m.lineTo(44, -31)
+        m.lineTo(58, -31)
+        m.stroke()
+        m.fillStyle = '#201631'
+        m.beginPath()
+        m.roundRect(58, -40, 83, 18, 3)
+        m.fill()
+        m.stroke()
+        m.fillStyle = '#e1c8ff'
+        m.textAlign = 'center'
+        m.font = '800 12px "Barlow Condensed",sans-serif'
+        m.fillText('Graveyard', 99, -27)
+      }
+      m.restore()
+    }
     for (const [dock, name] of [
       [under ? lowerDock : topDock, 'Lift'],
       [under ? { x: 67, z: -92 } : streetEnd, 'Stairs'],

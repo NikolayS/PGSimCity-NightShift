@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { caseKey, reactions, Programme, serials, guests, returnCount } from '../src/radio/index'
+import { whispers, whisperTurn } from '../src/whispers'
 import { cast, script, linesFor, conversation } from '../src/dialogue'
 
 test('all crew and mission conversations resolve to published local clips', () => {
@@ -108,7 +109,27 @@ test('all crew and mission conversations resolve to published local clips', () =
   }
   assert.equal(shows.size, serials.flat().length)
   assert.equal(new Programme('bad data').peek().title, station.peek().title)
-  assert.equal(new Set(Object.values(script).map((l) => l.text)).size, 958)
+  for (const { actor } of whispers) {
+    const chat = conversation(actor, 'pg19', 0, 0, false, new Set())
+    const [_, story] = chat.choices(chat.hello.clip)
+    assert.equal(whisperTurn(actor, chat.hello.clip, chat.hello.clip, false), undefined)
+    const cue = whisperTurn(actor, story.clip, chat.hello.clip, false)
+    assert.deepEqual(whisperTurn(actor, chat.hello.clip, chat.hello.clip, true), cue)
+    const key = cue.choices[0].clip
+    assert.equal(script[key].actor, actor)
+    used.add(key)
+    const branches = whisperTurn(actor, key, chat.hello.clip, false)
+    assert.equal(branches.choices.length, 2)
+    for (const { clip, prompt } of branches.choices) {
+      assert.ok(prompt)
+      assert.equal(script[clip].actor, actor)
+      const reward = whisperTurn(actor, clip, chat.hello.clip, false)
+      assert.equal(reward.kind, 'reward')
+      assert.equal(reward.story.actor, actor)
+      used.add(clip)
+    }
+  }
+  assert.equal(new Set(Object.values(script).map((l) => l.text)).size, 970)
   assert.deepEqual([...used].sort(), Object.keys(script).sort())
   const files = [...used].map((k) => k + '.mp3').sort()
   assert.deepEqual(

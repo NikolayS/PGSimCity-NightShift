@@ -4,6 +4,14 @@ Reviewed 12 December 2026 across four missions, 16 incidents, 32 stops, all thre
 
 This was an AI-assisted editorial and engineering review. Independent passes covered PostgreSQL 19, operations, recovery, grading, voice scripts and consistency between the game and experimental evidence. Claude Code Fable reviewed dialogue and explainers. Gemini 4 Neon reviewed the explainers. Disagreements were checked against the released implementation and test results. This is not an endorsement by the PostgreSQL project.
 
+## Scary Patch Contest
+
+The separate graveyard review covers [six markers](src/contest.ts) and [12 additional voiced lines](src/whispers.ts). Robert’s [August shortlist](https://www.postgresql.org/message-id/CA%2BTgmob9NY6m0YNFTQ4nFH2d0iC9SQRruDYxfndGKKzh8OC80w%40mail.gmail.com) raised questions for discussion. The game’s quiz, fictional crew and lights are narrative devices. The release outcomes come from the PostgreSQL 19.0 source tree and release documentation.
+
+- September reversions removed [SQL property graphs](https://github.com/postgres/postgres/commit/2b9e1aff4d3), [temporal UPDATE and DELETE](https://github.com/postgres/postgres/commit/a9d2f728240) and [online checksum transitions](https://github.com/postgres/postgres/commit/c05d5ce1236). The [foreign-key batching removal](https://github.com/postgres/postgres/commit/25649d6e791) kept [eligible direct probes](https://github.com/postgres/postgres/blob/REL_19_0/src/backend/utils/adt/ri_triggers.c#L450).
+- A disposable local 19.0 cluster with logical WAL completed `REPACK (CONCURRENTLY)` on a keyed table. It accepted `import_stats` and rejected the [earlier name](https://github.com/postgres/postgres/commit/48965e14655) on a postgres_fdw server. The [ANALYZE fallback](https://www.postgresql.org/docs/19/postgres-fdw.html) comes from the manual.
+- The same server rejected `CREATE PROPERTY GRAPH`, `DELETE … FOR PORTION OF` and changing `data_checksums` with ALTER SYSTEM. With one intervening NULL, lag returned the preceding non-NULL value only with IGNORE NULLS. On a unique-key conflict, DO SELECT RETURNING returned the existing ticket and DO NOTHING RETURNING returned zero rows.
+
 ## Evidence by incident
 
 The tests used local Homebrew PostgreSQL 17.12, 18.7 and 19.0 on Apple Silicon and [pg_repack 1.5.3](https://github.com/reorg/pg_repack/blob/bdf2ce2b53b7faa5963dc0c3d0b6405d98ff1c01/bin/pg_repack.c#L2044). Each script creates new, private, socket-only clusters and removes its own test data. See the [run instructions](README.md#develop).

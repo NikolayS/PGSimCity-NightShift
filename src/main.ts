@@ -1,3 +1,7 @@
+import { gate, withinYard, stops } from './contest'
+import { whisperTurn } from './whispers'
+import { readMarker, souvenir } from './contestUI'
+import { gardenStart } from './navigation'
 import { circuit } from './circuit'
 import { instrument } from './telemetry'
 import { station, crewNote } from './radio/player'
@@ -79,6 +83,10 @@ const pad = el('pad'),
 const map = (el('map').firstElementChild as HTMLCanvasElement).getContext('2d')!
 const search = new URLSearchParams(location.search)
 const visitPool = search.has('pool')
+const visitGarden = search.has('graveyard') && !visitPool
+let gardenStop = -1
+const destinationId = () => (gardenStop < 0 ? shift.targetId : gardenStart + gardenStop)
+const destination = () => (gardenStop < 0 ? shift.target : stops[gardenStop])
 let difficulty = difficultyFrom(search)
 function campaignSettings(campaign: Campaign) {
   const route = campaigns[campaign]
@@ -105,7 +113,7 @@ const swim = new Swim()
 const climb = new Climb()
 const lift = new ServiceLift()
 let liftChoice: boolean | undefined
-const toStorage = () => shift.targetId === storageSite
+const toStorage = () => destinationId() === storageSite
 const viaLift = () => liftChoice ?? (!toStorage() || !pg19)
 const changeLevel = () =>
   !lift.moving && !inStair(player) && (toStorage() ? player.floor >= -5 : player.floor < -5)
@@ -169,6 +177,7 @@ function tuneIn(host?: number) {
 const fieldButton = el('fieldRun') as HTMLButtonElement
 const field = fieldDisplay(fieldButton)
 function rehearsal() {
+  if (gardenStop >= 0) return
   if (!(shift instanceof Recovery) || !shift.pg19 || shift.phase !== 1 || shift.study.step) return
   if (shift.index === 0) return shift.study.surge
   if (shift.index === 1) return shift.study.scanner
@@ -287,15 +296,22 @@ function talk(turn?: Turn) {
   deskActor = actor
   const radio = id !== actor || key === chat.dispatch.clip
   const [name, role] = cast[actor]
+  const book = city.garden.register
+  const secret = whisperTurn(id, key, chat.hello.clip, book.total > 0)
   const options = chat.choices(key)
-  if (key !== chat.report.clip) options.push({ ...chat.report, read: heard.has(chat.report.clip) })
+  if (secret?.kind === 'question') options.splice(0, options.length, ...secret.choices)
+  if (secret?.kind === 'cue') options.push(...secret.choices)
+  if (secret?.kind === 'reward') book.record(secret.index, true)
+  if (key !== chat.report.clip && secret?.kind !== 'question' && secret?.kind !== 'reward')
+    options.push({ ...chat.report, read: heard.has(chat.report.clip) })
   modal(
     name,
     role + (radio ? ' · Radio' : ' · In person'),
     (prompt ? '<div class="myLine">You &nbsp; / &nbsp; ' + prompt + '</div>' : '') +
       '<p aria-live="polite">“' +
       text +
-      '”</p>',
+      '”</p>' +
+      (secret?.kind === 'reward' ? souvenir(secret.index, book) : ''),
     [
       ...options.map((choice): [string, () => void] => [choice.prompt, () => talk(choice)]),
       [
@@ -314,6 +330,10 @@ function talk(turn?: Turn) {
     const cue = document.createElement('span')
     cue.textContent = (read ? '↻ ' : '') + cast[target][0] + (target === id ? '' : '  ↗')
     cue.className = 'callSign'
+    if (clip.startsWith('ghost-')) {
+      actions[i].classList.add('whisper')
+      cue.textContent = '✦ ' + cast[target][0]
+    }
     actions[i].prepend(cue)
   })
   panel.insertAdjacentHTML(
@@ -430,7 +450,7 @@ function setMode(next: string) {
     }
     if (!shift.done) trafficState = circuit(attempt).state
     const clip = linesFor(0, campaign, shift.index, shift.phase, false)[3]
-    const announce = clip !== broadcast
+    const announce = gardenStop < 0 && clip !== broadcast
     if (announce) {
       broadcast = clip
       brief = 8
@@ -450,6 +470,13 @@ function setMode(next: string) {
       ' · ' +
       levelName(difficulty)
     el('go').textContent = (attempt.guided && !mobile ? 'Hold R to reach ' : 'Reach ') + shift.target.area
+    if (gardenStop >= 0) {
+      el('mission').textContent = 'Scary Patch Contest'
+      el('number').textContent = 'PG19   /   ' + city.garden.register.total + ' of 6 lit'
+      el('go').textContent = (mobile ? 'Follow · ' : 'Hold R · ') + destination().area
+    }
+    el('yardNav').textContent =
+      (mobile ? '' : 'H · ') + (gardenStop >= 0 ? 'Resume mission route' : 'Visit Patch Graveyard')
     if (announce)
       el('brief').innerHTML =
         '<small>Mara &nbsp; // &nbsp; Dispatch &nbsp; · &nbsp; ' +
@@ -538,6 +565,7 @@ const resume = () => {
   setMode('play')
 }
 function returnToRoute() {
+  gardenStop = -1
   climb.reset()
   lift.reset()
   liftChoice = undefined
@@ -635,6 +663,7 @@ function help() {
     <p>Press I or choose AI desk on the street, at a console or in conversation. Read the crew’s recorded exchange, check a draft or ask an agent your own question. In a conversation, the speaker can ask too. The clock pauses. Live replies can be wrong and never operate the console.</p>
     <p>Each stop unlocks a Read explainer card with sources. Use E to continue from the first stop. Reading pauses the deadline. Reopen notes under Choose mission or on your final report.</p>
     <p>Follow the gold route. Check the street name under the map. Tap the map or press Tab for the street plan. The gold line leads to your console. Hold R to follow the route. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
+    <p>Press H or open the map and choose Visit Patch Graveyard. Follow the gold route and use E at the arch. Solve six mysteries from the PG19 Scary Patch Contest. Ask the crew personal questions and watch for ✦. Press H again to resume your mission route.</p>
     <p>Swim in the Buffer Pool. Cross the North Causeway from Query Lane and walk down the blue ramp. Hold C to dive or Space to rise. On touchscreens hold Dive or ↑. Release to float. Hold R or Follow to swim out and rejoin the route. Water level follows the fraction of occupied frames in the simulation’s sample.</p>
     <p>Storage is 52 m below Query Lane. Walk down the seven flights at the east end or press C at the service lift farther west. For a trip between levels, L switches the gold route between stairs and lift. Hold R to follow it, including boarding the lift.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>J</dt><dd>Start or stop a crew radio story. Also available from pause.</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
@@ -656,7 +685,9 @@ function startRun(
   restore = true,
   level: Difficulty = difficulty,
   atPool = false,
+  atGate = false,
 ) {
+  gardenStop = -1
   difficulty = level
   ;({ campaign, pg19, rush, advanced, saved, total, routeName } = campaignSettings(key))
   document.title = routeName + ' • PGSimCity Night Shift'
@@ -687,10 +718,15 @@ function startRun(
     if (restore) load()
     else save()
   }
+  if (atGate) {
+    gardenStop = 0
+    Object.assign(player, { x: stops[0].x, z: stops[0].z, floor: 0, yaw: 0, pitch: 0.18 })
+  }
   // Links retain the mission and difficulty, while the root always opens PG19.
   const url = new URL(location.href)
   for (const id of [...Object.keys(campaigns), 'missions', 'mission']) url.searchParams.delete(id)
   if (!atPool) url.searchParams.delete('pool')
+  if (!atGate) url.searchParams.delete('graveyard')
   if (key !== 'pg19') url.searchParams.set(key, '')
   if (mission !== undefined) url.searchParams.set('mission', String(mission + 1))
   if (level !== 'medium') url.searchParams.set('difficulty', level)
@@ -1148,8 +1184,30 @@ function nearby() {
     Math.abs(player.floor - city.stations[shift.targetId].group.position.y) < 1.4
   )
 }
+function trackGarden(stop: number) {
+  if (wide) toggleMap()
+  gardenStop = stop
+  routeId = -1
+  brief = 0
+  city.path.reset()
+  radioStation.off()
+  stopVoice()
+  resume()
+}
+function toggleGarden() {
+  if (mode === 'play') trackGarden(gardenStop >= 0 ? -1 : 0)
+}
+el('yardNav').onclick = toggleGarden
 function use() {
-  if (mode === 'play' && nearby()) {
+  if (mode !== 'play' || wide) return
+  const marker = withinYard(player)
+  if (marker >= 0) {
+    chime([294, 440])
+    setMode('yard')
+    readMarker(marker, city.garden.register, modal, trackGarden, resume, chime)
+    return
+  }
+  if (nearby() && gardenStop < 0) {
     chime([493, 621])
     terminal()
   }
@@ -1246,7 +1304,8 @@ function full() {
 }
 if (!document.fullscreenEnabled) el('full').hidden = true
 el('start').onclick = () => {
-  if (visitPool && shift.single) startRun(campaign, shift.index, false, difficulty, true)
+  if (visitGarden) startRun(campaign, shift.single ? shift.index : undefined, true, difficulty, false, true)
+  else if (visitPool && shift.single) startRun(campaign, shift.index, false, difficulty, true)
   else if (returning) startRun(campaign)
   else fresh()
 }
@@ -1304,6 +1363,8 @@ addEventListener('keydown', (e) => {
     e.preventDefault()
   if (e.repeat) return
   keys.add(e.code)
+  if (mode === 'play' && e.code === 'KeyH') return toggleGarden()
+  if (mode === 'yard' && ['KeyP', 'Escape'].includes(e.code)) return resume()
   if (mode === 'play' && e.code === 'KeyB') reserve()
   if (mode === 'play' && e.code === 'KeyJ') return tuneIn()
   if (mode === 'play' && e.code === 'KeyV') {
@@ -1387,7 +1448,8 @@ function look(dx: number, dy: number, speed: number) {
   player.pitch = MathUtils.clamp(player.pitch - dy * speed, -1.27, 1.36)
 }
 document.addEventListener('mousemove', (e) => {
-  if (mode === 'play' && document.pointerLockElement === world) look(e.movementX, e.movementY, 0.0022)
+  if (mode === 'play' && !wide && document.pointerLockElement === world)
+    look(e.movementX, e.movementY, 0.0022)
 })
 world.onpointerdown = (e) => {
   if (mode !== 'play' || document.pointerLockElement) return
@@ -1438,6 +1500,7 @@ let points: Point[] = []
 function toggleMap() {
   radioStation.off()
   wide = !wide
+  if (wide && document.pointerLockElement) document.exitPointerLock()
   el('map').classList.toggle('wide', wide)
   el('map').setAttribute('aria-expanded', String(wide))
 }
@@ -1498,7 +1561,7 @@ function simulate(dt: number) {
     dz = down('KeyW') - down('KeyS') + down('ArrowUp') - down('ArrowDown') - my
   const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(mx, my) > 0.82
   const stair = inStair(p)
-  const follow = (keys.has('KeyR') || steering) && !nearby() && !dx && !dz
+  const follow = (keys.has('KeyR') || steering) && (gardenStop >= 0 || !nearby()) && !dx && !dz
   if (follow && changeLevel() && viaLift() && dockAt(p) && !p.height) doClimb()
   const ox = p.x,
     oz = p.z
@@ -1527,13 +1590,21 @@ function simulate(dt: number) {
     return
   }
   if (follow) {
-    const route = city.nav.route(p, shift.targetId, 6, viaLift())
-    const next = route[1] ?? shift.target
-    const ahead = route[5] ?? (changeLevel() ? route.at(-1) : undefined) ?? shift.target
-    const yaw = Math.atan2(p.x - ahead.x, p.z - ahead.z)
+    const route = city.nav.route(p, destinationId(), 6, viaLift())
+    const goal = destination()
+    const next = route[1] ?? goal
+    const ahead = route[5] ?? (changeLevel() ? route.at(-1) : undefined) ?? goal
+    const align = gardenStop >= 0 && route.length < 4 && Math.hypot(p.x - goal.x, p.z - goal.z) < 3.2
+    const yaw = align ? 0 : Math.atan2(p.x - ahead.x, p.z - ahead.z)
     const change = Math.atan2(Math.sin(yaw - p.yaw), Math.cos(yaw - p.yaw))
     p.yaw += change * Math.min(1, dt * 6)
-    const pitch = stair ? Math.atan2((ahead.y ?? p.floor) - p.floor, 5) - 0.085 : 0.035
+    const pitch = align
+      ? gardenStop === 0
+        ? 0.18
+        : -0.12
+      : stair
+        ? Math.atan2((ahead.y ?? p.floor) - p.floor, 5) - 0.085
+        : 0.035
     p.pitch += (pitch - p.pitch) * dt * 5
     const f = Math.min(1, (dt * speed) / Math.max(0.01, Math.hypot(next.x - p.x, next.z - p.z)))
     x = p.x + f * (next.x - p.x)
@@ -1556,7 +1627,8 @@ let routeY = NaN,
   lastWide = false,
   mapDirty = true
 function hud() {
-  const c = shift.target,
+  const c = destination(),
+    goal = destinationId(),
     p = player
   const basin = inBasin(p)
   const pool = el('poolScan')
@@ -1569,8 +1641,10 @@ function hud() {
     if (pool.children[0].textContent !== title) pool.children[0].textContent = title
     if (pool.children[1].textContent !== detail) pool.children[1].textContent = detail
   }
-  const close = nearby(),
-    distance = Math.hypot(c.x - p.x, c.z - p.z)
+  const marker = withinYard(p)
+  const distance = Math.hypot(c.x - p.x, c.z - p.z)
+  const close = gardenStop >= 0 ? distance < 0.55 : nearby()
+  const reachable = marker >= 0 || (nearby() && gardenStop < 0)
   const actor = climb.moving || lift.moving ? -1 : city.staff.nearest(p)
   const t = el('talk')
   t.hidden = actor < 0
@@ -1619,7 +1693,17 @@ function hud() {
   const run = rehearsal()
   field.update(run, wide || (brief > 0 && (mobile || innerWidth <= 760) && run?.state === 'idle'))
   el('brief').hidden = wide || (!radioStation.active && (brief <= 0 || close))
-  el('use').hidden = !close
+  const action = el('use')
+  action.hidden = !reachable || wide
+  if (reachable && action.dataset.marker !== String(marker)) {
+    action.dataset.marker = String(marker)
+    action.innerHTML =
+      (marker < 0
+        ? 'Open terminal'
+        : marker === 0
+          ? 'Open contest register'
+          : 'Inspect marker 0' + marker) + ' <kbd>E</kbd>'
+  }
   beacon.hidden = close || lift.moving
   const clock = timer() + '   •   ' + shift.score + ' PT' + (relay === 1 ? '   •   RELAY' : '')
   if (el('clock').textContent !== clock) el('clock').textContent = clock
@@ -1631,7 +1715,7 @@ function hud() {
     routeY !== yCell ||
     routeX !== xCell ||
     routeZ !== zCell ||
-    routeId !== shift.targetId
+    routeId !== goal
   ) {
     routeY = yCell
     const flight = Math.min(7, Math.floor(Math.max(0, -p.floor) / rise) + 1)
@@ -1641,16 +1725,18 @@ function hud() {
         ? 'Stairs ' + flight + '/7 · ' + yCell + ' m'
         : p.floor < -5
           ? 'Storage · −52 m'
-          : streetAt(p.x, p.z)
+          : Math.abs(p.x - gate.x) < 8 && p.z <= gate.z + 6.75 && p.z >= gate.z - 18
+            ? 'Patch Graveyard'
+            : streetAt(p.x, p.z)
     const title = p.floor < -5 ? 'PGSimCity / Storage' : 'PGSimCity / Streets'
     if (el('atlasTitle').textContent !== title) el('atlasTitle').textContent = title
     if (el('street').textContent !== here) el('street').textContent = here
-    if (routeId !== shift.targetId) el('mapGoal').textContent = '◆ ' + shift.target.area
-    points = lift.moving ? [] : city.nav.route(p, shift.targetId, 4000, viaLift())
+    if (routeId !== goal) el('mapGoal').textContent = '◆ ' + c.area
+    points = lift.moving ? [] : city.nav.route(p, goal, 4000, viaLift())
     poolExit = basin ? points.findIndex((q) => !inPool(q.x, q.z)) : -1
     routeX = xCell
     routeZ = zCell
-    routeId = shift.targetId
+    routeId = goal
     mapDirty = true
   }
   if (
@@ -1659,7 +1745,7 @@ function hud() {
     p.yaw !== lastYaw ||
     Math.abs(lastX - p.x) + Math.abs(lastZ - p.z) > 0.2
   ) {
-    city.nav.draw(map, p, shift.targetId, points, wide, advanced)
+    city.nav.draw(map, p, goal, points, wide, advanced)
     lastWide = wide
     lastX = p.x
     lastZ = p.z
@@ -1667,7 +1753,7 @@ function hud() {
     mapDirty = false
   }
   if (basin || close || lift.moving || climb.moving || climb.onDeck) city.path.clear()
-  else city.path.update(p, points, shift.targetId, shift.seconds)
+  else city.path.update(p, points, goal, shift.seconds)
   const boost = el('boost')
   boost.hidden =
     basin || close || lift.moving || inStair(p) || (!city.path.ready && !city.path.boost(shift.seconds))
@@ -1694,7 +1780,9 @@ function hud() {
     .set(
       target.x,
       target === c
-        ? city.stations[shift.targetId].group.position.y + 3.4
+        ? gardenStop >= 0
+          ? 1.95
+          : city.stations[shift.targetId].group.position.y + 3.4
         : poolExit >= 0
           ? poolStart.floor + 1.2
           : (target.y ?? p.floor) + 1.2,
@@ -1791,6 +1879,14 @@ function flightLabels() {
 function draw() {
   if (mode === 'play') {
     const p = player
+    // Leave room for the full inscription on portrait displays. Widen
+    // gradually on approach so following a route never snaps the lens.
+    const aspect = city.camera.aspect
+    const width =
+      aspect < 0.75 && p.floor > -5
+        ? (1 - MathUtils.smoothstep(Math.hypot(p.x - gate.x, p.z - gate.z + 9), 16, 29)) *
+          MathUtils.clamp((0.75 - aspect) * 94, 0, 33)
+        : 0
     cameraPose(
       p.x,
       p.floor +
@@ -1800,7 +1896,7 @@ function draw() {
       p.z,
       p.yaw,
       p.pitch,
-      70,
+      70 + width,
     )
     hud()
   } else if (mode === 'dialogue') {
@@ -2003,6 +2099,10 @@ export async function init(loader: Loader) {
         : returning
           ? 'Resume shift'
           : 'Start shift'
+    if (visitGarden) {
+      start.children[0].textContent = 'Visit graveyard'
+      el('menu').querySelector('p')!.textContent = 'PG19 · Scary Patch Contest · Six markers'
+    }
     if (visitPool && shift.single) {
       start.children[0].textContent = 'Visit Buffer Pool'
       el('menu').querySelector('p')!.textContent =

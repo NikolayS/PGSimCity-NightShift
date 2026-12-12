@@ -5,6 +5,7 @@ import { crew } from './crew'
 import { CITY, DISTRICT_BOUNDS, bufferPoolSurfaceY } from '../upstream/src/world/layout'
 import { streetBloom } from './bloom'
 import { createGround } from '../upstream/src/world/ground'
+import { graveyard } from './graveyard'
 import { nightlife } from './night'
 import { createShmem } from '../upstream/src/world/shmem'
 import { createClients } from '../upstream/src/world/clients'
@@ -154,7 +155,13 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   relay.position.set(0, 9.68, -144.5)
   scene.add(relay)
   const bloom = streetBloom(gfx)
-  const { night, occlusion, light, cage, wetAt } = await nightlife(scene, ground.group, collision, loader)
+  const { night, occlusion, light, cage, wetAt, detail } = await nightlife(
+    scene,
+    ground.group,
+    collision,
+    loader,
+  )
+  const garden = graveyard(scene, collision, detail)
   const nav = navigation(collision),
     staff = crew(scene, nav, floor, light),
     path = signals(scene, collision)
@@ -235,6 +242,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     fill.position.y += 0.55
     relay.rotation.y = t * 1.8
     relay.position.y = 9.68 + 0.16 * Math.sin(t * 2)
+    garden.update(t, camera.position)
     staff.update(t, camera.position, target, preview)
     if (!film) details()
     night(
@@ -265,6 +273,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     splash: water.splash,
     path,
     nav,
+    garden,
     staff,
     relay,
     collision,

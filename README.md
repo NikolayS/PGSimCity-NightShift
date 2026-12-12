@@ -19,6 +19,12 @@ Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/
 
 [The earlier street-grid edition](https://nikolays.github.io/PGSimCity-NightShift/street/) remains playable separately. Its [source](https://github.com/NikolayS/PGSimCity-NightShift/tree/ab1d9e9) and save slot are independent.
 
+## Scary Patch Contest
+
+[Enter the Patch Graveyard](https://nikolays.github.io/PGSimCity-NightShift/?graveyard) or press **H** during any mission. You can also choose the graveyard on the expanded map. Hold **R** to walk to the arch, then use **E** to open the register. On a touchscreen, hold Follow and tap the prompt. You can visit the markers in any order. Press **H** again to resume your mission route.
+
+The six markers follow the [August 2026 discussion on pgsql-hackers](https://www.postgresql.org/message-id/CA%2BTgmob9NY6m0YNFTQ4nFH2d0iC9SQRruDYxfndGKKzh8OC80w%40mail.gmail.com). Each decision reveals what happened by PostgreSQL 19.0, with links to the release documentation or the relevant code. Look for **✦** in conversations with the crew. Each secret adds a light above the arch. Your browser remembers the lights separately from mission progress. The detour has no deadline or score penalty.
+
 ## Night Express
 
 Sound starts enabled. The piano, strings and station bell theme plays during loading and loops through the title and mission picker. If the browser holds audio until you interact, your first ordinary click, tap or keypress unlocks it. Use the speaker icon or **M** to mute or unmute the whole game. Starting a shift ends the theme. The trailer plays its own soundtrack.
@@ -205,7 +211,7 @@ The [credits](public/NOTICE.txt) list the sources. To rebuild the MP3 files and 
 
 ### Crew voices
 
-The game fetches short MP3s as needed. There are 958 voiced lines, including 256 eyewitness accounts, 96 extra greetings, 96 console responses and 320 lines of crew radio. The speech model runs only during production. The dialogue, subtitles and radio assignments live in `src/dialogue.ts`, `src/threads.ts` and `src/radio/`. Rook and Uma have distinct Indian English voices. Ivo’s Eastern European accent is an approximation using phoneme adjustments over a blended synthetic voice. Sola speaks English with a French accent. Teo, the signal runner in blue, speaks with an Italian accent. The two guest roles use synthetic approximations of Japanese and Brazilian Portuguese accents in English. After editing a line, regenerate its clip with Python 3.12, FFmpeg, Node.js and the [Kokoro ONNX model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). From the project root, the following commands regenerate Mara’s first greeting.
+The game fetches short MP3s as needed. There are 970 voiced lines, including 12 hidden dialogue lines, 256 eyewitness accounts, 96 extra greetings, 96 console responses and 320 lines of crew radio. The speech model runs only during production. The dialogue, subtitles and radio assignments live in `src/dialogue.ts`, `src/threads.ts` and `src/radio/`. Rook and Uma have distinct Indian English voices. Ivo’s Eastern European accent is an approximation using phoneme adjustments over a blended synthetic voice. Sola speaks English with a French accent. Teo, the signal runner in blue, speaks with an Italian accent. The two guest roles use synthetic approximations of Japanese and Brazilian Portuguese accents in English. After editing a line, regenerate its clip with Python 3.12, FFmpeg, Node.js and the [Kokoro ONNX model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1). From the project root, the following commands regenerate Mara’s first greeting.
 
 ```sh
 lab=$(mktemp -d)

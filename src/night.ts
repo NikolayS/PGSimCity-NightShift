@@ -898,5 +898,5 @@ export async function nightlife(
     mist.visible = !reduceMotion.matches && level !== 'low'
     rain.visible = !submerged && elevation > -5 && elevation < 105 && !reduceMotion.matches
   }
-  return { night, occlusion, light, cage, wetAt }
+  return { night, occlusion, light, cage, wetAt, detail }
 }

@@ -1,3 +1,4 @@
+import { whisperLines } from './whispers.ts'
 import { extra, returnCount } from './radio/index.ts'
 import { callbacks, scenes, stories, streetTips } from './threads.ts'
 // One script for subtitles and the offline render. Cast order matches crew.ts.
@@ -216,6 +217,7 @@ const routes = {
 } as const satisfies Record<string, readonly Stop[]>
 export type Campaign = keyof typeof routes
 export const script: Record<string, Line> = {
+  ...whisperLines,
   ...extra,
   relay: { actor: 0, text: 'There you are. Relay’s live. I can cover one mistake.' },
 }

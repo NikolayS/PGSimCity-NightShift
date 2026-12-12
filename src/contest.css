@@ -1,0 +1,178 @@
+#yardNav {
+  display: none;
+  pointer-events: auto;
+  position: fixed;
+  left: 50%;
+  top: calc(50% + min(47vw, 42.5dvh) + 4px);
+  transform: translateX(-50%);
+  background: linear-gradient(120deg, #423662, #221d37);
+  border: 1px solid #cab3ff;
+  color: #f2eaff;
+  font: 800 clamp(14px, 2.3dvh, 19px)/1 var(--cond);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: min(1.4dvh, 12px) 23px;
+  white-space: nowrap;
+  z-index: 10;
+}
+#map.wide + #yardNav {
+  display: block;
+}
+#yardNav:hover,
+#yardNav:focus-visible {
+  background: #58457f;
+}
+@media (max-height: 545px) {
+  #map.wide {
+    width: min(91vw, 78dvh);
+  }
+  #yardNav {
+    top: calc(50% + min(45.5vw, 39dvh) + 3px);
+  }
+}
+body[data-mode='yard'] #panel {
+  width: min(610px, 95vw);
+  border-color: #817aa7;
+  border-top-color: #dec4ff;
+  background:
+    radial-gradient(ellipse at 94% 0%, #4f406085, transparent 54%),
+    linear-gradient(130deg, #1c1c31f7, #0b101bfa);
+  box-shadow:
+    0 20px 100px #000b,
+    inset 0 0 0 5px #0c1321,
+    inset 0 0 0 6px #9585be30;
+}
+body[data-mode='yard'] #panel small {
+  color: #e2cfff;
+}
+body[data-mode='yard'] #panel h2 {
+  overflow-wrap: anywhere;
+  line-height: 1.04;
+  text-transform: none;
+}
+.yardProgress {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  margin: 16px 0;
+}
+.yardProgress div {
+  padding: 6px 0;
+  text-align: center;
+  background: #111524;
+  color: #a6a7c3;
+  border-bottom: 2px solid #3a3959;
+  font: 800 clamp(10px, 2.35vw, 13px)/1.3 var(--cond);
+}
+.yardProgress b {
+  display: block;
+  font: 500 13px var(--mono);
+}
+.yardProgress .here {
+  background: #49375a;
+  border-color: #edc5ff;
+  color: #f0d4ff;
+}
+.yardProgress .lit {
+  background: #10343f;
+  border-color: #6ae8ed;
+  color: #95faff;
+}
+.yardSources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 13px 0;
+}
+.yardSources a,
+.keepsake a {
+  color: #89e6ff;
+  font: 500 14px var(--mono);
+  text-underline-offset: 3px;
+}
+.yardHint {
+  font-size: 16px;
+  color: #c7c3e1;
+}
+.keepsake {
+  border-left: 2px solid #b69de8;
+  padding: 9px 13px;
+  background: #9c83ff12;
+  color: #d9dfef;
+  font-size: 16px;
+  line-height: 1.42;
+  margin: 13px 0;
+}
+.keepsake strong,
+.yardFate small {
+  color: #e5cdff;
+  font: 500 14px var(--mono);
+}
+.keepsake div {
+  margin-top: 5px;
+}
+.yardFate h3 {
+  color: #ffe1aa;
+  font-size: 28px;
+}
+body[data-mode='yard'] #panel .actions {
+  display: grid;
+  gap: 7px;
+  margin-top: 16px;
+}
+body[data-mode='yard'] #panel .actions button,
+body[data-mode='dialogue'] #panel button.whisper {
+  background: #35314a;
+  border: 1px solid #867ba4;
+  color: #fff;
+  text-align: left;
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 10px 16px;
+  min-height: 40px;
+}
+body[data-mode='yard'] #panel .actions button:hover,
+body[data-mode='yard'] #panel .actions button:focus-visible,
+body[data-mode='dialogue'] #panel button.whisper:hover {
+  background: #57436b;
+  border-color: #d6bfff;
+}
+body[data-mode='yard'] #panel .actions button:last-child {
+  background: none;
+  text-align: center;
+  color: #cad8e7;
+  border-color: #65728860;
+}
+body[data-mode='yard'] #panel details {
+  padding: 9px 0;
+  border-bottom: 1px solid #ffffff26;
+}
+body[data-mode='yard'] #panel summary {
+  cursor: pointer;
+  color: #eed5ff;
+}
+@media (max-height: 660px) {
+  body[data-mode='yard'] #panel {
+    padding: 16px;
+  }
+  body[data-mode='yard'] #panel h2 {
+    font-size: 30px;
+  }
+  .yardProgress {
+    margin: 7px 0;
+  }
+  body[data-mode='yard'] #panel .actions button {
+    font-size: 16px;
+    min-height: 33px;
+    padding: 6px 10px;
+  }
+}
+@media (max-width: 540px) and (orientation: portrait) {
+  #use[data-marker]:not([data-marker='-1']) {
+    left: calc(50% - 66px);
+    bottom: max(24%, 185px);
+    max-width: calc(100vw - 155px);
+    white-space: normal;
+  }
+}
