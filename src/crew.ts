@@ -1,3 +1,5 @@
+import { surface } from './materials'
+import { reflectionLayer } from './streetLight'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -58,6 +60,16 @@ function parts() {
   add(0.185, 1.585, -0.18, 0.013, 0.35, 0.013, ink)
   add(-0.115, 1.34, 0.202, 0.115, 0.055, 0.04, copper)
   add(0, 1.265, 0.17, 0.014, 0.345, 0.02, ink)
+  // Reflective harness, press studs, radio handset and layered belt fasteners.
+  for (const k of [-1, 1]) {
+    for (const y of [1.322, 1.343]) add(0.131 * k, y, 0.184, 0.077, 0.012, 0.011, silver, 0.003)
+    for (const y of [1.155, 1.212]) add(0.166 * k, y, 0.238, 0.011, 0.012, 0.009, silver, 0.003)
+    add(0.082 * k, 1.009, 0.181, 0.025, 0.085, 0.027, carbon, 0.004)
+    add(0.205 * k, 1.408, 0.13, 0.071, 0.051, 0.055, ink, 0.015)
+  }
+  for (let j = 0; j < 4; j++) add(-0.13, 1.233 - 0.014 * j, 0.238, 0.101, 0.005, 0.012, ink, 0.002)
+  add(0.138, 1.48, 0.171, 0.06, 0.096, 0.038, ink, 0.012)
+  add(0.138, 1.485, 0.193, 0.047, 0.052, 0.012, 0x75e4ff, 0.004, 0, 2)
   const body = pack()
   add(0, 0.026, 0, 0.367, 0.39, 0.362, carbon, -1)
   add(0, 0.105, -0.014, 0.39, 0.287, 0.386, 0xd0d9df, -1)
@@ -69,10 +81,19 @@ function parts() {
     add(k * 0.209, 0.023, 0, 0.021, 0.09, 0.085, copper)
     for (let i = 0; i < 3; i++) add(k * (0.045 + 0.021 * i), -0.073, 0.194, 0.009, 0.05, 0.008, ink)
   }
+  for (const k of [-1, 1]) {
+    add(k * 0.222, 0.023, 0, 0.019, 0.056, 0.063, carbon, 0.009)
+    add(k * 0.123, -0.047, 0.145, 0.057, 0.051, 0.031, ink, 0.009)
+    add(k * 0.09, 0.19, 0.023, 0.014, 0.009, 0.148, ink, 0.005, 0.18)
+    for (let j = 0; j < 4; j++) add(k * (0.135 + j * 0.009), 0.128, 0.16, 0.005, 0.017, 0.01, carbon, 0.002)
+  }
+  add(0, 0.192, 0.081, 0.122, 0.042, 0.075, carbon, 0.008)
+  add(0, -0.031, 0.189, 0.126, 0.008, 0.01, 0x5694bb, 0.003)
   const head = pack()
   add(0, 0.068, 0.222, 0.145, 0.013, 0.011, 0x35edff, 0.003, 0, 2)
   for (const k of [-1, 1]) add(k * 0.097, 0.066, 0.201, 0.036, 0.01, 0.014, 0x35edff, 0.002, 0, 2)
   add(0, 0.169, 0.212, 0.081, 0.026, 0.041, 0xffdfa2, 0.007, 0, 2)
+  for (let i = -3; i <= 3; i++) add(i * 0.012, 0.17, 0.235, 0.006, 0.015, 0.005, 0xffefc6, 0.001, 0, 2)
   const light = pack()
   add(0, -0.212, 0.018, 0.19, 0.481, 0.219, carbon, 0.062, -0.09)
   add(0, -0.433, 0.054, 0.166, 0.158, 0.207, ink, 0.045)
@@ -88,6 +109,11 @@ function parts() {
   add(0, -0.443, 0.045, 0.141, 0.287, 0.153, carbon, 0.045, -0.39)
   add(0, -0.521, 0.076, 0.15, 0.044, 0.165, copper, 0.018, -0.4)
   add(0, -0.63, 0.122, 0.132, 0.18, 0.143, ink, 0.048, -0.38)
+  for (const k of [-1, 1]) {
+    add(0.077 * k, -0.128, 0.003, 0.007, 0.091, 0.098, ink, 0.003)
+    add(0.081 * k, -0.12, 0.003, 0.004, 0.014, 0.075, silver, 0.002)
+  }
+  for (let j = -1; j <= 1; j++) add(0.033 * j, -0.687, 0.147, 0.029, 0.094, 0.083, ink, 0.013, -0.38)
   const arm = pack()
   add(0, 0, 0, 0.36, 0.2, 0.46, ink, -1)
   for (const k of [-1, 1]) {
@@ -101,6 +127,7 @@ export function crew(
   scene: T.Scene,
   nav: ReturnType<typeof navigation>,
   floor: (x: number, z: number) => number,
+  grid: T.Texture,
 ) {
   const g = parts(),
     sun = new T.MeshBasicMaterial({ vertexColors: true })
@@ -109,13 +136,51 @@ export function crew(
     (color) => new T.MeshStandardMaterial({ vertexColors: true, color, metalness: 0.15, roughness: 0.57 }),
   )
   const metal = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.48, roughness: 0.34 })
+  // Sample the same street light field as the wet ground. One shader program is
+  // shared by the coats, visors and helmets. The rim follows their joint normals.
+  for (const suit of [...fabric, metal]) {
+    suit.onBeforeCompile = (shader) => {
+      shader.uniforms.streetGlow = { value: grid }
+      shader.vertexShader =
+        'varying vec3 streetPos;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+          #include <begin_vertex>
+          streetPos = (modelMatrix * vec4(position, 1.)).xyz;
+        `,
+        )
+      shader.fragmentShader =
+        'uniform sampler2D streetGlow;varying vec3 streetPos;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+          float edge = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+          vec3 bounce=texture2D(streetGlow,streetPos.xz/1200.+.5).rgb;
+          float fromSky = .44+.56*normal.y;
+          vec3 rim=mix(vec3(.09,.41,.59), vec3(.97,.53,.23), smoothstep(-.5,.7,normal.x));
+          outgoingLight += max(.12,fromSky) * diffuseColor.rgb * (bounce*.63+vec3(.32,.39,.50));
+          outgoingLight += edge*(rim*.46+bounce*.28)*max(.27,fromSky);
+          #include <opaque_fragment>
+        `,
+        )
+    }
+  }
+  const feet = surface(96, 96)
+  const shadow = feet.createRadialGradient(48, 48, 0, 48, 48, 48)
+  shadow.addColorStop(0, '#ffffffff')
+  shadow.addColorStop(0.37, '#ffffffc3')
+  shadow.addColorStop(1, '#ffffff00')
+  feet.fillStyle = shadow
+  feet.fillRect(0, 0, 96, 96)
   const shade = new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(feet.canvas),
     color: 0x000612,
     transparent: true,
-    opacity: 0.61,
+    opacity: 0.9,
     depthWrite: false,
   })
-  const disc = new T.CircleGeometry(0.43, 16).rotateX(-Math.PI / 2)
+  const disc = new T.PlaneGeometry(1.55, 2.05).rotateX(-Math.PI / 2)
   const actors: {
     id: number
     body: T.Group
@@ -134,7 +199,7 @@ export function crew(
       const o = new T.Mesh(geo, m)
       body.add(o)
       o.position.set(x, y, 0)
-      o.layers.enable(2)
+      o.layers.enable(reflectionLayer)
       return o
     }
     const jacket = fabric[id % coats.length]
@@ -144,7 +209,9 @@ export function crew(
     head.add(beacon)
     const arms = [-1, 1].map((k) => mesh(g.arm, jacket, k * 0.287, 1.411))
     const legs = [-1, 1].map((k) => mesh(g.leg, metal, k * 0.116, 0.932))
-    mesh(disc, shade, 0, 0.026).scale.z = 0.72
+    const shadow = mesh(disc, shade, 0, 0.048)
+    shadow.position.z = -0.23
+    shadow.layers.disable(reflectionLayer)
     const y = floor(x, z)
     body.position.set(x, y, z)
     actors.push({ id, body, head, arms, legs, x, z, dx, dz, y })
@@ -240,13 +307,14 @@ export function crew(
       }
     }
     const q = sites[target]
+    const baseY = q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45 ? floor(q.x, q.z) : 0
     for (const [j, b] of bugs.entries()) {
       b.visible = !preview && !!q && Math.hypot(cam.x - q.x, cam.z - q.z) < 45
       if (!b.visible) continue
       const angle = t * 1.48 + j * 1.57
       b.position.set(
         q.x + Math.sin(angle) * 1.05,
-        floor(q.x, q.z) + 1.2 + 0.56 * Math.sin(t * 3 + j),
+        baseY + 1.2 + 0.56 * Math.sin(t * 3 + j),
         q.z + 0.94 * Math.cos(angle),
       )
       b.rotation.set(0.15, angle + Math.PI / 2, 0.35 * Math.sin(t * 4 + j))

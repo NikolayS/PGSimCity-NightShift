@@ -1,4 +1,6 @@
+import { lampMist, reflectionLayer, type Lamp } from './streetLight'
 import type { Loader } from './boot'
+import { carriageX } from './rail'
 import { railX, deckZ, deckY } from './climb'
 import * as T from 'three'
 import { makeStreet, elephant, offices, sign, texture, surface, random as rand } from './materials'
@@ -111,6 +113,66 @@ export async function nightlife(
     new T.MeshBasicMaterial({ map: dusk, color: 0x4876a2, fog: false, side: T.BackSide }),
   )
   scene.add(sky)
+  // Preserve the model-owned Raft edges, positions and live reachability
+  // colours. Their overview cross section is almost a metre wide at eye level.
+  const links = scene.getObjectByName('ha.raft-links')
+  if (links instanceof T.InstancedMesh) {
+    const m = new T.Matrix4()
+    const gauge = new T.Vector3(1, 0.105, 0.105)
+    for (let i = 0; i < links.count; i++) {
+      links.getMatrixAt(i, m)
+      links.setMatrixAt(i, m.scale(gauge))
+    }
+    links.instanceMatrix.needsUpdate = true
+  }
+
+  // Use the deck's original printed plan, cutout and floor labels. Give the
+  // separate elevated surface its own expansion joints and wet metal panels.
+  const plaza = scene.getObjectByName('shmem.deck.surface')
+  if (plaza instanceof T.Mesh && plaza.material instanceof T.MeshStandardMaterial) {
+    // PGSimCity places both artwork and text on its overhead map layer.
+    // Expose the separate artwork to the player, keeping the text map-only.
+    plaza.layers.enable(0)
+    plaza.material.userData.pgTheme = true
+    plaza.material.onBeforeCompile = (shader) => {
+      shader.uniforms.poolRadius = { value: CITY.buf.halfSpan }
+      shader.uniforms.alloy = { value: stone }
+      shader.uniforms.wetGrain = { value: normal }
+      shader.vertexShader =
+        'varying vec3 deckCoord;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        deckCoord=(modelMatrix*vec4(position,1.)).xyz;
+      `,
+        )
+      shader.fragmentShader =
+        'uniform sampler2D alloy, wetGrain; uniform float poolRadius; varying vec3 deckCoord;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+        vec2 floorPoint=deckCoord.xz;
+        vec2 u=floorPoint*vec2(.58,.45);
+        vec2 panel=abs(fract(u)-.5);
+        vec2 joint=smoothstep(vec2(.49)-fwidth(u),vec2(.50),panel);
+        float seam=max(joint.x,joint.y);
+        float grain=texture2D(alloy,floorPoint*.18).r;
+        vec2 ripples=texture2D(wetGrain,floorPoint*.32).xy-.5;
+        vec3 toEye=normalize(cameraPosition-deckCoord);
+        float shine=pow(1.-abs(toEye.y),4.);
+        float edge=max(abs(floorPoint.x),abs(floorPoint.y))-poolRadius;
+        float stripe=1.-smoothstep(.035,.07,abs(edge-1.9));
+        float apron=exp(-abs(edge)*.31);
+        float gloss=shine*max(0.,1.+2.*ripples.x);
+        outgoingLight*=mix(.48,1.35,grain)*(1.-.68*seam);
+        outgoingLight+=vec3(.023,.08,.15)*(gloss+.27*grain)*(1.-seam);
+        outgoingLight+=vec3(.02,.46,.54)*(stripe*(.51+grain)+apron*.28*gloss);
+        #include <opaque_fragment>
+      `,
+        )
+    }
+  }
   const lamps = surface(2048, 2048)
   lamps.translate(1024, 1024)
   lamps.scale(2048 / 1200, -2048 / 1200)
@@ -127,8 +189,9 @@ export async function nightlife(
   }
   const light = texture(lamps)
   const detail = detailMaterial(stone, light)
-  const { plane: street, clock } = makeStreet(plate.geometry, road, normal, stone, light)
-  street.position.y = 0.012
+  const { plane: street, clock, occlusion } = makeStreet(plate.geometry, road, normal, stone, light)
+  // Clear the 2 cm approach paving while keeping the original bridge decks and route paint.
+  street.position.y = 0.031
   street.renderOrder = -10
   street.frustumCulled = false
   scene.add(street)
@@ -141,7 +204,7 @@ export async function nightlife(
     const geometry = zone.geometry
       .clone()
       .scale(zone.scale.x, zone.scale.y, 1)
-      .translate(zone.position.x, -zone.position.z, zone.position.y - 0.012)
+      .translate(zone.position.x, -zone.position.z, zone.position.y - street.position.y)
     const apron = new T.Mesh(geometry, street.material)
     apron.rotation.x = -half
     apron.position.y = 0.012
@@ -154,7 +217,6 @@ export async function nightlife(
   // world-space projection between samples and refresh early on a quick turn.
   // The detailed underground scene and a second reflecting pool never need
   // to be drawn in the asphalt. The main camera still sees all of them.
-  const reflectionLayer = 2
   let lastMirror = -Infinity,
     full = false
   const lastView = new T.Quaternion(),
@@ -166,9 +228,10 @@ export async function nightlife(
     if (!full) {
       // The old texture is mapped in world coordinates, including during a turn.
       if (
-        clock.value - lastMirror < 0.075 &&
-        lastEye.distanceToSquared(eye.position) < 0.55 &&
-        Math.abs(lastView.dot(eye.quaternion)) > 0.996
+        clock.value - lastMirror < 0.041 ||
+        (clock.value - lastMirror < 0.09 &&
+          lastEye.distanceToSquared(eye.position) < 0.55 &&
+          Math.abs(lastView.dot(eye.quaternion)) > 0.996)
       )
         return
       lastMirror = clock.value
@@ -177,9 +240,14 @@ export async function nightlife(
     }
     mirror.layers.set(full ? 0 : reflectionLayer)
     aprons.visible = false
+    // The primary render has just updated all world transforms. Reuse them for
+    // the nested mirror pass, including animated doors, pilots and passengers.
+    const automatic = scene.matrixWorldAutoUpdate
+    scene.matrixWorldAutoUpdate = false
     try {
       reflect(...args)
     } finally {
+      scene.matrixWorldAutoUpdate = automatic
       aprons.visible = true
     }
   }
@@ -286,28 +354,9 @@ export async function nightlife(
     }
     return texture(c)
   }
-  const lampHalo = surface(128, 128)
-  const grad = lampHalo.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, '#ffffffff')
-  grad.addColorStop(0.08, '#ffffff83')
-  grad.addColorStop(0.3, '#ffffff28')
-  grad.addColorStop(1, '#ffffff00')
-  lampHalo.fillStyle = grad
-  lampHalo.fillRect(0, 0, 128, 128)
-  const haloTexture = texture(lampHalo)
-  function halo(x: number, y: number, z: number, color: number, size: number) {
-    const m = new T.SpriteMaterial({
-      map: haloTexture,
-      color,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      opacity: 0.46,
-    })
-    const s = new T.Sprite(m)
-    s.position.set(x, y, z)
-    s.scale.setScalar(size)
-    scene.add(s)
+  const lampsInAir: Lamp[] = []
+  function halo(...lamp: Lamp) {
+    lampsInAir.push(lamp)
   }
 
   // All original buildings remain. Infill only on vacant land outside district
@@ -656,6 +705,7 @@ export async function nightlife(
   scene.add(mist)
   b.finish(scene, detail)
   light.needsUpdate = true
+  const shafts = lampMist(scene, lampsInAir, clock)
   const rainGeo = new T.BufferGeometry()
   const coords: number[] = []
   for (let i = 0; i < 6600; i++) {
@@ -691,15 +741,20 @@ export async function nightlife(
     if (['storage', 'buffer.water', 'roads', 'world.ground', 'world.handles', 'access'].includes(root.name))
       continue
     root.traverse((o) => {
-      if (!(o instanceof T.Line || o instanceof T.Points)) o.layers.enable(reflectionLayer)
+      if (o.layers.isEnabled(0) && !(o instanceof T.Line || o instanceof T.Points))
+        o.layers.enable(reflectionLayer)
     })
   }
   const original = boards.map((q) => q.material.color.clone())
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
-  return (t: number, level: string, holder: number) => {
+  // Let the reflected surfaces carry colour, without mirroring the haze itself.
+  shafts.layers.disable(reflectionLayer)
+  mist.layers.disable(reflectionLayer)
+  rain.layers.disable(reflectionLayer)
+  function night(t: number, level: string, holder: number) {
     full = level === 'ultra'
     rainMat.uniforms.time.value = clock.value = t
-    rail.position.x = Math.sin(t * 0.187) * 88
+    rail.position.x = carriageX(t)
     boards.forEach((q, i) =>
       q.material.color.copy(original[i]).multiplyScalar(i === holder ? 2.5 + Math.sin(t * 6) : 1),
     )
@@ -707,4 +762,5 @@ export async function nightlife(
     mist.visible = !reduceMotion.matches && level !== 'low'
     rain.visible = !reduceMotion.matches
   }
+  return { night, occlusion, light }
 }

@@ -138,6 +138,7 @@ const pavement = {
     rough: { value: null },
     paving: { value: null },
     lightMap2D: { value: null },
+    occlusion: { value: null },
     time: { value: 0 },
     fallback: { value: false },
   },
@@ -151,7 +152,7 @@ const pavement = {
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse,road,rough,paving,lightMap2D;
+    uniform sampler2D tDiffuse,road,rough,paving,lightMap2D,occlusion;
     uniform float time;
     uniform bool fallback;
     varying vec4 reflection;
@@ -176,7 +177,9 @@ const pavement = {
       vec2 low=texture2D(rough,uv*.24).rg-.5;
       vec2 tile=abs(fract(p*vec2(.78,.53)+.18)-.5);
       float grout=line(max(tile.x,tile.y)-.5,.007);
-      float wet=smoothstep(.10,.27,patches+stone.r*.20);
+      // Broken puddles in the aggregate. Painted markings and grout hold less water.
+      float wet=smoothstep(.14,.34,patches+stone.r*.15+.025*low.x);
+      if(sidewalk)wet*=1.-.58*grout;
       vec2 rippleGrid=p*1.32;
       float rnd=hash(floor(rippleGrid));
       vec2 delta=fract(rippleGrid)-.3-rnd*.4;
@@ -211,9 +214,22 @@ const pavement = {
         base*=1.-.6*line(a-5.76,.065);
       }
       float fresnel=pow(1.-abs(view.y)/d,3.);
-      float amount=(.075+.43*fresnel)*(.39+.65*wet)*(sidewalk?.84:1.);
-      vec3 result=base*(vec3(.12,.23,.34)+light*2.1)+reflected*amount;
-      result+=light*.024*(1.+n.x);
+      float amount=(.08+.47*fresnel)*(.34+.72*wet)*(sidewalk?.79:1.);
+      vec2 floorUV=p/640.+.5;
+      float shade=1.;
+      if(max(abs(p.x),abs(p.y))<319.){
+        float tight=textureLod(occlusion,floorUV,1.).r;
+        float broad=textureLod(occlusion,floorUV,3.8).r;
+        shade=mix(.31,1.,tight)*mix(.46,1.,broad);
+      }
+      vec3 result=base*(vec3(.12,.23,.34)+light*1.85)*shade+reflected*amount*mix(.66,1.,shade);
+      result+=light*shade*(.021+.045*wet)*max(0.,1.+n.x);
+      // Passing carriage windows leave moving streaks on the wet road under the viaduct.
+      vec2 train=p-vec2(sin(time*.187)*88.,-159.);
+      float track=abs(abs(train.y)-3.);
+      float gleam=1.-smoothstep(.28,.48,abs(fract(train.x)-.5));
+      result+=vec3(.17,.089,.026)*shade*(.34+.66*gleam)*wet*
+        exp(-track*track*.51)*(1.-smoothstep(27.,32.,abs(train.x)));
       float fog=1.-exp(-.000009*d*d);
       gl_FragColor=vec4(mix(result,vec3(.018,.056,.117),fog),1.);
       #include <tonemapping_fragment>
@@ -239,5 +255,5 @@ export function makeStreet(
   u.rough.value = rough
   u.paving.value = paving
   u.lightMap2D.value = light
-  return { plane, clock: u.time }
+  return { plane, clock: u.time, occlusion: u.occlusion }
 }

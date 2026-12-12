@@ -1289,3 +1289,107 @@ body:not([data-mode='menu'], [data-mode='play']) #fps {
     min-height: 40px;
   }
 }
+
+/* The field rehearsal stays actionable while following a route on foot. */
+#fieldRun {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(4vh + 152px);
+  left: 2.5vw;
+  width: min(359px, 94vw);
+  padding: 13px 14px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 6px;
+  text-align: left;
+  background: linear-gradient(108deg, #06101bf7, #051829eb);
+  border: 1px solid #aadaff50;
+  border-left: 3px solid var(--aqua);
+  font-size: 17px;
+  color: white;
+  z-index: 1;
+}
+#fieldRun:disabled {
+  cursor: default;
+}
+#fieldRun b {
+  padding: 5px 7px;
+  background: var(--aqua);
+  color: var(--ink);
+  font: bold 12px var(--mono);
+}
+#fieldRun span {
+  font:
+    500 14px/1.25 Barlow,
+    sans-serif;
+  color: #c4e5f5;
+  grid-column: 1 / -1;
+}
+#fieldRun i {
+  height: 8px;
+  position: relative;
+  background: #284359;
+  grid-column: 1 / -1;
+}
+#fieldRun i:before,
+#fieldRun em {
+  content: '';
+  position: absolute;
+  background: #f38445;
+  width: var(--width);
+  left: var(--spike);
+  inset-block: 0;
+}
+#fieldRun em {
+  inset-block: -4px;
+  background: white;
+  width: 3px;
+  box-shadow: 0 0 7px white;
+}
+#fieldRun:is([data-status='surge'], [data-status='lost']) {
+  border-color: #ff9554;
+}
+#fieldRun:is([data-status='surge'], [data-status='lost']) b {
+  background: #ff9554;
+}
+#fieldRun:is([data-status='won'], [data-status='reserve']) b {
+  background: #8dfedb;
+}
+#fieldRun[data-status='reserve'] i:before {
+  background: #41cbb6;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  #fieldRun {
+    top: 130px;
+    left: 12px;
+    width: min(342px, calc(100vw - 24px));
+    font-size: 15px;
+    padding: 9px 12px;
+  }
+  #fieldRun span {
+    font-size: 13px;
+  }
+  #hud:has(#fieldRun:not([hidden])) #boost {
+    top: 34%;
+  }
+}
+@media (max-height: 590px) and (min-width: 600px) {
+  #fieldRun {
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 300px;
+    font-size: 14px;
+    padding: 9px;
+  }
+  #fieldRun span {
+    font-size: 12px;
+  }
+  #hud:has(#fieldRun:not([hidden])) #clock {
+    visibility: hidden;
+  }
+  #hud:has(#fieldRun:not([hidden])) #boost {
+    top: 30%;
+  }
+}

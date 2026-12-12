@@ -36,9 +36,7 @@ test('each hovering pod represents a blocked backend in the lock scenario', () =
       pods.update(1 / 15, sim.state)
       const active = pods.locations.slice(0, pods.count)
       const waiting = active.filter((q) => q.label === 'Lock wait').map((q) => q.pid)
-      const expected = sim.state.backends
-        .filter((b) => b.state === 'blocked')
-        .map((b) => backendPid(b.slot))
+      const expected = sim.state.backends.filter((b) => b.state === 'blocked').map((b) => backendPid(b.slot))
       assert.deepEqual(waiting, expected)
       sawWait ||= waiting.length > 0
       sawSQL ||= active.some((p) => p.label === 'SQL request')
@@ -46,6 +44,32 @@ test('each hovering pod represents a blocked backend in the lock scenario', () =
     assert.ok(sawWait && sawSQL)
     pods.clear()
     assert.equal(pods.count, 0)
+  } finally {
+    delete globalThis.matchMedia
+  }
+})
+
+test('distant and nearby pods carry the same request and PID', () => {
+  globalThis.matchMedia = () => ({ matches: false })
+  try {
+    const scene = new Scene()
+    const eye = scene.position.clone().set(650, 5, 650)
+    const pods = createTraffic(scene, eye)
+    const sim = createSim(createBus())
+    assert.ok(pods.receive({ route: rid.query(2), source: 'model' }))
+    pods.update(0.08, sim.state)
+    assert.equal(pods.count, 1)
+    const q = pods.locations[0]
+    assert.equal(q.pid, backendPid(2))
+    assert.equal(q.label, 'SQL request')
+    const pose = q.pos.clone()
+    const batchCount = () => scene.children.filter((m) => m.visible && m.count === 1).length
+    assert.equal(batchCount(), 2)
+    eye.copy(pose)
+    pods.update(0, sim.state)
+    assert.deepEqual(q.pos, pose)
+    assert.equal(q.pid, backendPid(2))
+    assert.equal(batchCount(), 3)
   } finally {
     delete globalThis.matchMedia
   }

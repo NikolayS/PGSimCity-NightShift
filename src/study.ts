@@ -1,3 +1,4 @@
+import { Surge } from './surge'
 // The query and catalog fixtures are checked in tools/rehearse.sh. Rates,
 // latencies and incident windows are synthetic inputs, never server guarantees.
 export const chapters = [
@@ -68,7 +69,10 @@ export class Study {
   sync = false
   probes = 0
   cache = ''
-  constructor(readonly seed: number) {}
+  readonly surge: Surge
+  constructor(readonly seed: number) {
+    this.surge = new Surge(seed, this.lag, this.tail)
+  }
   get offset() {
     return this.seed % 3
   }
@@ -211,6 +215,12 @@ export class Study {
         }
         break
       case 1:
+        if (!this.step && op === 'acceptRun' && this.surge.state === 'won') {
+          // The reserve has expired. Use normal throughput for the fence estimate.
+          this.rate = this.surge.apply
+          this.step = 1
+          return ok()
+        }
         if (!this.step && op === 'rate' && [160, 240, 360].includes(n)) {
           this.rate = n
           return ok()

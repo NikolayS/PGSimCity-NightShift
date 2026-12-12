@@ -17,11 +17,18 @@ Night Shift builds on [PGSimCity v0.59.2](https://github.com/NikolayS/PGSimCity/
 
 [The earlier street-grid edition](https://nikolays.github.io/PGSimCity-NightShift/street/) remains playable separately. Its [source](https://github.com/NikolayS/PGSimCity-NightShift/tree/ab1d9e9) and save slot are independent.
 
+## Catch the rush on the way to Standby B
+
+After upgrading the subscriber in **The crossing**, press **B** or tap **Live catch-up**. Hold **R** to follow the route while you watch the orange window. Press **B** once per wave as incoming changes start to outpace apply. A burst reserves I/O for 80 simulated seconds. Using it too early leaves the end of the wave exposed. Wait too long and the backlog grows more than 9 GiB above its lowest point.
+
+The rehearsal compresses ten minutes into 24 seconds. In this exercise the subscriber can apply 360 MiB/s, or 720 MiB/s with external I/O capacity reserved. Incoming changes vary from 90 to 660 MiB/s. These are scenario assumptions. Successful runs carry their measured tail to the queue and cutover checks. A missed wave costs no points. Retry on the street or run the steady workload at the terminal. Pausing or talking to the crew freezes the rehearsal.
+
 ## Your shift
 
 * Move with **WASD**. Hold **Shift** to run. Look with the mouse, drag, or use the left and right arrow keys. The camera uses PGSimCity’s 1.7 m eye height. Running and stepping up are faster here.
 * Follow the gold arrows. **Tab** or a tap on the minimap toggles the island view. Hold **R** for guided running. Press **Space** to jump or catch a speed boost as a blue ring turns green. A boost lasts three seconds.
-* Press **T** near the crew or tap their name. Ask about the evidence, the city or dispatch. End the conversation with **T** or Escape. Each of the eight characters has a pre-rendered synthetic voice. Every line has subtitles. Use **Replay** to hear the line again, or press **V** during a conversation for text only. The game saves this preference separately from the city audio. Red mechanical mites mark a faulty terminal.
+* Mara calls over the radio once at each new objective. **V** switches spoken dialogue on or off while running or talking. **P** shows the full dispatch.
+* Press **T** near the crew or tap their name. Ask about the evidence, the city or dispatch. End the conversation with **T** or Escape. Each of the eight characters has a pre-rendered synthetic voice. Every line has subtitles. Use **Replay** to hear the line again, or press **V** for text only. The game saves this preference separately from the city audio. Red mechanical mites mark a faulty terminal.
 * At either gold ladder on the front of the BACKEND ROW sign, press **C** or tap Climb. Walk to the cyan relay in the middle of the catwalk to cover one 25-point penalty. Move to either end and press **C** to descend, or hold **R** to return to the route.
 * Press **E** within three metres of a console. Click the controls or use Tab and Enter. In Original Shift, use **1**, **2** or **3** to choose an action. Sample again when prompted. In the Query Lab, click a budget to measure the effect before applying it.
 * **Q** or the Traffic button labels visible pods with their backend PIDs. Blue pods carry SQL requests. Green pods bring back results. Red pods hover at blocked backends. The simulation supplies query, result and buffer events. The game samples busy routes and uses illustrative flight times.
@@ -81,7 +88,7 @@ To test the preloader, serve the built `dist` directory with `npx vite preview` 
 
 To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
 
-Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
+Use `?pg19&surge` to exercise the optional rehearsal, including a failed run, a retry, a pause and the handoff to the queue. Run the advanced sequence again with `?rush` and `?recovery`. The archived street prototype retains its original bundle. Its entry page loads `tools/street-audio.js` to activate the existing sound control on the first gesture.
 
 ### Crew voices
 

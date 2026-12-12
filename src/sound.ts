@@ -1,3 +1,4 @@
+import { carriageX } from './rail'
 let ctx: AudioContext, bus: GainNode, noise: AudioBuffer
 export let audible = true
 export function wakeAudio() {
@@ -200,4 +201,58 @@ export function trailerAudio(playing: boolean) {
   trailer = playing
   if (playing) stopVoice()
   else mix()
+}
+
+// The nearest carriage passes over the listener. Wheel noise is filtered
+// from the existing rain buffer and follows the train through the stereo field.
+let rail: { gain: GainNode; pan: StereoPannerNode; wheels: BiquadFilterNode } | undefined
+let lastRail = -Infinity
+export function railSound(t?: number, eye?: { x: number; z: number; y: number }, yaw = 0) {
+  if (!ctx) return
+  const at = ctx.currentTime
+  if (t === undefined || !eye || !audible || trailer) {
+    if (rail) rail.gain.gain.setTargetAtTime(0, at, 0.08)
+    lastRail = -Infinity
+    return
+  }
+  if (t - lastRail < 0.05 && t >= lastRail) return
+  lastRail = t
+  const x = carriageX(t) - eye.x
+  const dx = Math.sign(x) * Math.max(0, Math.abs(x) - 29)
+  const dz = -159 - eye.z
+  const distance = Math.hypot(dx, dz, 10.4 - eye.y)
+  if (distance > 78) {
+    if (rail && rail.gain.gain.value > 0.0001) rail.gain.gain.setTargetAtTime(0, at, 0.2)
+    return
+  }
+  if (!rail) {
+    const src = ctx.createBufferSource(),
+      pan = ctx.createStereoPanner(),
+      gain = ctx.createGain()
+    gain.gain.value = 0
+    src.buffer = noise
+    src.loop = true
+    src.playbackRate.value = 0.68
+    const wheels = ctx.createBiquadFilter(),
+      axle = ctx.createBiquadFilter()
+    wheels.type = axle.type = 'bandpass'
+    wheels.Q.value = 1.15
+    axle.frequency.value = 96
+    axle.Q.value = 0.66
+    src.connect(wheels).connect(gain)
+    src.connect(axle).connect(gain)
+    gain.connect(pan).connect(bus)
+    src.start()
+    rail = { gain, pan, wheels }
+  }
+  const speed = Math.abs(Math.cos(t * 0.187))
+  const joint = Math.pow(Math.max(0, Math.cos(x * 1.022)), 6)
+  const nearby = Math.max(0, 1 - distance / 78)
+  rail.gain.gain.setTargetAtTime(nearby * nearby * speed * (0.63 + 0.43 * joint), at, 0.04)
+  rail.wheels.frequency.setTargetAtTime(220 + speed * 315 + joint * 107, at, 0.05)
+  rail.pan.pan.setTargetAtTime(
+    (0.84 * (dx * Math.cos(yaw) - dz * Math.sin(yaw))) / Math.max(distance, 1),
+    at,
+    0.075,
+  )
 }

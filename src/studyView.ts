@@ -67,6 +67,14 @@ export function studyView(s: Study, job: number, phase: number) {
         key('upgrade', 'Stop green only · run checked upgrade →')
       )
     case 1:
+      if (!s.step && s.surge.state === 'won')
+        return (
+          panel(
+            'Standby B • Field rehearsal passed',
+            'Three surges · 600 simulated seconds',
+            s.surge.summary + ' Normal apply capacity is back at 360 MiB/s.',
+          ) + key('acceptRun', 'Use measured tail · size the gateway queue →')
+        )
       if (!s.step)
         return (
           panel(
@@ -74,6 +82,13 @@ export function studyView(s: Study, job: number, phase: number) {
             'Lag ' + s.lag + ' GiB · +180 MiB/s',
             'Apply to a ' + s.tail + ' MiB tail within 600 s. Slot retention checked.' + scope(96, s.lag),
           ) +
+          (s.surge.state === 'lost'
+            ? prompt(s.surge.summary + ' Retry outside or run the steady workload here.')
+            : s.surge.state === 'running'
+              ? prompt(
+                  'Field rehearsal paused. Return to the street to finish or use the steady workload below.',
+                )
+              : '') +
           prompt('Allocate measured apply capacity. Changes keep coming while the subscriber catches up.') +
           rates('rate', [160, 240, 360], 'MiB/s', s.rate) +
           (s.rate

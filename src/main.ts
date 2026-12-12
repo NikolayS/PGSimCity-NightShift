@@ -6,6 +6,7 @@ import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-700.css'
 import './style.css'
 import { Vector3, MathUtils } from 'three'
+import { fieldDisplay } from './surgeView'
 import { chapters } from './study'
 import { Climb } from './climb'
 import { graphics } from './performance'
@@ -20,6 +21,7 @@ import {
   audible,
   switchAudio,
   wakeAudio,
+  railSound,
   voice,
   stopVoice,
   trailerAudio,
@@ -94,6 +96,21 @@ const mobile = matchMedia('(pointer:coarse)').matches
 
 let speaker = -1
 let relay = 0
+let broadcast = ''
+const fieldButton = el('fieldRun') as HTMLButtonElement
+const field = fieldDisplay(fieldButton)
+function rehearsal() {
+  return shift instanceof Recovery && shift.pg19 && !shift.index && shift.phase === 1 && !shift.study.step
+    ? shift.study.surge
+    : undefined
+}
+function reserve() {
+  if (mode !== 'play' || !rehearsal()?.press()) return
+  brief = 0
+  stopVoice()
+  chime([392, 587])
+}
+fieldButton.onclick = reserve
 function saveAttempt(misses: number) {
   if (relay === 1 && shift.misses > misses) {
     shift.misses = misses
@@ -247,12 +264,25 @@ function setMode(next: string) {
   el('overlay').hidden = ['play', 'loading', 'menu', 'film'].includes(mode)
   el('hud').hidden = mode !== 'play'
   if (mode !== 'play') {
+    if (mode !== 'menu' && mode !== 'dialogue') railSound()
+    if (old === 'play') stopVoice()
     city?.path.clear()
     if (document.pointerLockElement) document.exitPointerLock()
   }
   if (mode === 'play') {
-    if (old !== 'pause' && old !== 'help' && old !== 'dialogue') brief = 7.5
+    const clip = linesFor(0, campaign, shift.index, shift.phase, false)[3]
+    const announce = clip !== broadcast
+    if (announce) {
+      broadcast = clip
+      brief = 8
+      if (!film) void voice(clip, true)
+    }
     const c = shift.current
+    if (advanced)
+      city.stations[shift.targetId].assign(
+        c.name + ' / ' + shift.alarm,
+        zero(shift.index + 1) + (shift.phase ? 'B' : 'A'),
+      )
     el('mission').textContent = c.name
     el('number').textContent =
       (pg19 ? 'PG19 ' : rush ? 'Rush Hour ' : advanced ? 'Recovery ' : 'Incident ') +
@@ -260,11 +290,12 @@ function setMode(next: string) {
       ' / ' +
       zero(total)
     el('go').textContent = 'Reach ' + shift.target.area
-    el('brief').innerHTML =
-      '<small>Dispatch &nbsp; // &nbsp; ' +
-      (advanced ? shift.alarm : shift.targetId >= 5 ? 'Trace found' : shift.alarm) +
-      '</small>' +
-      shift.dispatch
+    if (announce)
+      el('brief').innerHTML =
+        '<small>Mara &nbsp; // &nbsp; Dispatch &nbsp; · &nbsp; ' +
+        (advanced ? shift.alarm : shift.targetId >= 5 ? 'Trace found' : shift.alarm) +
+        '</small>' +
+        script[clip].text
     if (!mobile && !film && !document.pointerLockElement) {
       try {
         world.requestPointerLock?.()?.catch(() => {})
@@ -343,6 +374,7 @@ function help() {
     ${pg19 ? '<p>Start on PostgreSQL 18 with a spare physical standby. Convert it, upgrade the subscriber, then learn what changes on 19 across five missions. Workloads, budgets and clocks are simulated.</p>' : advanced ? '<p>Work through three independent incidents. Inspect each instrument and take the evidence to the next console. Each route saves separately.</p>' : ''}
     <p>Follow the gold route. Tap the map or press Tab for an overview. Hold R to follow the route on foot. Press Space or tap ↑ as a blue gate turns green for a speed boost. Use each console within three metres.</p>
     <dl><dt>W A S D / ↑ ↓</dt><dd>Move</dd><dt>Mouse / ← →</dt><dd>Look around</dd><dt>Shift / Space</dt><dd>Run / Jump</dd><dt>T</dt><dd>Talk to crew · V toggles spoken lines</dd><dt>C</dt><dd>Climb or descend at either gold ladder on the Backend Row sign. R returns to street level.</dd><dt>E</dt><dd>Use terminal · click or Tab and Enter</dd><dt>G / FPS</dt><dd>Auto, Fast or Ultra graphics</dd><dt>P / M / F</dt><dd>Pause / Sound / Fullscreen</dd></dl>
+    ${pg19 ? '<p>After upgrading the subscriber, press B or tap Live catch-up to try three surges en route to Standby B. Hit B as the line enters each orange zone. You have one 80-second I/O reserve per wave, at 25× speed. Keep backlog growth within 9 GiB of its lowest point. You can always run a steady test at the console.</p>' : ''}
     <p>Press Q or tap Traffic to label nearby flights. Blue pods carry sampled SQL requests, green pods bring results back and red pods hover at blocked backends. The flight time is illustrative.</p>
     <p>Click the street to lock your mouse, or drag to look. On touchscreens, use the left stick to move and swipe on the right to look.</p>
     <p>Diagnose each incident, then restore service. Each recovery is worth 200 points. A rejected action costs 25. Progress saves after each recovery.</p>
@@ -352,6 +384,7 @@ function help() {
 }
 function fresh() {
   met.clear()
+  broadcast = ''
   lastNearby = -1
   climb.reset()
   relay = 0
@@ -806,6 +839,13 @@ addEventListener('keydown', (e) => {
     e.preventDefault()
   if (e.repeat) return
   keys.add(e.code)
+  if (mode === 'play' && e.code === 'KeyB') reserve()
+  if (mode === 'play' && e.code === 'KeyV') {
+    toggleSpeech()
+    brief = 2.5
+    el('brief').textContent = spoken ? 'Crew voices on' : 'Text only · Press V to hear voices'
+    return
+  }
   if (e.code === 'KeyV' && mode === 'dialogue') {
     el('spoken').click()
     return
@@ -842,6 +882,7 @@ addEventListener('keyup', (e) => keys.delete(e.code))
 // Pointer capture is optional. Browser UI, notifications and Esc can all take it away.
 addEventListener('blur', resetInput)
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) railSound()
   display?.reset()
   resetInput()
   previous = performance.now()
@@ -915,6 +956,7 @@ el('guide').onlostpointercapture = () => (steering = false)
 function simulate(dt: number) {
   const p = player
   shift.seconds += dt
+  rehearsal()?.advance(dt)
   brief -= dt
   p.yaw += (down('ArrowLeft') - down('ArrowRight')) * dt * 2.1
   const dx = down('KeyD') - down('KeyA') + mx,
@@ -992,7 +1034,9 @@ function hud() {
     ;(b as HTMLButtonElement).disabled = how === 3
   }
   const beacon = el('beacon')
-  el('brief').hidden = brief <= 0 || close
+  const run = rehearsal()
+  field.update(run, wide || (brief > 0 && (mobile || innerWidth <= 760) && run?.state === 'idle'))
+  el('brief').hidden = brief <= 0 || close || wide
   el('use').hidden = !close
   beacon.hidden = close
   const clock = timer() + '   •   ' + shift.score + ' PT' + (relay === 1 ? '   •   RELAY' : '')
@@ -1136,6 +1180,7 @@ function draw() {
     else cameraPose(1.5 + sway * 1.25, 1.72, -176, Math.PI + 0.314 + sway * 0.024, 0.135, 63)
   }
   city.render(now, shift.count, shift.targetId, mode === 'menu' || mode === 'loading', advanced)
+  if (!film && mode !== 'loading') railSound(now, city.camera.position, city.camera.rotation.y)
   if (mode === 'play') flightLabels()
 }
 let previous = 0
@@ -1152,8 +1197,10 @@ function frame(t: number) {
         dt -= tick
       }
     }
-    draw()
+    // A size change clears WebGL's default framebuffer. Choose the next size
+    // before drawing so Auto never presents the newly cleared surface.
     display?.frame(t)
+    draw()
   }
   requestAnimationFrame(frame)
 }
@@ -1202,6 +1249,11 @@ export async function init(loader: Loader) {
   }
   await loader.stage('render', 'Rendering Backend Row')
   load()
+  if (advanced)
+    city.stations[shift.targetId].assign(
+      shift.current.name + ' / ' + shift.alarm,
+      zero(shift.index + 1) + 'A',
+    )
   const start = el('start') as HTMLButtonElement
   now = 1.25
   draw()

@@ -33,6 +33,7 @@ export async function runSequence({ send, logs, output, url }) {
     throw Error('Not ready ' + logs.slice(-3))
   }
   const rush = url.includes('rush')
+  const field = url.includes('surge')
   const study = !rush && !url.includes('recovery')
   await send('Page.navigate', { url: url + (url.includes('?') ? '&' : '?') + 'test=lab' })
   await ready()
@@ -40,6 +41,41 @@ export async function runSequence({ send, logs, output, url }) {
   await ev('start.click();tick(16)')
   for (let stop = 0; stop < (study ? 10 : 6); stop++) {
     await ev("tick(16);fire('KeyR')")
+    if (study && !stop) await snap('opening')
+    if (field && stop === 1) {
+      assert.equal(await ev('fieldRun.hidden'), false)
+      await ev("press('KeyB');tick(16)")
+      await snap('field')
+      await ev('for(let i=0;i<64;i++)tick(120)')
+      assert.equal(await ev('fieldRun.dataset.status'), 'lost')
+      await ev('fieldRun.click();tick(50)')
+      let attempts = 0
+      for (let i = 0; i < 30; i++) {
+        const state = await ev(`(()=>{
+          for(let n=0;n<12;n++){
+            tick(100)
+            if(['surge','lost','won'].includes(fieldRun.dataset.status))break
+          }
+          return fieldRun.dataset.status
+        })()`)
+        if (state === 'surge') {
+          if (!attempts) {
+            await snap('spike')
+            const status = await ev('fieldRun.innerText')
+            await ev("press('KeyP');for(let n=0;n<10;n++)tick(110);press('KeyP');tick(0)")
+            assert.equal(await ev('fieldRun.innerText'), status)
+            await ev("fire('KeyR')")
+          }
+          await ev("press('KeyB');tick(16)")
+          attempts++
+        }
+        if (state === 'won') break
+        assert.notEqual(state, 'lost')
+      }
+      assert.equal(attempts, 3)
+      assert.equal(await ev('fieldRun.dataset.status'), 'won')
+      await snap('won')
+    }
     let done = false
     for (let j = 0; j < 35 && !done; j++)
       done = await ev(`(()=>{for(let k=0;k<22&&document.querySelector('#use').hidden;k++){
@@ -68,6 +104,8 @@ export async function runSequence({ send, logs, output, url }) {
         "hit('select',2);hit('toggle',0);hit('toggle',1);hit('build')",
         "hit('select',read('select').findIndex(b=>b.innerText.includes('fresh snapshot')));hit('timeout',150);hit('toggle',1);hit('rehearse')",
       ]
+      if (field && stop === 1)
+        steps[stop] = "hit('acceptRun');hit('queue',15000);hit('fence');hit('sync');hit('route')"
       await ev(steps[stop])
     } else if (rush) {
       const moves = [

@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { surface, texture } from './materials'
 import { siteCase, sites } from './shift'
 
-function display(site: number) {
+function display(site: number, incident: string, number: string) {
   const c = surface(1024, 1024),
     n = siteCase[site]
   c.fillStyle = '#080f1a'
@@ -16,14 +16,19 @@ function display(site: number) {
   c.fillText('PGSIMCITY   /   FIELD ACCESS', 48, 76)
   c.font = '800 508px "Barlow Condensed"'
   c.fillStyle = '#ffb344'
-  c.fillText('0' + (n + 1) + (site > 4 ? 'B' : ''), 32, 568, 618)
+  c.fillText(number || '0' + (n + 1) + (site > 4 ? 'B' : ''), 32, 568, 618)
   c.font = '800 103px "Barlow Condensed"'
   c.fillStyle = '#e2eefa'
   c.fillText(sites[site].area.toUpperCase(), 48, 720, 920)
   c.fillStyle = '#6fcbe8'
   c.fillRect(48, 773, 925, 3)
   c.font = '500 49px "IBM Plex Mono"'
-  c.fillText(['LOCK MONITOR', 'SNAPSHOT AGE', 'TEMP FILES', 'WAL ARCHIVE', 'REPLAY LAG'][n], 48, 865)
+  c.fillText(
+    incident || ['LOCK MONITOR', 'SNAPSHOT AGE', 'TEMP FILES', 'WAL ARCHIVE', 'REPLAY LAG'][n],
+    48,
+    865,
+    925,
+  )
   for (let i = 0; i < 4; i++) {
     c.fillStyle = '#1b3e51'
     c.fillRect(704, 190 + 112 * i, 256, 80)
@@ -108,7 +113,14 @@ export function terminalHousing(i: number) {
     }),
   )
   group.add(housing, new T.Mesh(mergeGeometries(bulbs), accent))
-  const mat = new T.MeshBasicMaterial({ map: display(i) })
+  const mat = new T.MeshBasicMaterial({ map: display(i, '', '') })
+  let last = ''
+  function assign(name: string, number: string) {
+    if (name + number === last) return
+    last = name + number
+    mat.map!.dispose()
+    mat.map = display(i, name.toUpperCase(), number)
+  }
   for (let side = 0; side < 4; side++) {
     const panel = new T.Mesh(new T.PlaneGeometry(1.19, 1.19), mat)
     panel.rotation.y = (side * Math.PI) / 2
@@ -116,5 +128,5 @@ export function terminalHousing(i: number) {
     if (side % 2) panel.scale.setScalar(0.49)
     group.add(panel)
   }
-  return { group, accent, housing }
+  return { group, accent, housing, assign }
 }

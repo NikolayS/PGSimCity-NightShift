@@ -1,0 +1,63 @@
+import type { Surge } from './surge'
+import { chime } from './sound'
+
+export function fieldDisplay(button: HTMLButtonElement) {
+  const readout = button.querySelector('strong')!
+  const action = button.querySelector('b')!
+  const note = button.querySelector('span')!
+  const track = button.querySelector('i')!
+  const marker = button.querySelector('em')!
+  let last = ''
+  let high = false
+  let outcome = ''
+
+  function update(run: Surge | undefined, hide: boolean) {
+    const hidden = hide || !run
+    if (hidden !== button.hidden) button.hidden = hidden
+    if (!run || hide) return
+    const { state, elapsed, spent, wave, left } = run
+    const key = [state, elapsed, spent].join('/')
+    if (key === last) return
+    last = key
+    const active = state === 'running'
+    const spike = active && run.high
+    if (spike && !high && !spent) chime([415, 554])
+    if (state !== outcome && state === 'won') chime([330, 495, 660, 831])
+    if (state !== outcome && state === 'lost') chime([233, 185])
+    outcome = state
+    high = spike
+    button.dataset.status = active ? (left ? 'reserve' : spike ? 'surge' : 'steady') : state
+    button.disabled = state === 'won' || (active && spent)
+    track.hidden = !active
+    if (active) {
+      track.style.setProperty('--spike', (run.onset / run.interval) * 100 + '%')
+      track.style.setProperty('--width', (run.duration / run.interval) * 100 + '%')
+      marker.style.left = (run.position / run.interval) * 100 + '%'
+      readout.textContent = 'Wave ' + (wave + 1) + '/3  ·  Lag ' + run.lagLabel
+      action.textContent = left
+        ? 'Reserve ' + (left / run.speed).toFixed(1) + 's'
+        : spent
+          ? 'Spent'
+          : spike
+            ? 'B · Burst now'
+            : 'B · Burst'
+      note.textContent =
+        'In ' +
+        run.incoming +
+        ' / apply ' +
+        run.apply +
+        ' MiB/s   ·   +' +
+        (run.growth / 1024).toFixed(1) +
+        ' of 9 GiB'
+    } else if (state === 'idle') {
+      readout.textContent = 'Live catch-up · Optional'
+      action.textContent = 'B · Start'
+      note.textContent = 'Time one I/O burst per wave. Keep lag growth within 9 GiB.'
+    } else {
+      readout.textContent = state === 'won' ? 'Tail ready · Standby B' : 'Reserve missed'
+      action.textContent = state === 'won' ? '✓ Verified' : 'B · Retry'
+      note.textContent = run.summary
+    }
+  }
+  return { update }
+}

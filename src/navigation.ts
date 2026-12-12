@@ -222,6 +222,7 @@ export function navigation(collision: CollisionWorld) {
     route,
     field,
     canvas: c,
+    blockers,
     obstructed,
     walkable: (x: number, z: number) => !!pass[index(x, z)],
   }

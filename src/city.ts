@@ -1,3 +1,4 @@
+import { contactMap } from './streetLight'
 import type { Loader } from './boot'
 import { crew } from './crew'
 import { CITY, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
@@ -94,9 +95,28 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   collision.stepHeight = 0.82
   const water = createBufferWater(scene, gfx.quality, { camera, buffers: sim.state.buffers })
   scene.add(water.group, createRoads(theme))
-  const flights = createTraffic(scene)
+  const flights = createTraffic(scene, camera.position)
   // Route each sampled event once, with upstream's renderer handling the rest.
   const flows = createFlows(scene, createBus(), gfx.quality, theme)
+  // The overview model uses metre-sized freight to read at altitude.
+  // Keep the route and colour, but scale non-drone cargo down at eye level.
+  const freight = scene.getObjectByName('flows:packets') as T.InstancedMesh<
+    T.BufferGeometry,
+    T.MeshBasicMaterial
+  >
+  // Our night material owns its shader. The upstream theme pass rewrites
+  // onBeforeCompile on every unowned mesh at the first render.
+  freight.material.userData.pgTheme = true
+  freight.material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      float eyeDist = distance(instanceMatrix[3].xyz, cameraPosition);
+      transformed *= smoothstep(1.25, 6., eyeDist) * mix(.26,.91,smoothstep(10.,85.,eyeDist));
+    `,
+    )
+  }
   bus.on('flow', (r) => {
     if (!flights.receive(r)) flows.emit(r)
   })
@@ -106,7 +126,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     return collision.groundAt(probe.set(x, 1, z), 1.5) ?? 0
   }
   const stations = sites.map((q, i) => {
-    const { group, accent, housing } = terminalHousing(i)
+    const { group, accent, housing, assign } = terminalHousing(i)
     group.position.set(q.x, floor(q.x, q.z), q.z)
     group.rotation.y = (q.face * Math.PI) / 2
     const marker = new T.Mesh(
@@ -118,7 +138,7 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
     scene.add(group)
     group.updateMatrixWorld(true)
     collision.addBox(new T.Box3().setFromObject(housing), 'metal')
-    return { group, marker, accent }
+    return { group, marker, accent, assign }
   })
   const lamp = new T.PointLight(0xffae49, 16, 8, 2)
   const fill = new T.PointLight(0x84caff, 9, 9, 1.6)
@@ -130,10 +150,11 @@ export async function buildCity(container: HTMLElement, film: boolean, loader: L
   relay.position.set(0, 9.68, -144.5)
   scene.add(relay)
   const bloom = streetBloom(gfx)
-  const night = await nightlife(scene, ground.group, collision, loader)
+  const { night, occlusion, light } = await nightlife(scene, ground.group, collision, loader)
   const nav = navigation(collision),
-    staff = crew(scene, nav, floor),
+    staff = crew(scene, nav, floor, light),
     path = signals(scene, collision)
+  occlusion.value = contactMap(nav.blockers)
   collision.setDynamicSolids(
     registry
       .all()

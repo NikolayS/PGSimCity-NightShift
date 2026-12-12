@@ -21,14 +21,7 @@ function airframe() {
   const body: T.BufferGeometry[] = [],
     lights: T.BufferGeometry[] = [],
     vanes: T.BufferGeometry[] = []
-  function add(
-    list: T.BufferGeometry[],
-    g: T.BufferGeometry,
-    x: number,
-    y: number,
-    z: number,
-    tint: number,
-  ) {
+  function add(list: T.BufferGeometry[], g: T.BufferGeometry, x: number, y: number, z: number, tint: number) {
     const geom = g.index ? g.toNonIndexed() : g
     const c = new T.Color(tint),
       cols = new Float32Array(geom.attributes.position.count * 3)
@@ -81,7 +74,7 @@ function airframe() {
 
 type Flight = { route: string; t: number; speed: number }
 const capacity = 96
-export function createTraffic(scene: T.Scene) {
+export function createTraffic(scene: T.Scene, eye?: T.Vector3) {
   const [frame, glass, fan] = airframe()
   const body = new T.InstancedMesh(
     frame,
@@ -105,8 +98,22 @@ export function createTraffic(scene: T.Scene) {
     }),
     capacity,
   )
+  // Preserve routes, silhouettes and signal colour at distance. Only nearby
+  // pilots need the duct rims, vanes and recessed panels.
+  const shell = new T.InstancedMesh(
+    new T.BoxGeometry(1.39, 0.85, 1.9),
+    new T.MeshStandardMaterial({ color: 0x596e7f, metalness: 0.4, roughness: 0.42 }),
+    capacity,
+  )
+  const runningLights: T.BufferGeometry[] = [new T.BoxGeometry(1.43, 0.16, 1.95)]
+  for (const x of [-1.16, 1.16])
+    for (const z of [-0.73, 0.73])
+      runningLights.push(new T.CylinderGeometry(0.41, 0.41, 0.1, 7, 1, true).translate(x, 0.125, z))
+  const dots = new T.InstancedMesh(mergeGeometries(runningLights), new T.MeshBasicMaterial(), capacity)
   const fleet = [body, lights, blades]
-  for (const m of fleet) {
+  const distant = [shell, dots]
+  const parts = [...fleet, ...distant]
+  for (const m of parts) {
     m.frustumCulled = false
     m.count = 0
     m.name = 'Night Shift / flight'
@@ -143,12 +150,20 @@ export function createTraffic(scene: T.Scene) {
     pid: 0,
     color: 0,
   }))
-  let count = 0
+  let count = 0,
+    close = 0,
+    far = 0
   function place(slot: number, label: string, tint: number, scale: number) {
     pose.scale.setScalar(scale)
     pose.updateMatrix()
-    for (const m of fleet) m.setMatrixAt(count, pose.matrix)
-    lights.setColorAt(count, color.setHex(tint).multiplyScalar(3.5))
+    const distance = eye ? eye.distanceToSquared(pose.position) : 0
+    if (distance > 46 * 46) {
+      for (const m of distant) m.setMatrixAt(far, pose.matrix)
+      dots.setColorAt(far++, color.setHex(tint).multiplyScalar(2.9))
+    } else {
+      for (const m of fleet) m.setMatrixAt(close, pose.matrix)
+      lights.setColorAt(close++, color.setHex(tint).multiplyScalar(3.5))
+    }
     const p = locations[count++]
     p.label = label
     p.pid = backendPid(slot)
@@ -156,7 +171,7 @@ export function createTraffic(scene: T.Scene) {
     p.pos.copy(pose.position)
   }
   function update(dt: number, s: SimState) {
-    count = 0
+    close = far = count = 0
     for (let i = flights.length - 1; i >= 0; i--) {
       const f = flights[i]
       f.t += dt * f.speed
@@ -185,11 +200,14 @@ export function createTraffic(scene: T.Scene) {
       pose.rotation.set(0, Math.PI + (reduced.matches ? 0 : 0.16 * Math.sin(s.t * 4 + slot)), 0)
       place(slot, 'Lock wait', 0xff3928, 0.78)
     }
-    for (const m of fleet) {
-      m.count = count
-      m.instanceMatrix.needsUpdate = true
+    for (const m of parts) {
+      m.count = m === shell || m === dots ? far : close
+      m.visible = m.count > 0
+      if (m.visible) {
+        m.instanceMatrix.needsUpdate = true
+        if (m.instanceColor) m.instanceColor.needsUpdate = true
+      }
     }
-    if (lights.instanceColor) lights.instanceColor.needsUpdate = true
   }
   return {
     receive,
