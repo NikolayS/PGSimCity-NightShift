@@ -10,6 +10,7 @@ function setup(c, voices) {
   const draw = city.gfx.render
   city.gfx.render = (dt) => draw(dt, 1 / 60)
   const lens = window.studio.lens()
+  const aerial = window.studio.aerial()
   const fire = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }))
   function walk(seconds) {
     while (seconds > 1e-5) {
@@ -82,7 +83,20 @@ function setup(c, voices) {
     #copy.side p{font-size:38px}
     #air{bottom:7.4vh}
     #task{top:10vh}
-    #talk,#transfer,#climb,#relay,#use,#fieldRun{display:none!important}
+    #talk,#transfer,#climb,#relay,#use,#fieldRun,#fieldAI,#panel .deskLink{display:none!important}
+    #copy.chart{left:8.4vw!important;bottom:42vh!important;text-shadow:0 6px 30px #010815}
+    #copy.chart div{font-size:8.1vw;letter-spacing:-.018em}
+    #copy.chart small{color:#98eeff;font-size:1.41vw;letter-spacing:.295em;margin-bottom:1.25vw}
+    #copy.chart small:before{content:'';display:inline-block;width:3.2vw;height:.18vw;margin:0 .92vw .44vw .44vw;background:var(--amber)}
+    #districts{position:fixed;inset:0;z-index:8;pointer-events:none}
+    #districts span{position:absolute;color:#e2f9ff;background:#03111cdd;border-top:.13vw solid #66dbf5;
+      font:600 1.41vw/1.1 Barlow;letter-spacing:.11em;padding:.42vw .7vw .48vw .83vw;white-space:nowrap;
+      transform:translate(-50%,calc(-100% - 3.6vh));box-shadow:0 .2vw 1vw #03112680}
+    #districts span:after{content:'';position:absolute;left:50%;top:100%;height:3.6vh;width:.08vw;background:#91edff}
+    #districts span:before{content:'';position:absolute;width:.43vw;height:.43vw;top:calc(100% + 3.35vh);left:calc(50% - .19vw);border-radius:50%;background:#b3faff;box-shadow:0 0 1vw .26vw #46dff8a3}
+    #districts span:last-child{color:#151a21;background:#ffbc52;border-color:#ffe49e;text-shadow:none}
+    #districts span:last-child:after,#districts span:last-child:before{background:#ffcb5c}
+    #districts span:last-child:before{box-shadow:0 0 1vw .26vw #ffba3daa}
   `
   document.head.append(style)
   document.body.insertAdjacentHTML(
@@ -93,12 +107,27 @@ function setup(c, voices) {
     shade = document.getElementById('scrim'),
     veil = document.getElementById('fade')
   const clamp = (x) => Math.min(1, Math.max(x, 0))
-  let last = -1
+  // The island prelude starts two seconds before the downbeat on the Home shot.
+  let last = -Infinity
+  const districts = document.createElement('div')
+  districts.id = 'districts'
+  document.body.append(districts)
+  const markers = [
+    ['WAL', 178, 12, 28, 3],
+    ['MAINTENANCE', -168, 13, 22, 6],
+    ['BUFFER POOL', -4, 13, -4, 10],
+    ['BACKEND ROW', -6, 10, -138, 16],
+  ].map(([label, x, y, z, at]) => {
+    const tag = document.createElement('span')
+    tag.textContent = label
+    districts.append(tag)
+    return { tag, x, y, z, at }
+  })
   const air = document.getElementById('air')
   const teo = city.staff.actors.findIndex((a) => a.id === 7 && !a.dx && !a.dz)
   if (teo < 0) throw Error('No signal runner')
   console.log('Teo', city.staff.actors[teo].body.position.toArray().join(','))
-  let crossing, late, cutover
+  let crossing, late, cutover, returnFlight
   function performanceAt(frame) {
     const clip = voices.find((v) => frame >= v.at && frame < v.end)
     air.hidden = !clip
@@ -132,7 +161,8 @@ function setup(c, voices) {
       if (document.body.dataset.mode !== 'film') setMode('film')
       cameraPose(x, y, z, yaw, pitch, fov, roll)
       const target = frame >= c.storage && frame < c.title ? 7 : frame >= c.teo && frame < c.alarm ? 4 : 0
-      city.render(time, shift.count, target)
+      if (frame < c.teo) city.render(time - c.island / 24, shift.count, 0, true)
+      else city.render(time, shift.count, target)
     }
     const look = (x, y, z, a, b, c, fov = 60, bank = 0) =>
       view(x, y, z, Math.atan2(x - a, z - c), Math.atan2(b - y, Math.hypot(x - a, z - c)), fov, bank)
@@ -152,6 +182,7 @@ function setup(c, voices) {
     const glow = (n) => (frame < c[n] ? 0 : Math.exp(-(frame - c[n]) * 0.36))
     const blast = Math.max(
       ...[
+        'home',
         'alarm',
         'run',
         'ladder',
@@ -189,21 +220,24 @@ function setup(c, voices) {
     const side = (frame >= c.convert && frame < c.sky) || (frame >= c.hard && frame < c.title)
     copy.className =
       frame >= c.title ? 'end' : side ? 'side' : frame >= c.radio && frame < c.convert ? 'right' : ''
-    if (frame < c.teo) {
-      const u = span('street', 'teo')
-      look(
-        1.35 - u * 2.7,
-        0.52 + u * 0.68,
-        -175 + u * 5,
-        -10 + u * 3,
-        5.1,
-        -145,
-        57 - 6 * u,
-        -0.022 + 0.02 * u,
-      )
-      lens('street', t, 17 + u * 5, 0.003, true)
-      title(0.12, 2.5, 'PGSIMCITY   /   00:00', '<em>BACKEND</em> ROW.')
-      fade = clamp(1 - t * 3.6)
+    if (go('teo')) aerial.release()
+    districts.hidden = frame < c.home || frame >= c.teo
+    if (frame < c.home) {
+      const u = span('island', 'home')
+      look(...aerial.plate(u))
+      lens('island-plan', t, 1100, 0.00009, true)
+      copy.className = 'chart'
+      title(c.island / 24 - 0.25, 0, 'NIGHT SHIFT', 'PG<em>SIMCITY</em>')
+    } else if (frame < c.teo) {
+      const u = span('home', 'teo')
+      look(...aerial.home(u))
+      lens('home', t, 498 - 149 * u, 0.00015, true)
+      for (const { tag, x, y, z, at } of markers) {
+        const [left, top] = aerial.project(x, y, z)
+        tag.style.left = left + '%'
+        tag.style.top = top + '%'
+        tag.style.opacity = clamp(Math.min(frame - at, c.teo - frame - 1) / 5)
+      }
     } else if (frame < c.alarm) {
       const u = span('teo', 'alarm')
       const a = city.staff.actors[teo]
@@ -325,13 +359,18 @@ function setup(c, voices) {
       )
     } else if (frame < c.storage) {
       const u = span('sky', 'storage')
+      if (go('sky')) returnFlight = window.studio.aerial()
+      returnFlight.flyby(t)
       look(181 - u * 38, 143 - u * 17, 217 - u * 19, 2, 8, -26, 50 + 3 * u, 0.066 - 0.096 * u)
       lens('island', t, 285, 0.0007, true)
       title(27, 30.5, 'GREEN   /   POSTGRESQL 19', '<em>0</em> ORDERS LOST.')
       fade = clamp((t - 30.16) * 3)
     } else if (frame < c.hard) {
       const u = span('storage', 'hard')
-      if (go('storage')) late = window.studio.study(4, 42, 'hard')
+      if (go('storage')) {
+        returnFlight.release()
+        late = window.studio.study(4, 42, 'hard')
+      }
       const x = 27.7 + u * 1.55,
         z = -44.8 + u * 2.2
       look(x, -50.68 + 0.55 * u, z, 31.3, -49.92, -38, 47 - 4 * u, -0.025 + 0.045 * u)
@@ -381,7 +420,7 @@ function setup(c, voices) {
     if (copy.innerHTML !== caption) copy.innerHTML = caption
 
     copy.style.opacity = opacity
-    shade.style.opacity = side ? 0 : opacity * (t >= 37.5 ? 1 : 0.76)
+    shade.style.opacity = frame < c.home ? 0.5 * opacity : side ? 0 : opacity * (t >= 37.5 ? 1 : 0.76)
     veil.style.opacity = fade
     last = t
   }
@@ -474,11 +513,11 @@ export async function runSequence({ send, output, logs }) {
   const check = output.includes('proof')
   const frames = check
     ? [
-        28, 59, 61, 82, 112, 141, 144, 162, 200, 210, 235, 251, 252, 289, 312, 334, 348, 359, 363, 400, 439,
-        445, 459, 465, 480, 503, 512, 544, 553, 576, 602, 640, 678, 705, 739, 763, 793, 815, 818, 845, 880,
-        937, 984,
+        -48, -30, -10, -1, 0, 12, 28, 47, 59, 60, 61, 82, 112, 141, 144, 162, 200, 210, 235, 251, 252, 289,
+        312, 334, 348, 359, 363, 400, 439, 445, 459, 465, 480, 503, 512, 544, 553, 576, 602, 640, 678, 705,
+        739, 763, 793, 815, 818, 845, 880, 937, 984,
       ]
-    : Array.from({ length: cues.out }, (_, i) => i)
+    : Array.from({ length: cues.out - cues.island }, (_, i) => i + cues.island)
   for (const i of frames) {
     await ev('window.shot(' + i + ')')
     {
@@ -496,10 +535,10 @@ export async function runSequence({ send, output, logs }) {
       optimizeForSpeed: true,
     })
     writeFileSync(
-      dirname(output) + '/' + String(i).padStart(4, '0') + '.jpg',
+      dirname(output) + '/' + String(i - cues.island).padStart(4, '0') + '.jpg',
       Buffer.from(pic.data, 'base64'),
     )
-    if (i % 96 === 0) console.log(i + '/' + cues.out)
+    if ((i - cues.island) % 96 === 0) console.log(i - cues.island + '/' + (cues.out - cues.island))
   }
   if (logs.some((l) => l.startsWith('[EXCEPTION]') || l.startsWith('[error]'))) throw Error(logs.join('\n'))
 }

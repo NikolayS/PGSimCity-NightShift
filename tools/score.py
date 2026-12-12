@@ -117,14 +117,14 @@ for at,n,d in [(1,69,1.65),(2.5,65,2),(4.5,67,1.6),(8.5,62,1.1),(9.5,65,.95),
                (26,62,1.6),(27,69,1),(28,72,1.5),(29,77,1.5),
                (34,57,1.6),(35,64,1.3),(36,67,.82),(37.5,62,2.85),(39.5,69,2.35)]:
     for dn,pan in [(0,.56),(-12,-.6)]:string(at,n+dn,d,.051,pan)
-for name in ['street','teo','alarm','run','ladder','summit','relay','radio','convert','subscriber','fence','switch','sky','storage','hard','long','title']:
+for name in ['home','teo','alarm','run','ladder','summit','relay','radio','convert','subscriber','fence','switch','sky','storage','hard','long','title']:
     hit=cue[name]
-    big=name in ('street','alarm','switch','title')
+    big=name in ('home','alarm','switch','title')
     impact(hit,1.17 if big else .55)
     if big:
         brasshit(hit,38,2.73,.068)
         brasshit(hit,45,2.13,.055)
-    if name not in ('street','radio','relay','summit','teo','storage','title'):
+    if name not in ('home','radio','relay','summit','teo','storage','title'):
         swell(hit,1.5 if big else .62,.055 if big else .032)
 
 for name in ['teo','radio','warning']:
@@ -184,7 +184,23 @@ for name,line in [('teo','crew-7-0'),('radio','pg19-0-dispatch'),('uma','case-pg
     add(at,v,1.41)
     add(at+.069,v,.066,-.24)
     add(at+.115,v,.047,.19)
+# Roll one bar before the existing downbeat. Keep the radio and all actions
+# locked to the original score. The rise finishes on the cut to Home.
+lead=cue['home']-cue['island']
+assert lead==2
+mix=np.pad(mix,((round(sr*lead),0),(0,0)))
+impact(0,.69)
+brasshit(0,38,2.28,.053)
+for n in [38,50,57,62,65]:
+    brass(.03,n,2.27,.018)
+for at,n,amp,pan in [(0,74,.107,.25),(.5,69,.082,-.3),(1,65,.089,-.18),(1.5,69,.07,.32)]:
+    ping(at,n,amp,pan)
+    string(at,n-12,1.48,.036,-pan)
+swell(lead,1.42,.056)
+# Small, spatially separated indicators land when the aerial labels appear.
+for frame,n,pan in [(3,74,-.44),(6,77,.54),(10,81,.12),(16,86,-.23)]:
+    metal(lead+frame/24,n,.03,pan)
 mix=np.tanh(mix*1.47)*.866
 mix[-sr:]*=np.linspace(1,0,sr)[:,None]
-assert len(mix)==sr*end
+assert len(mix)==sr*(end+lead)
 write(sys.argv[1],sr,(mix*32767).astype(np.int16))

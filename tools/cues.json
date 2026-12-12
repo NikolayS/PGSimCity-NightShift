@@ -1,5 +1,5 @@
 {
-  "street":0, "teo":60, "answer":104, "alarm":144, "run":204, "ladder":252, "summit":312, "relay":348,
+  "island":-48, "home":0, "teo":60, "answer":104, "alarm":144, "run":204, "ladder":252, "summit":312, "relay":348,
   "radio":360,"convert":444, "choose":450, "freezeDDL":462, "preflight":474, "subscriber":504, "binaries":522, "origin":537,
   "fence":552, "hold":564, "sync":600, "switch":624, "sky":648, "uma":649,
   "storage":732, "warning":735, "hard":816, "short":834, "long":864, "title":900, "out":1008

@@ -1,8 +1,8 @@
 # PGSimCity • Night Shift
 
-[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Listen to Night Express (MP3, 60 s)](https://nikolays.github.io/PGSimCity-NightShift/night-express.mp3) · [Watch the gameplay trailer (MP4, 42 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=signals)
+[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Listen to Night Express (MP3, 60 s)](https://nikolays.github.io/PGSimCity-NightShift/night-express.mp3) · [Watch the gameplay trailer (MP4, 44 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=overflight)
 
-[![Night Shift, a first-person PostgreSQL adventure](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=signals)
+[![PGSimCity’s elephant-shaped island from the air at night](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=overflight)
 
 The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default mission takes you through five incidents and ten stops. Each mission and difficulty has its own checkpoint.
 
@@ -218,7 +218,7 @@ Omit the final clip name to render all lines. Run `npm test` to check coverage. 
 
 ### Trailer
 
-The 42-second trailer follows Teo’s radio call, the upgrade of the 50 TiB cluster and a Hard-mode REPACK decision. The voices of Teo, Mara and Uma come from the game. The trailer combines directed camera moves, in-game navigation and console choices. Continuous camera moves check for intersections with the city's solid geometry. A depth pass checks for objects close to the lens and controls the focus. The capture controls are available only in development. The edit and sound cues share `tools/cues.json`, indexed at 24 frames per second. The score uses Python 3 with NumPy and SciPy. FFmpeg decodes the voice lines, footsteps and district recordings. To render the trailer with FFmpeg, use a fresh frames directory.
+The 44-second trailer opens above the full elephant-shaped shoreline. At 2 seconds the camera cuts to PGSimCity’s Home view and moves toward Backend Row. The aerial labels follow the 3D locations of the buildings. Teo takes the radio at 4.5 seconds, followed by the 50 TiB upgrade and a Hard-mode REPACK decision. The voices of Teo, Mara and Uma come from the game. The trailer combines directed camera moves, in-game navigation and console choices. Continuous camera moves check for intersections with the city's solid geometry. A depth pass checks for objects close to the lens and controls the focus. The capture controls are available only in development. The edit and sound cues share `tools/cues.json`, indexed at 24 frames per second. The Home shot is frame zero on the music timeline. The two-second lead-in starts at −48. The exported sequence runs from 0000.jpg through 1055.jpg. The score uses Python 3 with NumPy and SciPy. FFmpeg decodes the voice lines, footsteps and district recordings. To render the trailer with FFmpeg, use a fresh frames directory.
 
 ```sh
 mkdir -p frames/feature

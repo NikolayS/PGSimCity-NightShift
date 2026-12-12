@@ -133,6 +133,7 @@ export async function nightlife(
     new T.SphereGeometry(1510, 48, 32),
     new T.MeshBasicMaterial({ map: dusk, color: 0x4876a2, fog: false, side: T.BackSide }),
   )
+  sky.name = 'Night sky'
   scene.add(sky)
   poolOptics(scene, dusk)
   // Preserve the model-owned Raft edges, positions and live reachability
@@ -211,8 +212,10 @@ export async function nightlife(
   }
   const light = texture(lamps)
   const detail = detailMaterial(stone, light)
+  detail.name = 'Night architecture'
   const { plane: street, clock, occlusion } = makeStreet(plate.geometry, road, normal, stone, light)
   // Clear the 2 cm approach paving while keeping the original bridge decks and route paint.
+  street.name = 'Wet streets'
   street.position.y = 0.031
   street.renderOrder = -10
   street.frustumCulled = false
@@ -326,6 +329,7 @@ export async function nightlife(
       }`,
   })
   const towers = new T.InstancedMesh(glass, towerMat, 900)
+  towers.name = 'Office lights'
   towers.count = 0
   scene.add(towers)
   function tower(x: number, z: number, y: number, w: number, d: number, h: number, style: number) {
@@ -869,7 +873,7 @@ export async function nightlife(
     )
     fallback.value = level === 'low'
     mist.visible = !reduceMotion.matches && level !== 'low'
-    rain.visible = !submerged && elevation > -5 && !reduceMotion.matches
+    rain.visible = !submerged && elevation > -5 && elevation < 105 && !reduceMotion.matches
   }
   return { night, occlusion, light, cage, wetAt }
 }

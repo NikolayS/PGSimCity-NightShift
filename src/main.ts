@@ -1181,7 +1181,7 @@ el('watch').onclick = () => {
     'Official trailer',
     'Night Shift',
     `<div class="screening">
-      <video controls playsinline poster="./trailer.jpg?v=signals" preload="metadata" aria-label="Night Shift trailer"></video>
+      <video controls playsinline poster="./trailer.jpg?v=overflight" preload="metadata" aria-label="Night Shift trailer"></video>
       <div role="status" class="screeningStatus">Loading trailer</div>
     </div>`,
     [['Back', leaveTrailer]],
@@ -1205,8 +1205,8 @@ el('watch').onclick = () => {
     status.textContent = 'Trailer unavailable · Reopen to retry'
   }
   clip.src = import.meta.env.DEV
-    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=signals'
-    : './night-shift.mp4?v=signals'
+    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=overflight'
+    : './night-shift.mp4?v=overflight'
   clip.muted = !audible
   clip.volume = 1
   trailerAudio(true)
@@ -1900,6 +1900,7 @@ export async function init(loader: Loader) {
   if (import.meta.env.DEV && film) {
     setMode('film')
     const { createLens } = await import('./lens')
+    const { aerialRig } = await import('./aerial')
     Object.assign(window, {
       studio: {
         city,
@@ -1921,6 +1922,7 @@ export async function init(loader: Loader) {
         },
         lab: (index: number, seed = 42) => (shift = new Recovery(index, seed)),
         lens: () => createLens(city.gfx, city.collision),
+        aerial: () => aerialRig(city),
         player,
         swim,
         shift,
