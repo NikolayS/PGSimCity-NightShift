@@ -115,3 +115,9 @@ https://github.com/cncf/artwork/tree/main/projects/prometheus
 PostGIS wordmark from the PostGIS project
 https://postgis.net/postgis-logo-horizontal.png
 The marks belong to their respective owners. Their appearance does not imply affiliation or endorsement.
+
+Browser workstation
+PGlite 0.6.3, Apache 2.0, https://github.com/electric-sql/pglite
+See PGlite-LICENSE.txt and PostgreSQL-LICENSE.txt.
+Bashkit WASM 0.24.0, MIT, https://github.com/everruns/bashkit
+See Bashkit-LICENSE.txt.
