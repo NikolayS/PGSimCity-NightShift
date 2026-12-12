@@ -6,12 +6,12 @@
     <title>Night Shift • PGSimCity</title>
     <meta
       name="description"
-      content="Run a rain-soaked city as the PostgreSQL DBA on call. Investigate five incidents and bring the city back online."
+      content="Run a rain-soaked city as the PostgreSQL DBA on call. Upgrade a 50 TiB cluster from 18 to 19, learn new PostgreSQL features and take on three other campaigns."
     />
     <meta name="theme-color" content="#071522" />
     <link rel="icon" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-DJzVHLOO.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-ByTApCtf.css">
+    <script type="module" crossorigin src="./assets/index-UQAqJwuF.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Yhud8CCh.css">
   </head>
   <body data-mode="loading">
     <div id="world" aria-label="A first-person view of the city"></div>
@@ -19,13 +19,11 @@
     <header>
       <div class="brand"><img src="./icon.svg" alt="" />PGSimCity</div>
       <div class="settings">
-        <button id="fps" type="button" aria-keyshortcuts="G">
-          <span>– FPS</span><small>Auto ›</small>
-        </button>
-        <button id="sound" aria-label="Turn on audio" title="Sound (M)">
+        <button id="fps" type="button" aria-keyshortcuts="G"><span>– FPS</span><small>Auto ›</small></button>
+        <button id="sound" aria-label="Mute audio" title="Sound (M)">
           <svg viewBox="0 0 24 24">
             <path d="M3 9h4l5-4v14l-5-4H3z" />
-            <path id="wave" d="m16 10 5 5m0-5-5 5" />
+            <path id="wave" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
           </svg>
         </button>
         <button id="full" aria-label="Toggle fullscreen" title="Fullscreen (F)">
@@ -37,14 +35,20 @@
       </div>
     </header>
     <main id="menu">
-      <div class="eyebrow"><i></i> POSTGRESQL &nbsp; / &nbsp; FIRST-PERSON QUEST</div>
+      <div class="eyebrow"><i></i> POSTGRESQL 19 &nbsp; / &nbsp; FIRST-PERSON QUEST</div>
       <h1><span>NIGHT</span><span>SHIFT</span></h1>
-      <p>Five incidents. One DBA on call.</p>
+      <p>Upgrade 50 TiB. Keep 45,000 orders a second moving.</p>
       <div class="actions">
         <button id="start" class="primary" disabled><span>Loading city</span> <b>❯❯</b></button>
         <button id="help" class="secondary">How to play</button>
       </div>
-      <button id="fresh" hidden>Start a new shift</button>
+      <div class="routes">
+        <a id="classic" href="?classic">Original shift <span>→</span></a>
+        <a id="campaign" href="?recovery">Recovery Lab <span>→</span></a>
+        <a id="rush" href="?rush">Rush Hour <span>→</span></a>
+        <button id="watch">▶ Trailer</button>
+        <button id="fresh" hidden>Start over</button>
+      </div>
     </main>
     <footer>
       <span><strong>●</strong> &nbsp; 00:00 &nbsp; / &nbsp; BACKEND ROW</span>
@@ -65,6 +69,7 @@
         <div id="meters"></div>
         <i></i>
       </div>
+      <div id="relay" hidden></div>
       <div id="boost" hidden></div>
       <div id="brief"></div>
       <div id="map" title="Toggle city map (Tab)">
@@ -72,12 +77,13 @@
       </div>
       <div id="keys">
         <kbd>R</kbd> Follow &nbsp; <kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>E</kbd> Use
-        &nbsp; <kbd>P</kbd> Pause
+        &nbsp; <kbd>C</kbd> Climb &nbsp; <kbd>P</kbd> Pause
       </div>
       <div id="touch">
         <div id="pad"><i></i></div>
         <button id="guide">Hold to follow</button><button id="jump">↑</button>
       </div>
+      <div id="interact"><button id="talk" hidden></button><button id="climb" hidden></button></div>
       <button id="use" class="primary" hidden>Open terminal <kbd>E</kbd></button>
     </section>
     <div id="overlay" hidden>
