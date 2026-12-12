@@ -10,10 +10,178 @@
     />
     <meta name="theme-color" content="#071522" />
     <link rel="icon" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-CSkFXK98.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-D47Km7fm.css">
+    <!-- Keep this first paint independent of the game bundle, its CSS and WebGL. -->
+    <style>
+      @font-face {
+        font-family: Arrival;
+        font-display: swap;
+        font-weight: 800;
+        src: url('./assets/barlow-condensed-latin-800-normal-BKzMuPgK.woff2') format('woff2');
+      }
+      html { background: #06101c }
+      body:is([data-mode="loading"], [data-mode="error"]) > :not(#arrival, #world) { display: none !important }
+      #arrival {
+        --gold: #ffba45;
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        isolation: isolate;
+        overflow: hidden;
+        color: #f6f9ff;
+        background: radial-gradient(ellipse at 74% 30%, #143457, #040b17 80%);
+        font: 16px/1.3 Arial, sans-serif;
+      }
+      #arrival picture img, #arrival::before {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        inset: 0;
+        object-fit: cover;
+        z-index: -2;
+      }
+      #arrival::before {
+        content: '';
+        z-index: -1;
+        background: linear-gradient(90deg, #030916f7, #030c1cba 31%, transparent 77%),
+          linear-gradient(0deg, #020816ed, transparent 55%, #06102244);
+      }
+      #arrival .signature {
+        position: absolute;
+        left: 5.7vw;
+        top: max(5.4vh, env(safe-area-inset-top));
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: bold;
+        font-size: clamp(18px, 2vw, 23px);
+        letter-spacing: -1px;
+      }
+      #arrival .signature img { width: 1.86em; height: 1.86em }
+      #boarding {
+        position: absolute;
+        top: 51%;
+        transform: translateY(-50%);
+        left: max(6.15vw, env(safe-area-inset-left));
+        width: min(88vw, clamp(410px, 36vw, 610px));
+      }
+      #boarding .kicker, #boarding ol, #boarding .index {
+        text-transform: uppercase;
+        font: bold clamp(11px, 1vw, 14px)/1.4 ui-monospace, Menlo, monospace;
+        letter-spacing: .11em;
+      }
+      #boarding .kicker { color: var(--gold); display: flex; align-items: center; gap: 12px }
+      #boarding .kicker::before {
+        content: '';
+        width: 43px;
+        height: 11px;
+        background: repeating-linear-gradient(112deg, transparent 0 2px, var(--gold) 2px 6px, transparent 6px 8px);
+      }
+      #boarding .wordmark {
+        font: 800 clamp(48px, min(15.6vw, 20.3vh), 240px)/.81 Arrival, Impact, sans-serif;
+        letter-spacing: -.028em;
+        transform: skewX(-8deg);
+        margin: 3.1vh 0 6vh .08em;
+        width: fit-content;
+      }
+      #boarding .wordmark span { display: block; color: var(--gold) }
+      #boarding .readout { display: flex; align-items: center; gap: 10px; font-size: clamp(17px, 1.55vw, 23px) }
+      #boarding .index { margin-left: auto; white-space: nowrap; color: #ffd391 }
+      #boarding .readout::before {
+        content: '';
+        width: .7em;
+        height: .7em;
+        flex-shrink: 0;
+        border: 2px solid #ffba4559;
+        border-top-color: var(--gold);
+        border-right-color: var(--gold);
+        border-radius: 50%;
+        animation: turn .8s linear infinite;
+      }
+      #boarding ol {
+        display: flex;
+        list-style: none;
+        padding: 0;
+        margin: 18px 0 0;
+        gap: 6px;
+        font-size: clamp(10px, .88vw, 13px);
+        letter-spacing: .05em;
+        color: #b8cadc;
+        text-shadow: 0 1px 5px #020711;
+      }
+      #boarding li { flex: 1; min-width: 0; position: relative; overflow: hidden; padding-top: 15px }
+      #boarding li::before, #boarding li[aria-current]::after {
+        position: absolute;
+        content: '';
+        inset: 0 0 auto;
+        height: 5px;
+        background: #6984a396;
+      }
+      #boarding li.passed::before { background: var(--gold) }
+      #boarding li[aria-current] { color: var(--gold) }
+      #boarding li[aria-current]::before { background: #bf832e }
+      #boarding li[aria-current]::after {
+        background: linear-gradient(90deg, transparent, #fff4bc, transparent);
+        animation: pass 1.25s ease-in-out infinite;
+      }
+      #boarding .retry {
+        display: inline-block;
+        margin-top: 16px;
+        color: var(--gold);
+        font: bold 16px Arial, sans-serif;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      #boarding .retry[hidden], #arrival.failed :is(ol, .index), #arrival.failed .readout::before { display: none }
+      @keyframes turn { to { transform: rotate(1turn) } }
+      @keyframes pass { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
+      @media (max-aspect-ratio: 8/9) {
+        #arrival::before { background: linear-gradient(0deg, #020917 4%, #030918d9 25%, transparent 67%, #03091782) }
+        #boarding { top: auto; bottom: max(13vh, env(safe-area-inset-bottom)); transform: none }
+        #boarding .wordmark { font-size: min(28vw, 14vh); margin: 2.5vh 0 4vh .08em }
+      }
+      @media (max-width: 540px) {
+        #boarding .readout { font-size: 16px; gap: 7px }
+        #boarding ol { font-size: clamp(9px, 2.5vw, 11px); gap: 4px; letter-spacing: 0 }
+        #boarding .index { letter-spacing: 0 }
+      }
+      @media (max-height: 540px) {
+        #arrival .signature { top: 3vh; font-size: 15px }
+        #boarding { top: 54%; bottom: auto; transform: translateY(-50%) }
+        #boarding .wordmark { font-size: 17vh; margin: 2vh 0 5vh .08em }
+        #boarding ol { margin-top: 10px }
+      }
+      @media (max-height: 345px) { #arrival .signature { display: none } }
+      @media (prefers-reduced-motion: reduce) {
+        #boarding .readout::before, #boarding li[aria-current]::after { animation: none }
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-DxkrPrzI.js"></script>
   </head>
   <body data-mode="loading">
+    <section id="arrival" aria-label="PGSimCity Night Shift">
+      <picture>
+        <source media="(max-aspect-ratio: 8/9)" srcset="./backend-row-tall.webp" />
+        <img src="./backend-row.webp" alt="" fetchpriority="high" />
+      </picture>
+      <div class="signature"><img src="./icon.svg" alt="" />PGSimCity</div>
+      <div id="boarding">
+        <div class="kicker">Loading city</div>
+        <div class="wordmark">NIGHT <span>SHIFT</span></div>
+        <div class="readout" role="status" aria-atomic="true">
+          <span id="activity">Starting the game engine</span>
+          <span class="index">01 / 05</span>
+        </div>
+        <ol aria-label="Loading stages">
+          <li aria-current="step">Engine</li>
+          <li>Map</li>
+          <li>Textures</li>
+          <li>Lighting</li>
+          <li>Render</li>
+        </ol>
+        <button type="button" class="retry" hidden>Reload game</button>
+        <noscript>Enable JavaScript to play Night Shift.</noscript>
+      </div>
+    </section>
     <div id="world" aria-label="A first-person view of the city"></div>
     <div id="shade"></div>
     <header>
@@ -89,5 +257,24 @@
     <div id="overlay" hidden>
       <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading"></section>
     </div>
+    <script>
+      // Recovery must also work if the entry script itself never arrives.
+      {
+        const cover = document.getElementById('arrival')
+        const retry = cover.querySelector('.retry')
+        retry.onclick = () => location.reload()
+        setTimeout(() => {
+          if (cover.isConnected) retry.hidden = false
+        }, 15000)
+        window.addEventListener('load', () => {
+          if (cover.dataset.started) return
+          document.body.dataset.mode = 'error'
+          cover.classList.add('failed')
+          cover.querySelector('.kicker').textContent = 'Engine unavailable'
+          document.getElementById('activity').textContent = 'Check your connection and try again.'
+          retry.hidden = false
+        }, { once: true })
+      }
+    </script>
   </body>
 </html>
