@@ -63,6 +63,8 @@ No SQL executes. The examples use PostgreSQL 18 terminology. In particular, the 
 
 Use Node.js 22.18 or newer. Clone with `--recurse-submodules` or run `git submodule update --init --depth 1` in this checkout. Run `npm ci`, then `npm run dev`. Run `npm test`, `npm run typecheck` and `npm run build` before publication. The static build uses relative URLs. GitHub Pages serves the build and the MP4 from the root of the separate **gh-pages** branch. Keep the MP4 and the street directory when refreshing the build.
 
+The initial HTML shows Backend Row before the main bundle loads. The five segments track engine startup, district geometry, texture downloads, lighting and the first render. They indicate stages, each of which can take a different amount of time. **Reload game** appears on failure or after 15 seconds of loading. The desktop and portrait covers are WebP captures of the game's title camera with the menu hidden.
+
 The browser checks use the gated Chrome driver in the original PGSimCity checkout. Set `CHROME_BIN` to the browser executable and `PGSIMCITY` to the absolute path of the upstream submodule. The optional integration check `bash tools/rehearse.sh` uses local PostgreSQL 18 and 19 binaries (set `PG18_BIN` and `PG19_BIN` outside Apple Silicon Homebrew). It creates its own temporary socket-only primary, derives a standby, converts it with 18, upgrades it with 19, checks apply and sequence drift, prints the two query plans and tests a blocked concurrent REPACK followed by a successful retry. The fixture has 10,000 initial rows. It uses no existing data directory and removes its own test clusters on exit.
 
 With the game running on port 5173, run the following commands from this repository.
@@ -74,6 +76,8 @@ CDP_PORT=9652 CDP_SEQUENCE=tools/touch.mjs node "$PGSIMCITY/tools/shoot.mjs" htt
 CDP_PORT=9653 CDP_SEQUENCE=tools/focus.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/focus.png 3000 960 640
 CDP_PORT=9654 CDP_SEQUENCE=tools/walk.mjs node "$PGSIMCITY/tools/shoot.mjs" http://127.0.0.1:5173/ /tmp/walk.png 3000 960 640
 ```
+
+To test the preloader, serve the built `dist` directory with `npx vite preview` and run `tools/loading.mjs` as the Chrome sequence against its URL. This check throttles a cold load, interrupts three requests in the isolated browser and verifies recovery, another visit and entry into play with reduced motion. The intentional interruptions produce network errors in the console.
 
 To compare frame times, run `tools/benchmark.mjs` as the sequence in the same Chrome driver with hardware acceleration enabled. Run one browser at a time. The benchmark uses a 1512 × 900 viewport at device scale 2, starts a shift, follows the route and turns. It records independent animation frame timings, the 95th percentile frame time in milliseconds, the internal resolution and the last FPS reading. The meter averages rendered frames over at least 750 ms, excluding time spent in other tabs and dialogs.
 

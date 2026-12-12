@@ -1,3 +1,4 @@
+import type { Loader } from './boot'
 import { railX, deckZ, deckY } from './climb'
 import * as T from 'three'
 import { makeStreet, elephant, offices, sign, texture, surface, random as rand } from './materials'
@@ -81,12 +82,25 @@ function detailMaterial(paving: T.Texture, light: T.Texture) {
 }
 
 // The same city slab, including the island outline and the central cutout, catches the reflections.
-export async function nightlife(scene: T.Scene, ground: T.Object3D, collision: CollisionWorld) {
+export async function nightlife(
+  scene: T.Scene,
+  ground: T.Object3D,
+  collision: CollisionWorld,
+  progress: Loader,
+) {
   const plate = ground.getObjectByName('ground.plate') as T.Mesh
   const loader = new T.TextureLoader()
+  const images = ['asphalt', 'asphalt-normal', 'concrete', 'dusk']
+  let loaded = 0
+  await progress.stage('textures', 'Loading street textures')
   const [road, normal, stone, dusk] = await Promise.all(
-    ['asphalt', 'asphalt-normal', 'concrete', 'dusk'].map((f) => loader.loadAsync('./' + f + '.jpg')),
+    images.map(async (f) => {
+      const texture = await loader.loadAsync('./' + f + '.jpg')
+      progress.report('Textures loaded · ' + ++loaded + ' of ' + images.length)
+      return texture
+    }),
   )
+  await progress.stage('lighting', 'Lighting the streets')
   road.colorSpace = stone.colorSpace = dusk.colorSpace = T.SRGBColorSpace
   for (const t of [road, normal, stone]) {
     t.wrapS = t.wrapT = T.RepeatWrapping

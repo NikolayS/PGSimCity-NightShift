@@ -1,3 +1,4 @@
+import type { Loader } from './boot'
 import { crew } from './crew'
 import { CITY, DISTRICT_BOUNDS } from '../upstream/src/world/layout'
 import { streetBloom } from './bloom'
@@ -34,7 +35,7 @@ import { signals } from './signals'
 import { createTraffic } from './traffic'
 import { terminalHousing } from './console'
 
-export async function buildCity(container: HTMLElement, film = false) {
+export async function buildCity(container: HTMLElement, film: boolean, loader: Loader) {
   const bus = createBus(),
     registry = new Registry(),
     theme = createTheme()
@@ -129,7 +130,7 @@ export async function buildCity(container: HTMLElement, film = false) {
   relay.position.set(0, 9.68, -144.5)
   scene.add(relay)
   const bloom = streetBloom(gfx)
-  const night = await nightlife(scene, ground.group, collision)
+  const night = await nightlife(scene, ground.group, collision, loader)
   const nav = navigation(collision),
     staff = crew(scene, nav, floor),
     path = signals(scene, collision)

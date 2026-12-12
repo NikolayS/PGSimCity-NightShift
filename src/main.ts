@@ -1,3 +1,4 @@
+import type { Loader } from './boot'
 import { cast, linesFor, script } from './dialogue'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -1156,14 +1157,16 @@ function frame(t: number) {
   }
   requestAnimationFrame(frame)
 }
-async function init() {
+export async function init(loader: Loader) {
+  loader.report('Loading typefaces')
   await Promise.all([
     document.fonts.load('800 80px "Barlow Condensed"'),
     document.fonts.load('500 20px "IBM Plex Mono"'),
   ])
+  await loader.stage('map', 'Building the city districts')
   const viewport = world.appendChild(document.createElement('div'))
   viewport.id = 'viewport'
-  city = await buildCity(viewport, film)
+  city = await buildCity(viewport, film, loader)
   if (!film) display = graphics(city.gfx, viewport, el('fps'))
   player.floor = city.floor(spawn.x, spawn.z)
   if (import.meta.env.DEV && film) {
@@ -1197,6 +1200,7 @@ async function init() {
     })
     return
   }
+  await loader.stage('render', 'Rendering Backend Row')
   load()
   const start = el('start') as HTMLButtonElement
   now = 1.25
@@ -1219,13 +1223,3 @@ async function init() {
   previous = performance.now()
   requestAnimationFrame(frame)
 }
-init().catch((e) => {
-  console.error(e)
-  setMode('error')
-  modal(
-    'City offline',
-    'Connection interrupted',
-    '<p>Use a WebGL 2 browser with hardware acceleration enabled and check your connection.</p>',
-    [['Try again', () => location.reload()]],
-  )
-})
