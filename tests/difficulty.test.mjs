@@ -85,9 +85,9 @@ test('all 16 extra cases require evidence and only one safe choice at each stage
     }
 })
 test('one long reader wastes a short native attempt, queues the long one and allows extension retries', () => {
-  assert.deepEqual(swapTrace(60000, 'short'), { attempts: 1, peak: 200, swapped: false, delayed: 9000 })
-  assert.deepEqual(swapTrace(60000, 'long'), { attempts: 1, peak: 60090, swapped: true, delayed: 2704050 })
-  assert.deepEqual(swapTrace(60000, 'retry'), { attempts: 65, peak: 1000, swapped: true, delayed: 45000 })
+  assert.deepEqual(swapTrace(60000, 'short'), { attempts: 1, peak: 200, swapped: false, delayed: 200 })
+  assert.deepEqual(swapTrace(60000, 'long'), { attempts: 1, peak: 60090, swapped: true, delayed: 60090 })
+  assert.deepEqual(swapTrace(60000, 'retry'), { attempts: 65, peak: 1000, swapped: true, delayed: 1000 })
   assert.ok(swapTrace(30, 'short').swapped)
   assert.throws(() => swapTrace(Infinity, 'retry'))
   const p = new Pressure('pg19', 4, 0)

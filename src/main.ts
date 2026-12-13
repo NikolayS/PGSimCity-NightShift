@@ -1149,7 +1149,7 @@ function finish() {
       rush ? 'Cutover complete' : 'Recovery complete',
       (rush ? 'Rush Hour' : 'Recovery Lab') + ' &nbsp; / &nbsp; ' + timer(),
       rush
-        ? `<p>Five contention waves cleared. Cleanup complete. The simulated 50 TiB upgrade reached PostgreSQL 18 with zero rejected requests.</p><h3>${shift.score} / 600 points</h3><pre>${shift.ops.pending} orders queued · ${shift.ops.fenceLabel} write fence
+        ? `<p>Five contention waves cleared. Cleanup complete. The simulated 50 TiB upgrade reached PostgreSQL 18 with zero rejected requests.</p><h3>${shift.score} / 600 points</h3><pre>${shift.ops.pending} writes queued · ${shift.ops.fenceLabel} write fence
 ${runTotals()}</pre>`
         : `<p>All three drills passed. The evidence is sealed and both salvage clones are offline.</p>
     <h3>${shift.score} / 600 points</h3>
@@ -1651,8 +1651,8 @@ el('watch').onclick = () => {
     status.textContent = 'Trailer unavailable · Reopen to retry'
   }
   clip.src = import.meta.env.DEV
-    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=graveyard'
-    : './night-shift.mp4?v=graveyard'
+    ? 'https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=workload'
+    : './night-shift.mp4?v=workload'
   clip.muted = !audible
   clip.volume = 1
   trailerAudio(true)
@@ -2778,6 +2778,7 @@ export async function init(loader: Loader) {
           attempt = new Attempt(campaign, run, level)
           return run
         },
+        swapPreview: () => attempt.gate?.swapPreview,
         tickClock: (seconds: number) => {
           attempt.tick(seconds)
           const timer = panel.querySelector('#deadline b')

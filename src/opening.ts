@@ -194,7 +194,7 @@ export function startOpening(onExit: () => void) {
   dialog.showModal()
   stage(0, 'Engine')
   movie.poster = './trailer.jpg?v=descent'
-  movie.src = './night-shift-intro.mp4?v=graveyard'
+  movie.src = './night-shift-intro.mp4?v=workload'
   movie.muted = !audible
   speaker()
   if (document.hidden) resumeOnShow = true

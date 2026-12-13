@@ -2,6 +2,7 @@ import type { Campaign } from './dialogue'
 import { notes } from './fieldNotes'
 import { reading } from './reading'
 import { labResult } from './labResults'
+import { arrivalsDuringMs, writeRate, writeTps } from './workload'
 
 type Lesson = [title: string, evidence: string, why: string, trap: string, check: string]
 // Keep the explanation independent of the random seed. Per-run results are on the report.
@@ -62,7 +63,7 @@ export const lessons: Record<Campaign, Lesson[]> = {
       'Why could a faster copy hurt sales?',
       'net catch-up rate = apply rate − incoming changes',
       'The PG17 writer and the initial copy competed for I/O. A slow copy stretched the time the slot had to retain WAL. A very fast one ate the latency budget. Green on PG18 needed a prepared schema and throughput left over to catch up.',
-      'At equal apply and incoming rates, the existing backlog never drains. At 45,000 requests per second, a 100 ms pause adds 4,500 requests to the gateway queue. Those rates are assumptions of this exercise.',
+      `At equal apply and incoming rates, the existing backlog never drains. At ${writeRate}, a 100 ms pause adds ${arrivalsDuringMs(writeTps, 100)} writes to this gateway queue. Only ticket sales advance the order sequence.`,
       'Test under load. Monitor slot retention and available disk. Fence the original writer, verify the final committed marker, check sequence state and route to one writer. No simulated requests were rejected, but the queue still introduced latency.',
     ],
   ],

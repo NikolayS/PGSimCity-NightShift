@@ -57,7 +57,7 @@ export const feedback = [
   ],
   [
     'Time the copy before you budget the log.',
-    'Forty-five thousand sales a second. Keep an eye on apply.',
+    'Seat holds and inventory updates count too. Can Green keep up with all those writes?',
     'Check what builds up during the initial copy.',
     'What will the first new sale use for its number?',
     "The rehearsal's reset. Nobody's switched over yet.",

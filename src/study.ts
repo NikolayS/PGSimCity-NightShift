@@ -1,6 +1,7 @@
 import { storageSite } from './shift'
 import { Scanner, contentMask } from './scanner'
 import { Surge } from './surge'
+import { arrivalsDuringMs, leafQueriesPerSecond, orderRate, ordersPerSecond, orderSlots } from './workload'
 // The query and catalog fixtures are checked in tools/rehearse.sh. Rates,
 // latencies and incident windows are synthetic inputs, never server guarantees.
 export const chapters = [
@@ -9,7 +10,7 @@ export const chapters = [
     alarm: '18 → 19',
     route: [0, 4],
     messages: [
-      'The city runs on PostgreSQL 18. Use pg_createsubscriber on a matching physical standby before upgrading Green to 19. Blue keeps serving 45,000 orders/s.',
+      `Blue takes ${orderRate} across the city at peak. Use pg_createsubscriber on a matching PG18 standby before upgrading Green to 19.`,
       'Green is running 19 at Standby B. Catch up and rehearse the switch. Check its next sequence value against the orders that arrived.',
     ],
   },
@@ -97,7 +98,7 @@ export class Study {
     return Math.ceil(150 + (1000 * this.tail) / this.rate)
   }
   get queued() {
-    return this.fence * 45
+    return arrivalsDuringMs(ordersPerSecond, this.fence)
   }
   get copiedId() {
     return 4_810_251_000 + (this.seed % 999)
@@ -105,7 +106,7 @@ export class Study {
   get oldId() {
     // Fixture: one ascending bigint sequence, one call/order, CACHE 1, no gaps.
     // The simulated clone-mode upgrade occupied 10 minutes on Green.
-    return this.copiedId + 45000 * (600 + (this.surge.state === 'won' ? 600 : this.seconds))
+    return this.copiedId + ordersPerSecond * (600 + (this.surge.state === 'won' ? 600 : this.seconds))
   }
   get matchedSpare() {
     return this.targets[this.choice] === nodeTypes[0]
@@ -214,6 +215,9 @@ export class Study {
       Math.min(this.lockWait, this.rate || Infinity) +
       (this.rate && this.rate < this.lockWait ? 0 : this.lockHold)
     )
+  }
+  get delayedQueries() {
+    return arrivalsDuringMs(leafQueriesPerSecond, this.queueDelay)
   }
   private messageForSwap() {
     return (
@@ -335,7 +339,7 @@ export class Study {
           this.step = 1
           return ok()
         }
-        if (this.step === 1 && op === 'queue' && [6000, 10000, 15000].includes(n)) {
+        if (this.step === 1 && op === 'queue' && orderSlots.includes(n)) {
           this.buffer = n
           return ok()
         }
@@ -551,8 +555,8 @@ export class Study {
               : 'catch-up · ' +
                 this.lockWait +
                 ' ms lock wait forecast · ' +
-                Math.ceil(this.queueDelay * 45) +
-                ' arrivals delayed'
+                fmt(this.delayedQueries) +
+                ' queries delayed'
           if (this.conflict === 0)
             return fail(
               'The wraparound worker holds SHARE UPDATE EXCLUSIVE and will not yield. A short lock_timeout expires at launch. Dispatch requires a clear launch window even with unlimited wait.',

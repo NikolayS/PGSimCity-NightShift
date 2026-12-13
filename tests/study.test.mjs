@@ -22,9 +22,9 @@ test('a free conversion preview stays distinct from the PG19 upgrade and expires
 
 test('the cutover queue covers every arrival during the rounded-up pause at all three tail sizes', () => {
   for (const [seed, pause, orders] of [
-    [0, 195, 8775],
-    [1, 239, 10755],
-    [2, 284, 12780],
+    [0, 195, 20],
+    [1, 239, 24],
+    [2, 284, 29],
   ]) {
     const s = new Study(seed)
     const play = (op, n = -1) => s.run(0, 1, op, n)
@@ -32,9 +32,10 @@ test('the cutover queue covers every arrival during the rounded-up pause at all 
     play('apply')
     assert.equal(s.fence, pause)
     assert.equal(s.queued, orders)
-    play('queue', 10000)
-    assert.equal(play('fence'), orders > 10000 ? 'fail' : 'ok')
-    assert.ok(s.oldId - s.copiedId >= 45000 * s.seconds)
+    assert.match(studyView(s, 0, 1), /100 orders\/s/)
+    assert.equal(play('queue', 24), 'ok')
+    assert.equal(play('fence'), orders > 24 ? 'fail' : 'ok')
+    assert.equal(s.oldId - s.copiedId, 100 * (600 + s.seconds))
   }
 })
 
@@ -67,10 +68,15 @@ test('the native swap separates launch, lock acquisition, hold time and snapshot
         const allowed =
           (conflict === 2 && flags === 3 && timeout > 0) ||
           (conflict === 3 && timeout === 150 && !!(flags & 2))
+        if (conflict !== 0) {
+          const delayed = s.delayedQueries.toLocaleString('en-US')
+          assert.ok(studyView(s, 4, 1).includes(delayed + ' queries delayed'))
+        }
         assert.equal(play('rehearse'), allowed ? 'ok' : 'fail')
         if (allowed) {
           // A 30 ms lock_timeout can coexist with an 82 ms hold.
           assert.equal(s.queueDelay, conflict === 2 ? 87 : 137)
+          assert.equal(s.delayedQueries, s.queueDelay)
           assert.match(studyView(s, 4, 1), /REPACK \(CONCURRENTLY\)/)
         }
       }

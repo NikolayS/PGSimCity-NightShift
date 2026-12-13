@@ -1,4 +1,5 @@
 import type { Campaign } from './dialogue'
+import { arrivalsDuringMs, leafQueriesPerSecond, leafRate } from './workload'
 
 // Extra decisions at the second console. Timings and workloads are simulated.
 // Each option carries the outcome of actually committing to that plan.
@@ -38,14 +39,15 @@ export function swapTrace(readerMs: number, policy: 'short' | 'long' | 'retry') 
     const swapped = remaining < cap
     peak = Math.max(peak, wait + (swapped ? hold : 0))
     remaining -= wait
-    if (swapped || policy !== 'retry') return { attempts, peak, swapped, delayed: peak * 45 }
+    if (swapped || policy !== 'retry')
+      return { attempts, peak, swapped, delayed: arrivalsDuringMs(leafQueriesPerSecond, peak) }
   }
 }
 const policies = ['short', 'long', 'retry'] as const
 const longReader = 60000
 const swap = incident(
   'The 60-second reader',
-  'sales_dec · 480 GiB with indexes · 20 min copy\n45,000/s on this leaf · max stall 1.2 s\nACCESS SHARE · 60 s left at swap',
+  `sales_dec · 480 GiB with indexes · 20 min copy\n${leafRate} on this leaf · max stall 1.2 s\nACCESS SHARE · 60 s left at swap`,
   'Every native REPACK (CONCURRENTLY) meets a reader at swap. No cancellations. All other locks are free. Preview both lock_timeout settings, then choose.',
   'An ACCESS EXCLUSIVE request can stall later readers before it even gets the lock. Look for a tool that can retry just the lock.',
   'Skipped the single native swap attempt.',
@@ -55,7 +57,7 @@ const swap = incident(
   ],
   [
     'Native · lock_timeout = 90 s',
-    'The ACCESS EXCLUSIVE request stalls later traffic for a minute. With 90 ms for final catch-up and swap, 2,704,050 arrivals wait in this model.',
+    `The ACCESS EXCLUSIVE request stalls later traffic for a minute. With 90 ms for final catch-up and swap, ${swapTrace(longReader, 'long').delayed.toLocaleString('en-US')} queries wait in this model.`,
   ],
   ['Switch to pg_repack · retry the swap lock'],
 )
@@ -393,7 +395,7 @@ export class Pressure {
       const t = this.swapPreview!
       trace = `<div class="swapTrace"><b>${t.attempts} lock request${t.attempts === 1 ? '' : 's'} · ${t.peak.toLocaleString('en-US')} ms peak</b>
         <div class="lockstrip" aria-hidden="true">${Array.from({ length: t.attempts }, (_, i) => '<i style="flex:' + Math.min(i + 1, 10) + '"></i>').join('')}</div>
-        ${t.delayed.toLocaleString('en-US')} arrivals in the longest stall · ${t.swapped ? '90 ms final hold included' : 'copy lost after 20 min'}
+        ${t.delayed.toLocaleString('en-US')} queries in the longest stall · ${t.swapped ? '90 ms final hold included' : 'copy lost after 20 min'}
         <small>Model · 60 s reader · queues clear on timeout · 90 ms includes final replay</small></div>`
     }
     return `<div id="recovery" class="pressure">

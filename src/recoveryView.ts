@@ -2,6 +2,7 @@ import { fmtLsn } from '../upstream/src/core/util'
 import { studyView } from './studyView'
 import { waits, factors, rates, applies, repackReserve } from './operations'
 import { Recovery, tools } from './recovery'
+import { changeMiBPerSecond, decodedKiB, orderRate, walKiB, writeRate, writeSlots } from './workload'
 
 const hex = (n: number) => (n >>> 0).toString(16).toUpperCase().padStart(8, '0')
 const money = (n: number) => '$' + (n / 100).toFixed(2)
@@ -203,10 +204,10 @@ function rushView(r: Recovery) {
     return (
       instrument(
         'Major upgrade · 50 TiB',
-        'PG17 → PG18 · 45,000 TPS',
+        `PG17 → PG18 · ${writeRate}`,
         'Goal · zero rejections · 500 ms queue wait limit',
       ) +
-      '<p>Blue serves ticket sales. Green is empty. All writes go through one gateway. Assume one subscription and one order per transaction.</p>' +
+      `<p>Blue handles ${orderRate} at peak. Seat holds and inventory updates make up the other writes. One gateway handles all writes. Green starts empty with one subscription.</p>` +
       key('upgrade', 'Stop blue for an in-place pg_upgrade') +
       key('prepare', 'Prepare green for logical replication and verify coverage')
     )
@@ -217,7 +218,7 @@ function rushView(r: Recovery) {
         'Schema + extensions ready · DDL frozen',
         'Keys and publications checked · no large objects or unlogged data · logical WAL enabled',
       ) +
-      '<p>Budget 6 KiB of WAL per transaction. Assume all WAL retained during copy and slots advance during catch-up. WAL reserve 8 TiB. Source I/O ceiling 2.5 GiB/s.</p>' +
+      `<p>Budget ${walKiB} KiB of WAL per write transaction on average at ${writeRate}. Assume all WAL retained during copy and slots advance during catch-up. WAL reserve 8 TiB. Source I/O ceiling 2.5 GiB/s.</p>` +
       picks(
         'rate',
         rates.map((x) => x + ' GiB/s'),
@@ -236,9 +237,9 @@ function rushView(r: Recovery) {
   if (m.migration === 2)
     return (
       instrument(
-        'Apply capacity / 45,000 TPS',
+        `Apply capacity / ${writeRate}`,
         (m.copy.backlog / 2 ** 20).toFixed(2) + ' TiB pending',
-        '4 KiB decoded per transaction · 175.78 MiB/s in',
+        `${decodedKiB} KiB decoded per write transaction · ${changeMiBPerSecond.toFixed(2)} MiB/s in`,
       ) +
       '<p>Initial copies complete. Assume no apply during copy. Real table sync can overlap. Bring the backlog down to 16 MiB in 24 hours.</p>' +
       picks(
@@ -259,12 +260,12 @@ function rushView(r: Recovery) {
     return (
       instrument(
         'Rehearsal / blue still writing',
-        '16 MiB to drain · 45,000 TPS',
+        `16 MiB to drain · ${writeRate}`,
         '150 ms fixed + final apply · 500 ms queue limit',
       ) +
-      '<p>Choose a durable FIFO queue for the fence. Requests are idempotent. Green drains faster than arrivals. Pause includes marker, checks, sequence sync and routing. Arrivals use the unrounded duration.</p>' +
+      '<p>Queue all writes, one slot per transaction. Requests are idempotent. Green drains faster than arrivals. Pause includes marker, checks, sequence sync and routing. Arrivals use the unrounded duration.</p>' +
       '<div class="labGrid">' +
-      [2000, 12000]
+      writeSlots
         .map((q) => key('buffer', q.toLocaleString('en-US') + ' slots', q, true, m.queue === q))
         .join('') +
       '</div>' +
@@ -272,7 +273,7 @@ function rushView(r: Recovery) {
       m.fenceLabel +
       ' projected · ' +
       m.pending.toLocaleString('en-US') +
-      ' arrivals</p>' +
+      ' writes</p>' +
       key('switch', 'Route immediately') +
       key('fence', 'Rehearse writer fence, drain and final marker', -1, m.queue > 0)
     )
@@ -286,7 +287,7 @@ function rushView(r: Recovery) {
             ' / green 5,000,000,000'
         : 'Sequence synced · data checks passed',
     ) +
-    '<p>Every order used one Blue sequence value. All tables ready. Apply stopped after the marker. A simple return to Blue requires Green to stay fenced with no new application writes.</p>' +
+    '<p>Only ticket orders advance this sequence, once per order. All tables ready. Apply stopped after the marker. A simple return to Blue requires Green to stay fenced with no new application writes.</p>' +
     key('sync', 'Synchronize sequence state and verify green', -1, m.migration === 4) +
     key('switch', 'Execute rehearsed cutover and drain queue')
   )

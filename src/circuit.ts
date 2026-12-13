@@ -2,6 +2,7 @@ import { contentMask } from './scanner'
 import type { Attempt } from './attempt'
 import { Shift } from './shift'
 import { waits } from './operations'
+import { orderRate, writeRate } from './workload'
 import { backendPid } from '../upstream/src/world/layout'
 
 // One source for console instruments and the little fleet directly over each terminal.
@@ -82,7 +83,7 @@ export function circuit(attempt: Attempt): Circuit {
           match ? 'Standby matched' : 'Spare rejected',
           match
             ? 'The source and version match. No data moved. Blue still takes every order.'
-            : 'Inspection only. Blue keeps writing at 45,000 orders/s. Check another spare.',
+            : `Inspection only. Blue still takes ${orderRate}. Check another spare.`,
           match ? 'ready' : 'flow',
         )
       }
@@ -98,7 +99,7 @@ export function circuit(attempt: Attempt): Circuit {
           : line(
               'Blue · 18',
               'Standby',
-              '45,000 orders/s',
+              orderRate,
               s.dryRun
                 ? 'Dry run only. The spare is still physical.'
                 : 'Physical replication carries WAL to the spare. Orders still go to Blue.',
@@ -147,7 +148,7 @@ export function circuit(attempt: Attempt): Circuit {
               Math.abs(incoming - apply) +
               ' MiB/s ' +
               (apply > incoming ? 'draining.' : 'building up.')
-          : 'Logical changes arrive at 180 MiB/s in the console rehearsal.',
+          : 'All tables together add 180 MiB/s in the console rehearsal.',
         !apply ? 'slow' : apply > incoming ? 'flow' : 'wait',
       )
     }
@@ -297,7 +298,7 @@ export function circuit(attempt: Attempt): Circuit {
     return line(
       'Blue · 17',
       'Green · 18',
-      o.migration >= 4 ? fmt(o.pending) + ' waiting' : '45,000 TPS',
+      o.migration >= 4 ? fmt(o.pending) + ' waiting' : writeRate,
       o.migration >= 4
         ? 'The application holds arrivals during the fence.'
         : 'The physical size sets the copy time. Watch the backlog.',

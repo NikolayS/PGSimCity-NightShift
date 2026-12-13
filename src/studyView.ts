@@ -1,5 +1,6 @@
 import { preflight } from './consoleCases'
 import { filters } from './scanner'
+import { leafRate, orderRate, orderSlots } from './workload'
 import { windows, Study } from './study'
 const fmt = (n: number) => n.toLocaleString('en-US')
 function handoff(step: number) {
@@ -25,7 +26,7 @@ function timeline(s: Study) {
     hold = s.queueDelay - wait
   const percent = (ms: number) => (ms / Math.max(s.queueDelay, 250)) * 100
   return `<div class="timeline"><div><i style="width:${percent(wait)}%"></i><i style="width:${percent(hold)}%"></i></div>
- ${wait} ms waiting · ${hold ? hold + ' ms ACCESS EXCLUSIVE' : 'rewrite aborted'} · ${Math.ceil(s.queueDelay * 45).toLocaleString('en-US')} delayed</div>`
+ ${wait} ms waiting · ${hold ? hold + ' ms ACCESS EXCLUSIVE' : 'rewrite aborted'} · ${fmt(s.delayedQueries)} queries delayed</div>`
 }
 export function studyView(s: Study, job: number, phase: number, guided = false) {
   const key = (op: string, label: string, n = -1, enabled = true, active = false) =>
@@ -60,7 +61,7 @@ export function studyView(s: Study, job: number, phase: number, guided = false) 
         return (
           (s.matchedSpare ? handoff(0) : '') +
           panel(
-            'pg_createsubscriber · 45,000 orders/s',
+            `pg_createsubscriber · ${orderRate} peak`,
             'Blue · PG18 · ID 7D2',
             s.matchedSpare
               ? 'wal_level = logical · Stopped physical standby · 50 TiB in place'
@@ -174,7 +175,7 @@ export function studyView(s: Study, job: number, phase: number, guided = false) 
                 )
               : '') +
           prompt(
-            'New writes add 180 MiB every second. Pick a replay speed and watch the estimate. Your target is ten minutes.',
+            'All tables together add 180 MiB/s, including bulk imports. Pick a replay speed that clears the backlog in ten minutes.',
           ) +
           rates('rate', [160, 240, 360], 'MiB/s', s.rate) +
           (s.rate
@@ -195,7 +196,7 @@ export function studyView(s: Study, job: number, phase: number, guided = false) 
         return (
           handoff(3) +
           panel(
-            'Gateway • 45 orders/ms',
+            `Ticket gateway • ${orderRate}`,
             'Fence estimate ' + s.fence + ' ms',
             '150 ms for drain, marker, final checks, ID handoff and routing + ' +
               s.tail +
@@ -204,9 +205,9 @@ export function studyView(s: Study, job: number, phase: number, guided = false) 
               ' MiB/s. Readers stay online.',
           ) +
           prompt(
-            'Queue orders durably during the pause. Requests expire in 500 ms. Green can drain the queue in time. Round the pause up to whole milliseconds.',
+            'Other writers pause first. Queue ticket orders for the fence. Round up to whole orders. Green drains the queue within the 500 ms deadline.',
           ) +
-          rates('queue', [6000, 10000, 15000], 'slots', s.buffer) +
+          rates('queue', orderSlots, 'slots', s.buffer) +
           (s.buffer
             ? '<div class="capacity">' +
               scope(s.buffer, s.queued) +
@@ -426,7 +427,7 @@ export function studyView(s: Study, job: number, phase: number, guided = false) 
           '510 GiB after WAL and decoding spill reserves · 512 B per update in this model. wal_level = replica. Worker and REPACK slot available.',
         ) +
         prompt(
-          'sales is partitioned. Its logged heap leaf uses a nondeferrable primary key as replica identity. All indexes valid. PG19 can track about 104 million updated or deleted rows. Pick a 20-minute window of updates to distinct rows.',
+          'sales is partitioned. Its logged heap leaf uses a nondeferrable primary key as replica identity. All indexes valid. PG19 can track about 104 million updated or deleted rows. Pick a 20-minute window. Rates count distinct rows changed by batch updates.',
         ) +
         pick(['110k/s', '80k/s', '26k/s'], true) +
         (selected
@@ -466,7 +467,7 @@ export function studyView(s: Study, job: number, phase: number, guided = false) 
         panel(
           'REPACK (CONCURRENTLY) · pg_stat_progress_repack',
           'Catch-up → ACCESS EXCLUSIVE',
-          'Wait + hold ≤ 250 ms. Require a positive lock_timeout per acquisition and a clear launch. No old XIDs delay initialization. 45 arrivals/ms. DDL scheduled.',
+          `Wait + hold ≤ 250 ms. Require a positive lock_timeout per acquisition and a clear launch. No old XIDs delay initialization. ${leafRate} on sales_dec. DDL scheduled.`,
         ) +
         row(
           s.schedule.map((k, i) =>

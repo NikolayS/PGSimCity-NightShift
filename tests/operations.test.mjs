@@ -56,8 +56,8 @@ test('a full pg_repack needs headroom in this drill and cannot swap through a re
 
 test('only one copy rate fits both limits, but both sustainable catch-up rates can win', () => {
   for (const [apply, pending] of [
-    [1, 9750],
-    [2, 8750],
+    [1, 1084],
+    [2, 973],
   ]) {
     const r = new Recovery(2, 11, true)
     assert.ok(r.act('prepare'))
@@ -66,7 +66,9 @@ test('only one copy rate fits both limits, but both sustainable catch-up rates c
       assert.equal(r.act('copy'), i === 1)
     }
     assert.equal(r.ops.copy.seconds, 25600)
-    assert.equal(r.ops.copy.backlog, 4500000)
+    assert.equal(r.ops.copy.backlog, 4_000_000)
+    assert.equal(r.ops.copy.retained, (25600 * 5000 * 48) / 1024 ** 3)
+    assert.match(recoveryView(r), /156.25 MiB\/s in/)
     assert.match(recoveryView(r), /no apply during copy/)
     assert.ok(r.act('apply', apply))
     assert.ok(r.act('drain'))
@@ -74,7 +76,11 @@ test('only one copy rate fits both limits, but both sustainable catch-up rates c
     assert.equal(r.ops.pending, pending)
     assert.equal(r.ops.fenceLabel, apply === 1 ? '≈216.67 ms' : '≈194.44 ms')
     assert.ok(recoveryView(r).includes(r.ops.fenceLabel))
-    assert.ok(r.act('buffer', 12000))
+    assert.equal(r.ops.blueSequence, 5_000_000_000 + Math.ceil((25600 + r.ops.drain) * 100))
+    assert.ok(r.act('buffer', 800))
+    assert.equal(r.act('fence'), false)
+    assert.equal(r.ops.loss, pending - 800)
+    assert.ok(r.act('buffer', 1200))
     assert.equal(r.act('switch'), false)
     assert.ok(r.act('fence'))
     assert.equal(r.act('switch'), false)

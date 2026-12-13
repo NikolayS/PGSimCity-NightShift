@@ -2,6 +2,7 @@ import type { Difficulty } from './difficulty'
 import type { Campaign } from './dialogue'
 import { chapters } from './study'
 import { rushJobs } from './operations'
+import { writeRate } from './workload'
 import { Recovery, jobs } from './recovery'
 import { Shift, cases, sites } from './shift'
 
@@ -27,7 +28,7 @@ export const campaigns = {
     topics: [
       'Heavyweight locks and LWLock contention',
       'Tune autovacuum and run pg_repack',
-      'Upgrade 17 to 18 at 45,000 TPS',
+      `Upgrade 17 to 18 at ${writeRate}`,
     ],
   },
   recovery: {

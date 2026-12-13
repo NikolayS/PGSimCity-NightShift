@@ -39,9 +39,9 @@ test('the flight display follows the actual subscriber, queue and sequence state
   act('rate', 360)
   assert.match(view().detail, /180 MiB\/s draining/)
   act('apply')
-  act('queue', 15000)
+  act('queue', 32)
   act('fence')
-  assert.equal(view().value, '8,775 queued')
+  assert.equal(view().value, '20 queued')
   act('sync')
   assert.match(view().detail, /Sequence aligned/)
   act('route')
@@ -53,9 +53,9 @@ test('native timeout, long wait and extension retries agree with the traffic dis
     r.phase = 1
     const a = new Attempt('pg19', r, 'hard')
     for (const [name, state, count] of [
-      ['200 ms', 'offline', '9,000'],
-      ['90 s', 'wait', '2,704,050'],
-      ['pg_repack', 'retry', '45,000'],
+      ['200 ms', 'offline', '200'],
+      ['90 s', 'wait', '60,090'],
+      ['pg_repack', 'retry', '1,000'],
     ]) {
       a.gate.select(a.gate.options.findIndex(([text]) => text.includes(name)))
       const view = circuit(a)

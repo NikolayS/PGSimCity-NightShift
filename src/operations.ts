@@ -1,3 +1,5 @@
+import { changeMiBPerSecond, ordersPerSecond, walKiB, writeRate, writeSlots, writeTps } from './workload'
+
 // Scenario values are a capacity exercise, not performance predictions.
 export const rushJobs = [
   {
@@ -20,7 +22,7 @@ export const rushJobs = [
   },
   {
     name: 'The crossing',
-    alarm: '50 TiB · 45k TPS',
+    alarm: `50 TiB · ${writeRate}`,
     route: [6, 4],
     messages: [
       'Upgrade PostgreSQL 17 to 18 under load. Prepare a green cluster without dropping a single order.',
@@ -126,11 +128,13 @@ export const factors = [0.001, 0.005, 0.02, 1.1]
 export const repackReserve = 2.6
 export const rates = [1, 2, 4]
 export const applies = [120, 240, 360]
-export const tps = 45000
-const changeRate = (tps * 4) / 1024
 export const copyEstimate = (rate: number) => {
   const seconds = (50 * 1024) / rate
-  return { seconds, retained: (seconds * tps * 6) / 1024 ** 3, backlog: seconds * changeRate }
+  return {
+    seconds,
+    retained: (seconds * writeTps * walKiB) / 1024 ** 3,
+    backlog: seconds * changeMiBPerSecond,
+  }
 }
 export class Operations {
   round = 0
@@ -155,7 +159,7 @@ export class Operations {
     return copyEstimate(rates[this.rate])
   }
   get spare() {
-    return applies[this.apply] - changeRate
+    return applies[this.apply] - changeMiBPerSecond
   }
   get drain() {
     return (this.copy.backlog - 16) / this.spare
@@ -171,10 +175,10 @@ export class Operations {
     return '≈' + (this.fence * 1000).toFixed(2) + ' ms'
   }
   get pending() {
-    return Math.ceil(tps * this.fence)
+    return Math.ceil(writeTps * this.fence)
   }
   get blueSequence() {
-    return 5_000_000_000 + Math.ceil((this.copy.seconds + this.drain) * tps)
+    return 5_000_000_000 + Math.ceil((this.copy.seconds + this.drain) * ordersPerSecond)
   }
   get loss() {
     return Math.max(0, this.pending - this.queue)
@@ -298,7 +302,7 @@ export class Operations {
       }
     }
     if (this.migration === 3) {
-      if (op === 'buffer' && [2000, 12000].includes(i)) {
+      if (op === 'buffer' && writeSlots.includes(i)) {
         this.queue = i
         return 'ok'
       }

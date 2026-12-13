@@ -340,7 +340,7 @@ function setup(c, voices) {
         18.5,
         'MARA   /   DISPATCH',
         '<em>50 TiB.</em><br>ONE NIGHT.',
-        '<code>45,000 orders / second</code>',
+        '<code>Keep ticket sales online.</code>',
       )
     } else if (frame < c.fence) {
       if (go('convert')) {
@@ -365,7 +365,7 @@ function setup(c, voices) {
       )
     } else if (frame < c.sky) {
       if (go('fence')) {
-        for (const [op, n] of [['upgrade'], ['rate', 360], ['apply'], ['queue', 15000]]) {
+        for (const [op, n] of [['upgrade'], ['rate', 360], ['apply'], ['queue', 32]]) {
           if (!crossing.act(op, n)) throw Error('Failed ' + op)
         }
         cutover = {
@@ -451,7 +451,11 @@ function setup(c, voices) {
         'HARD   /   REPACK (CONCURRENTLY)',
         'ONE READER.<br><em>60 SECONDS.</em>',
         'ACCESS EXCLUSIVE waits.<code>lock_timeout = ' +
-          (frame < c.long ? '200 ms<br>20 min of work lost.' : '90 s<br>2.7M arrivals delayed.') +
+          (frame < c.long
+            ? '200 ms<br>20 min of work lost.'
+            : '90 s<br>' +
+              window.studio.swapPreview().delayed.toLocaleString('en-US') +
+              ' queries delayed.') +
           '</code>',
       )
       fade = clamp((t - 37.12) * 2.8)

@@ -149,7 +149,7 @@ export async function runSequence({ send, logs, output, url }) {
           assert.match(await ev("panel.querySelector('.marginNote').textContent"), /Álvaro and Antonín/)
           await preview('90 s')
           assert.equal(await ev("panel.querySelector('.telemetry').dataset.flow"), 'wait')
-          assert.match(await ev('panel.innerText'), /2,704,050/)
+          assert.match(await ev('panel.innerText'), /60,090/)
           await snap('outage')
         }
         await preview(fragment)
@@ -166,7 +166,7 @@ export async function runSequence({ send, logs, output, url }) {
       await snap('stop' + stop)
       const steps = [
         "hit('select',read('select').findIndex(b=>b.innerText.includes('physical · 7D2')));hit('toggle',0);hit('convert',18);hit('toggle',1);hit('toggle',2);hit('upgrade')",
-        "hit('rate',360);hit('apply');hit('queue',15000);hit('fence');hit('sync');hit('route')",
+        "hit('rate',360);hit('apply');hit('queue',32);hit('fence');hit('sync');hit('route')",
         "for(const i of [0,1,3])hit('toggle',i);hit('wire')",
         "hit('select',read('select').findIndex(b=>/[56]\\d waits/.test(b.innerText)));hit('trace');for(let i=0;i<3;i++){hit('select',i);hit('test')} hit('select',read('select').findIndex(b=>+b.innerText.match(/([0-9]+) ms/)[1]<=25 && +b.innerText.match(/([0-9.]+) WAL/)[1]<=0.4));hit('deploy')",
         "hit('query',0);hit('query',2);hit('release')",
@@ -177,7 +177,7 @@ export async function runSequence({ send, logs, output, url }) {
         "hit('select',read('select').findIndex(b=>b.innerText.includes('fresh snapshot')));hit('timeout',150);hit('toggle',1);hit('rehearse');hit('report',panel.innerText.includes('before the rewrite')?1:0)",
       ]
       if (field && stop === 1)
-        steps[stop] = "hit('acceptRun');hit('queue',15000);hit('fence');hit('sync');hit('route')"
+        steps[stop] = "hit('acceptRun');hit('queue',32);hit('fence');hit('sync');hit('route')"
       if (hard && stop === 9)
         steps[stop] = "hit('report',panel.innerText.includes('before the rewrite')?1:0)"
       if (stop === 0 && !hard) {
@@ -197,7 +197,7 @@ export async function runSequence({ send, logs, output, url }) {
         "hit('factor',1);hit('tune')",
         "hit('space');hit('run');hit('wait');hit('retry');hit('swap')",
         "hit('prepare');hit('rate',1);hit('copy')",
-        "hit('apply',2);hit('drain');hit('buffer',12000);hit('fence');hit('sync');hit('switch')",
+        "hit('apply',2);hit('drain');hit('buffer',1200);hit('fence');hit('sync');hit('switch')",
       ]
       await snap('stop' + stop)
       await ev(moves[stop])

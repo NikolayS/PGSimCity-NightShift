@@ -1,14 +1,14 @@
 # PGSimCity • Night Shift
 
-[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Listen to Night Express (MP3, 60 s)](https://nikolays.github.io/PGSimCity-NightShift/night-express.mp3) · [Watch the gameplay trailer (MP4, 54 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=graveyard)
+[Play in your browser](https://nikolays.github.io/PGSimCity-NightShift/) · [Listen to Night Express (MP3, 60 s)](https://nikolays.github.io/PGSimCity-NightShift/night-express.mp3) · [Watch the gameplay trailer (MP4, 54 s)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=workload)
 
-[![PGSimCity’s elephant-shaped island from the air at night](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=graveyard)
+[![PGSimCity’s elephant-shaped island from the air at night](public/trailer.jpg)](https://nikolays.github.io/PGSimCity-NightShift/night-shift.mp4?v=workload)
 
-The first train leaves at sunrise. You have a 50 TiB PostgreSQL 18 cluster, a spare physical replica, and a ticket office taking 45,000 orders a second. Get to 19 and keep the city running. The default mission takes you through five incidents and ten stops. Each mission and difficulty has its own checkpoint.
+The first train leaves at sunrise. Upgrade a 50 TiB PostgreSQL 18 cluster to 19 using a spare physical replica while stations across the city sell tickets. The default mission takes you through five incidents and ten stops. Each mission and difficulty has its own checkpoint.
 
 **First time here?** [Preview the help desk](public/first-request.png) or [open PG19 Study](https://nikolays.github.io/PGSimCity-NightShift/?pg19), read **Request 01**, and choose **Navigate** for controls or **Hint** for a clue. Select **Start solving**, then **Walk to Backend Row**. When the gold button changes to **Inspect spares**, compare the three servers with Blue. Inspecting them is safe. You can reopen **Request** on the street or at the console without losing your selections.
 
-[Open the PostgreSQL lab](https://nikolays.github.io/PGSimCity-NightShift/?lab) to see results and test scripts for every incident, without starting a shift. The tests used small, disposable PostgreSQL clusters. The 50 TiB database, 45,000 orders per second and time limits are part of the simulation.
+[Open the PostgreSQL lab](https://nikolays.github.io/PGSimCity-NightShift/?lab) to see results and test scripts for every incident, without starting a shift. The tests used small, disposable PostgreSQL clusters. The database size, workload and time limits are part of the simulation.
 
 [**Try the passenger gate in SQL**](https://nikolays.github.io/PGSimCity-NightShift/?pg19&mission=3&sql). Ten thousand tickets sold. The station is empty. Open the SQL challenge, choose **Starter**, then **Run**. Inspect `TABLE blocked;`. Fix the filter, choose **Test SQL**, then **Open passenger gate** to dispatch the Night Express.
 
@@ -118,6 +118,12 @@ Press **T** next to a crew member. At the start, ask Mara about the spare, ask a
 Ask for an eyewitness account at either stop. Each of the eight people sees the same incident from a different angle. The crew have new greetings on return visits. Look inside **Get a hint** for voice notes at the first console on Easy and during Hard decisions. Rejections, retries and successful repairs have their own replies.
 
 Press **J** on the street to start or stop a short crew radio story. **P → Crew radio** plays the next story. Pick **Radio** in a conversation to tune in to that person’s channel. There are 80 four-line exchanges, including calls from Yui in air traffic and Rafa on the lifts. The station remembers its place between visits. Captions work with the sound off. Starting a conversation or opening a console cuts the radio feed.
+
+## What the counters measure
+
+- **PG19 Study** models a citywide peak of 100 ticket orders per second. Only sales advance the ticket sequence. The subscriber replays changes from all tables, including bulk imports. Other writers pause before the ticket gateway queues orders for the switch. At a steady rate, a 195 ms pause needs room for 20 orders.
+- **Rush Hour** has a different gateway. It queues all 5,000 write transactions per second, including 100 ticket sales. Seat holds and inventory updates account for the rest. The exercise assumes an average of 48 KiB of WAL and 32 KiB of decoded changes per write transaction.
+- **The last swap** counts 1,000 queries per second reaching the affected partition. Batch updates can change many rows per query. The copy budget counts changed rows, while the lock rehearsal counts queries delayed during the longest stall.
 
 ## Catch the rush on the way to Standby B
 

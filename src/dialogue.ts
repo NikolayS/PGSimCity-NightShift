@@ -69,7 +69,7 @@ const routes = {
     ],
     [
       4,
-      'Forty-five orders every millisecond. And check that sequence before you switch. Eighteen won’t send the new value.',
+      'A hundred orders a second. Check that sequence before you switch. Eighteen won’t send the new value.',
       'Standby B is on nineteen. Close the gap and rehearse the handoff.',
     ],
     [

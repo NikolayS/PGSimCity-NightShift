@@ -24,7 +24,7 @@ export const scenes = {
       'The ticket rows brought their numbers with them. The machine that hands out new numbers is still where we left it. Move it forward while sales are fenced.',
       0,
       'Can the ticket desks stay open?',
-      'I can hold orders in a durable queue for a moment. Tell me how long you need. Every extra tenth of a second is another forty-five hundred orders.',
+      'I can hold orders in a durable queue. Every tenth of a second adds ten more orders. How long do you need?',
     ],
     [
       'Where did BufferContent go?',
